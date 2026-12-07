@@ -503,8 +503,25 @@ impl Session {
         session.discover_icc_profiles();
         session.discover_custom_media();
         session.seed_starter_presets();
+        session.sync_paper_size_from_active_printer();
         session.apply_media_constraints();
         session
+    }
+
+    /// Updates `doc.printer.custom_paper_size_mm` from the active printer's PPD/capability dimensions
+    /// whenever `paper_size_key` or `printer_queue` changes, so non-builtin PPD formats (e.g. Gutenprint
+    /// `Tabloid`, `TabloidExtra`, `w864h1296`, `B4`) always render at their true physical dimensions.
+    fn sync_paper_size_from_active_printer(&mut self) {
+        if let Some(sz) = self
+            .active_system_printer()
+            .and_then(|sp| {
+                sp.capabilities
+                    .resolve_page_size_mm(&self.doc.printer.paper_size_key)
+            })
+            .or_else(|| lumaprint_cups::parse_dynamic_page_size_code(&self.doc.printer.paper_size_key))
+        {
+            self.doc.printer.custom_paper_size_mm = sz;
+        }
     }
 
     /// The part of the document that is kept across restarts (see `PersistentSettings`).
@@ -549,6 +566,7 @@ impl Session {
         for icc in preset_iccs {
             self.ensure_icc_loaded(&icc);
         }
+        self.sync_paper_size_from_active_printer();
         self.apply_media_constraints();
     }
 
@@ -1156,6 +1174,7 @@ impl Session {
                     self.doc.printer.media_key = sp.capabilities.default_media_type();
                     self.doc.printer.input_slot_key = sp.capabilities.default_input_slot();
                     self.doc.printer.resolution_key = sp.capabilities.default_resolution();
+                    self.sync_paper_size_from_active_printer();
                     self.status_message = tr!("Printer '{name}' selected.", name = sp.display_name);
                 } else {
                     self.doc.printer.printer_queue = queue;
@@ -1242,13 +1261,8 @@ impl Session {
                 }
             }
             EngineCommand::SetPaperSizeKey(key) => {
-                if let Some(sz) = self
-                    .active_system_printer()
-                    .and_then(|sp| sp.capabilities.resolve_page_size_mm(&key))
-                {
-                    self.doc.printer.custom_paper_size_mm = sz;
-                }
                 self.doc.printer.paper_size_key = key;
+                self.sync_paper_size_from_active_printer();
             }
             EngineCommand::SetPaperSource { source, borderless } => {
                 if self.doc.printer.paper_source != source

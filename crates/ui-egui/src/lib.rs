@@ -99,6 +99,64 @@ fn parse_decimal_de(text: &str) -> Option<f64> {
     normalized.parse().ok()
 }
 
+fn unit_suffix(unit: DisplayUnit) -> &'static str {
+    match unit {
+        DisplayUnit::Mm => " mm",
+        DisplayUnit::Inch => " in",
+    }
+}
+
+fn format_size_in_unit(w_mm: f64, h_mm: f64, unit: DisplayUnit) -> String {
+    match unit {
+        DisplayUnit::Mm => format!("{w_mm:.1} × {h_mm:.1} mm"),
+        DisplayUnit::Inch => format!("{:.2} × {:.2} in", unit.from_mm(w_mm), unit.from_mm(h_mm)),
+    }
+}
+
+fn add_length_drag_enabled(
+    ui: &mut Ui,
+    enabled: bool,
+    val_mm: &mut f64,
+    range_mm: std::ops::RangeInclusive<f64>,
+    speed_mm: f64,
+    prefix: &str,
+    unit: DisplayUnit,
+) -> egui::Response {
+    let mut display_val = unit.from_mm(*val_mm);
+    let min_u = unit.from_mm(*range_mm.start());
+    let max_u = unit.from_mm(*range_mm.end());
+    let (speed_u, max_dec) = match unit {
+        DisplayUnit::Mm => (speed_mm, 1),
+        DisplayUnit::Inch => ((speed_mm / 25.4).max(0.01), 2),
+    };
+    let mut dv = de_drag(&mut display_val)
+        .range(min_u..=max_u)
+        .speed(speed_u)
+        .max_decimals(max_dec)
+        .suffix(unit_suffix(unit));
+    if !prefix.is_empty() {
+        dv = dv.prefix(prefix);
+    }
+    let resp = ui.add_enabled(enabled, dv);
+    if resp.changed() {
+        *val_mm = unit
+            .to_mm(display_val)
+            .clamp(*range_mm.start(), *range_mm.end());
+    }
+    resp
+}
+
+fn add_length_drag(
+    ui: &mut Ui,
+    val_mm: &mut f64,
+    range_mm: std::ops::RangeInclusive<f64>,
+    speed_mm: f64,
+    prefix: &str,
+    unit: DisplayUnit,
+) -> egui::Response {
+    add_length_drag_enabled(ui, true, val_mm, range_mm, speed_mm, prefix, unit)
+}
+
 /// Standard photo & Fine-Art print size presets (`mm`) selectable per image in `"Sammel"` and `"Standard"` modes.
 const PHOTO_SIZE_PRESETS_MM: &[(&str, SizeMm)] = &[
     (
@@ -266,6 +324,7 @@ fn draw_frame_line_rows(
     t: &Tokens,
     frame_line: &mut FrameLineSpec,
     custom_colors: &[(String, Rgb8)],
+    unit: DisplayUnit,
 ) -> (bool, Option<EngineCommand>) {
     let mut changed = false;
     let mut color_cmd: Option<EngineCommand> = None;
@@ -279,15 +338,15 @@ fn draw_frame_line_rows(
             changed = true;
         }
         if frame_line.enabled
-            && ui
-                .add(
-                    de_drag(&mut frame_line.thickness_mm)
-                        .range(0.1..=5.0)
-                        .speed(0.1)
-                        .prefix(tr!("Width "))
-                        .suffix(" mm"),
-                )
-                .changed()
+            && add_length_drag(
+                ui,
+                &mut frame_line.thickness_mm,
+                0.1..=5.0,
+                0.1,
+                tr!("Width "),
+                unit,
+            )
+            .changed()
         {
             changed = true;
         }
@@ -4645,23 +4704,26 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                         .color(self.tokens.text_dim),
                                 );
                                 ui.horizontal(|ui| {
-                                    let w_changed = ui
-                                        .add(
-                                            de_drag(&mut cur_size.width_mm)
-                                                .range(10.0..=800.0)
-                                                .speed(0.5)
-                                                .suffix(" mm"),
-                                        )
-                                        .changed();
+                                    let unit = self.session.doc.display_unit;
+                                    let w_changed = add_length_drag(
+                                        ui,
+                                        &mut cur_size.width_mm,
+                                        10.0..=800.0,
+                                        0.5,
+                                        "",
+                                        unit,
+                                    )
+                                    .changed();
                                     ui.label("×");
-                                    let h_changed = ui
-                                        .add(
-                                            de_drag(&mut cur_size.height_mm)
-                                                .range(10.0..=800.0)
-                                                .speed(0.5)
-                                                .suffix(" mm"),
-                                        )
-                                        .changed();
+                                    let h_changed = add_length_drag(
+                                        ui,
+                                        &mut cur_size.height_mm,
+                                        10.0..=800.0,
+                                        0.5,
+                                        "",
+                                        unit,
+                                    )
+                                    .changed();
                                     if ui
                                         .button("⇄")
                                         .on_hover_text(tr!(
@@ -5233,14 +5295,22 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
             return;
         }
         let unit = self.session.doc.display_unit;
-        let step_mm: f32 = match unit {
-            DisplayUnit::Mm => 20.0,
-            DisplayUnit::Inch => 25.4,
+        let (step_mm, unit_lbl): (f32, &str) = match unit {
+            DisplayUnit::Mm => (20.0, "mm"),
+            DisplayUnit::Inch => (25.4, "in"),
         };
         let col = Color32::from_rgb(155, 160, 170);
 
+        painter.text(
+            Pos2::new(sheet_rect.min.x - 4.0, sheet_rect.min.y - 16.0),
+            egui::Align2::RIGHT_TOP,
+            unit_lbl,
+            FontId::proportional(9.0),
+            col,
+        );
+
         let mut x_mm = 0.0f32;
-        while x_mm <= pw_mm {
+        while x_mm <= pw_mm + 0.01 {
             let x = sheet_rect.min.x + x_mm * scale;
             painter.line_segment(
                 [
@@ -5261,7 +5331,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
         }
 
         let mut y_mm = 0.0f32;
-        while y_mm <= ph_mm {
+        while y_mm <= ph_mm + 0.01 {
             let y = sheet_rect.min.y + y_mm * scale;
             painter.line_segment(
                 [
@@ -5269,6 +5339,14 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     Pos2::new(sheet_rect.min.x - 3.0, y),
                 ],
                 Stroke::new(1.0_f32, col),
+            );
+            let val = unit.from_mm(f64::from(y_mm));
+            painter.text(
+                Pos2::new(sheet_rect.min.x - 16.0, y),
+                egui::Align2::RIGHT_CENTER,
+                format!("{val:.0}"),
+                FontId::proportional(9.5),
+                col,
             );
             y_mm += step_mm;
         }
@@ -6655,28 +6733,29 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         });
                         ui.end_row();
 
+                        let unit = self.session.doc.display_unit;
                         if std_spec.criterion == SizingCriterion::Margin {
                             ui.label(RichText::new(tr!("Top / bottom:")).color(t.text_dim));
                             ui.horizontal(|ui| {
-                                let top_changed = ui
-                                    .add(
-                                        de_drag(&mut std_spec.margins_mm.top_mm)
-                                            .range(0.0..=800.0)
-                                            .speed(0.5)
-                                            .max_decimals(1)
-                                            .suffix(" mm"),
-                                    )
-                                    .changed();
+                                let top_changed = add_length_drag(
+                                    ui,
+                                    &mut std_spec.margins_mm.top_mm,
+                                    0.0..=800.0,
+                                    0.5,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
                                 ui.label("×");
-                                let bottom_changed = ui
-                                    .add(
-                                        de_drag(&mut std_spec.margins_mm.bottom_mm)
-                                            .range(0.0..=800.0)
-                                            .speed(0.5)
-                                            .max_decimals(1)
-                                            .suffix(" mm"),
-                                    )
-                                    .changed();
+                                let bottom_changed = add_length_drag(
+                                    ui,
+                                    &mut std_spec.margins_mm.bottom_mm,
+                                    0.0..=800.0,
+                                    0.5,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
                                 if top_changed {
                                     if proportional_margins && let Some(aspect) = active_aspect {
                                         std_spec.margins_mm = adjust_margins_for_aspect(
@@ -6703,25 +6782,25 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                             ui.label(RichText::new(tr!("Left / right:")).color(t.text_dim));
                             ui.horizontal(|ui| {
-                                let left_changed = ui
-                                    .add(
-                                        de_drag(&mut std_spec.margins_mm.left_mm)
-                                            .range(0.0..=800.0)
-                                            .speed(0.5)
-                                            .max_decimals(1)
-                                            .suffix(" mm"),
-                                    )
-                                    .changed();
+                                let left_changed = add_length_drag(
+                                    ui,
+                                    &mut std_spec.margins_mm.left_mm,
+                                    0.0..=800.0,
+                                    0.5,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
                                 ui.label("×");
-                                let right_changed = ui
-                                    .add(
-                                        de_drag(&mut std_spec.margins_mm.right_mm)
-                                            .range(0.0..=800.0)
-                                            .speed(0.5)
-                                            .max_decimals(1)
-                                            .suffix(" mm"),
-                                    )
-                                    .changed();
+                                let right_changed = add_length_drag(
+                                    ui,
+                                    &mut std_spec.margins_mm.right_mm,
+                                    0.0..=800.0,
+                                    0.5,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
                                 if left_changed {
                                     if proportional_margins && let Some(aspect) = active_aspect {
                                         std_spec.margins_mm = adjust_margins_for_aspect(
@@ -6748,25 +6827,25 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         } else {
                             ui.label(RichText::new(tr!("Width / height:")).color(t.text_dim));
                             ui.horizontal(|ui| {
-                                let w_changed = ui
-                                    .add(
-                                        de_drag(&mut std_spec.manual_rect_mm.width_mm)
-                                            .range(10.0..=600.0)
-                                            .speed(1.0)
-                                            .max_decimals(1)
-                                            .suffix(" mm"),
-                                    )
-                                    .changed();
+                                let w_changed = add_length_drag(
+                                    ui,
+                                    &mut std_spec.manual_rect_mm.width_mm,
+                                    10.0..=600.0,
+                                    1.0,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
                                 ui.label("×");
-                                let h_changed = ui
-                                    .add(
-                                        de_drag(&mut std_spec.manual_rect_mm.height_mm)
-                                            .range(10.0..=800.0)
-                                            .speed(1.0)
-                                            .max_decimals(1)
-                                            .suffix(" mm"),
-                                    )
-                                    .changed();
+                                let h_changed = add_length_drag(
+                                    ui,
+                                    &mut std_spec.manual_rect_mm.height_mm,
+                                    10.0..=800.0,
+                                    1.0,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
                                 if w_changed {
                                     if std_spec.keep_aspect_ratio
                                         && let Some(aspect) = active_aspect
@@ -6802,32 +6881,32 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                         std_spec.centering,
                                         CenteringMode::None | CenteringMode::Horizontal
                                     );
-                                    if ui
-                                        .add_enabled(
-                                            can_x,
-                                            de_drag(&mut std_spec.manual_rect_mm.x_mm)
-                                                .range(0.0..=800.0)
-                                                .speed(0.5)
-                                                .max_decimals(1)
-                                                .suffix(" mm"),
-                                        )
-                                        .on_hover_text(tr!("Distance from the left paper edge"))
-                                        .changed()
+                                    if add_length_drag_enabled(
+                                        ui,
+                                        can_x,
+                                        &mut std_spec.manual_rect_mm.x_mm,
+                                        0.0..=800.0,
+                                        0.5,
+                                        "",
+                                        unit,
+                                    )
+                                    .on_hover_text(tr!("Distance from the left paper edge"))
+                                    .changed()
                                     {
                                         changed = true;
                                     }
                                     ui.label("×");
-                                    if ui
-                                        .add_enabled(
-                                            can_y,
-                                            de_drag(&mut std_spec.manual_rect_mm.y_mm)
-                                                .range(0.0..=800.0)
-                                                .speed(0.5)
-                                                .max_decimals(1)
-                                                .suffix(" mm"),
-                                        )
-                                        .on_hover_text(tr!("Distance from the top paper edge"))
-                                        .changed()
+                                    if add_length_drag_enabled(
+                                        ui,
+                                        can_y,
+                                        &mut std_spec.manual_rect_mm.y_mm,
+                                        0.0..=800.0,
+                                        0.5,
+                                        "",
+                                        unit,
+                                    )
+                                    .on_hover_text(tr!("Distance from the top paper edge"))
+                                    .changed()
                                     {
                                         changed = true;
                                     }
@@ -6851,6 +6930,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                             &t,
                             &mut std_spec.frame_line,
                             &self.session.doc.user_backup.custom_frame_colors,
+                            unit,
                         );
                         if fl_changed {
                             changed = true;
@@ -6867,6 +6947,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
             LayoutMode::GalleryWrap(mut gw) => {
                 let mut changed = false;
+                let unit = self.session.doc.display_unit;
                 let req = gw.required_paper_size_mm();
                 egui::Grid::new("grid_layout_gw")
                     .num_columns(2)
@@ -6875,7 +6956,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     .show(ui, |ui| {
                         ui.label(RichText::new(tr!("Required paper:")).color(t.text_dim));
                         ui.label(
-                            RichText::new(format!("{:.1} × {:.1} mm", req.width_mm, req.height_mm))
+                            RichText::new(format_size_in_unit(req.width_mm, req.height_mm, unit))
                                 .color(t.accent)
                                 .strong(),
                         );
@@ -6883,20 +6964,24 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                         ui.label(RichText::new(tr!("Canvas (W × H):")).color(t.text_dim));
                         ui.horizontal(|ui| {
-                            if ui
-                                .add(
-                                    de_drag(&mut gw.canvas_size_mm.width_mm)
-                                        .range(50.0..=500.0)
-                                        .suffix(" mm"),
+                            if add_length_drag(
+                                ui,
+                                &mut gw.canvas_size_mm.width_mm,
+                                50.0..=500.0,
+                                1.0,
+                                "",
+                                unit,
+                            )
+                            .changed()
+                                || add_length_drag(
+                                    ui,
+                                    &mut gw.canvas_size_mm.height_mm,
+                                    50.0..=700.0,
+                                    1.0,
+                                    "",
+                                    unit,
                                 )
                                 .changed()
-                                || ui
-                                    .add(
-                                        de_drag(&mut gw.canvas_size_mm.height_mm)
-                                            .range(50.0..=700.0)
-                                            .suffix(" mm"),
-                                    )
-                                    .changed()
                             {
                                 changed = true;
                             }
@@ -6905,25 +6990,21 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                         ui.label(RichText::new(tr!("Stretcher depth:")).color(t.text_dim));
                         ui.horizontal(|ui| {
-                            if ui
-                                .add(
-                                    de_drag(&mut gw.thickness_mm)
-                                        .range(5.0..=60.0)
-                                        .suffix(" mm"),
-                                )
+                            if add_length_drag(ui, &mut gw.thickness_mm, 5.0..=60.0, 0.5, "", unit)
                                 .changed()
                             {
                                 changed = true;
                             }
                             ui.label(tr!("+ back:"));
-                            if ui
-                                .add(
-                                    de_drag(&mut gw.back_extension_mm)
-                                        .range(0.0..=12.7)
-                                        .speed(0.1)
-                                        .suffix(" mm"),
-                                )
-                                .changed()
+                            if add_length_drag(
+                                ui,
+                                &mut gw.back_extension_mm,
+                                0.0..=12.7,
+                                0.1,
+                                "",
+                                unit,
+                            )
+                            .changed()
                             {
                                 changed = true;
                             }
@@ -7093,6 +7174,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                             &t,
                             &mut tpl_spec.frame_line,
                             &custom_colors,
+                            self.session.doc.display_unit,
                         );
                         if fl_changed {
                             changed = true;
@@ -7166,19 +7248,24 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
             LayoutMode::Panorama(mut pano) => {
                 let mut changed = false;
+                let unit = self.session.doc.display_unit;
                 egui::Grid::new("grid_layout_pano")
                     .num_columns(2)
                     .spacing([14.0, 10.0])
                     .min_col_width(130.0)
                     .show(ui, |ui| {
                         ui.label(RichText::new(tr!("Roll width:")).color(t.text_dim));
+                        let mut display_w = unit.from_mm(pano.print_width_mm);
+                        let min_w = unit.from_mm(89.0);
+                        let max_w = unit.from_mm(431.8);
                         if ui
                             .add(
-                                egui::Slider::new(&mut pano.print_width_mm, 89.0..=431.8)
-                                    .suffix(" mm"),
+                                egui::Slider::new(&mut display_w, min_w..=max_w)
+                                    .suffix(unit_suffix(unit)),
                             )
                             .changed()
                         {
+                            pano.print_width_mm = unit.to_mm(display_w).clamp(89.0, 431.8);
                             changed = true;
                         }
                         ui.end_row();
@@ -7190,6 +7277,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
             LayoutMode::FreeComposer(mut comp) => {
                 let mut changed = false;
+                let unit = self.session.doc.display_unit;
                 let mut size_cmd: Option<EngineCommand> = None;
                 let mut custom_color_cmd: Option<EngineCommand> = None;
                 let custom_colors = self.session.doc.user_backup.custom_frame_colors.clone();
@@ -7277,29 +7365,29 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                         ui.label(RichText::new(tr!("Margin / gap:")).color(t.text_dim));
                         ui.horizontal(|ui| {
-                            if ui
-                                .add(
-                                    de_drag(&mut comp.page_margin_mm)
-                                        .range(0.0..=50.0)
-                                        .speed(0.5)
-                                        .prefix(tr!("Margin "))
-                                        .suffix(" mm"),
-                                )
-                                .on_hover_text(tr!("Minimum margin of the gang sheet"))
-                                .changed()
+                            if add_length_drag(
+                                ui,
+                                &mut comp.page_margin_mm,
+                                0.0..=50.0,
+                                0.5,
+                                tr!("Margin "),
+                                unit,
+                            )
+                            .on_hover_text(tr!("Minimum margin of the gang sheet"))
+                            .changed()
                             {
                                 changed = true;
                             }
-                            if ui
-                                .add(
-                                    de_drag(&mut comp.nest_gap_mm)
-                                        .range(0.0..=30.0)
-                                        .speed(0.5)
-                                        .prefix(tr!("Gap "))
-                                        .suffix(" mm"),
-                                )
-                                .on_hover_text(tr!("Cutting gap between the nested images"))
-                                .changed()
+                            if add_length_drag(
+                                ui,
+                                &mut comp.nest_gap_mm,
+                                0.0..=30.0,
+                                0.5,
+                                tr!("Gap "),
+                                unit,
+                            )
+                            .on_hover_text(tr!("Cutting gap between the nested images"))
+                            .changed()
                             {
                                 changed = true;
                             }
@@ -7333,6 +7421,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                             &t,
                             &mut comp.frame_line,
                             &custom_colors,
+                            unit,
                         );
                         if fl_changed {
                             changed = true;
@@ -7374,23 +7463,25 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                         ui.label(RichText::new(tr!("Width / height:")).color(t.text_dim));
                         ui.horizontal(|ui| {
-                            let w_changed = ui
-                                .add(
-                                    de_drag(&mut cur_size.width_mm)
-                                        .range(10.0..=800.0)
-                                        .speed(0.5)
-                                        .suffix(" mm"),
-                                )
-                                .changed();
+                            let w_changed = add_length_drag(
+                                ui,
+                                &mut cur_size.width_mm,
+                                10.0..=800.0,
+                                0.5,
+                                "",
+                                unit,
+                            )
+                            .changed();
                             ui.label("×");
-                            let h_changed = ui
-                                .add(
-                                    de_drag(&mut cur_size.height_mm)
-                                        .range(10.0..=800.0)
-                                        .speed(0.5)
-                                        .suffix(" mm"),
-                                )
-                                .changed();
+                            let h_changed = add_length_drag(
+                                ui,
+                                &mut cur_size.height_mm,
+                                10.0..=800.0,
+                                0.5,
+                                "",
+                                unit,
+                            )
+                            .changed();
                             if ui
                                 .button("⇄")
                                 .on_hover_text(tr!("Swap width and height"))
@@ -8766,49 +8857,55 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     );
                     ui.end_row();
 
+                    let unit = self.session.doc.display_unit;
                     if self.template_studio.uniform_margins {
                         ui.label(RichText::new(tr!("Margin all round:")).color(t.text_dim));
                         let mut m = self.template_studio.margins_mm.top_mm;
-                        if ui
-                            .add(de_drag(&mut m).range(0.0..=80.0).speed(0.5).suffix(" mm"))
-                            .changed()
-                        {
+                        if add_length_drag(ui, &mut m, 0.0..=80.0, 0.5, "", unit).changed() {
                             self.template_studio.margins_mm = MarginsMm::uniform(m);
                         }
                         ui.end_row();
                     } else {
                         ui.label(RichText::new(tr!("Top / bottom:")).color(t.text_dim));
                         ui.horizontal(|ui| {
-                            ui.add(
-                                de_drag(&mut self.template_studio.margins_mm.top_mm)
-                                    .range(0.0..=80.0)
-                                    .speed(0.5)
-                                    .suffix(" mm"),
+                            add_length_drag(
+                                ui,
+                                &mut self.template_studio.margins_mm.top_mm,
+                                0.0..=80.0,
+                                0.5,
+                                "",
+                                unit,
                             );
                             ui.label("×");
-                            ui.add(
-                                de_drag(&mut self.template_studio.margins_mm.bottom_mm)
-                                    .range(0.0..=80.0)
-                                    .speed(0.5)
-                                    .suffix(" mm"),
+                            add_length_drag(
+                                ui,
+                                &mut self.template_studio.margins_mm.bottom_mm,
+                                0.0..=80.0,
+                                0.5,
+                                "",
+                                unit,
                             );
                         });
                         ui.end_row();
 
                         ui.label(RichText::new(tr!("Left / right:")).color(t.text_dim));
                         ui.horizontal(|ui| {
-                            ui.add(
-                                de_drag(&mut self.template_studio.margins_mm.left_mm)
-                                    .range(0.0..=80.0)
-                                    .speed(0.5)
-                                    .suffix(" mm"),
+                            add_length_drag(
+                                ui,
+                                &mut self.template_studio.margins_mm.left_mm,
+                                0.0..=80.0,
+                                0.5,
+                                "",
+                                unit,
                             );
                             ui.label("×");
-                            ui.add(
-                                de_drag(&mut self.template_studio.margins_mm.right_mm)
-                                    .range(0.0..=80.0)
-                                    .speed(0.5)
-                                    .suffix(" mm"),
+                            add_length_drag(
+                                ui,
+                                &mut self.template_studio.margins_mm.right_mm,
+                                0.0..=80.0,
+                                0.5,
+                                "",
+                                unit,
                             );
                         });
                         ui.end_row();
@@ -8816,19 +8913,21 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                     ui.label(RichText::new(tr!("Gutter H / V:")).color(t.text_dim));
                     ui.horizontal(|ui| {
-                        ui.add(
-                            de_drag(&mut self.template_studio.gap_h_mm)
-                                .range(0.0..=50.0)
-                                .speed(0.5)
-                                .prefix("H: ")
-                                .suffix(" mm"),
+                        add_length_drag(
+                            ui,
+                            &mut self.template_studio.gap_h_mm,
+                            0.0..=50.0,
+                            0.5,
+                            "H: ",
+                            unit,
                         );
-                        ui.add(
-                            de_drag(&mut self.template_studio.gap_v_mm)
-                                .range(0.0..=50.0)
-                                .speed(0.5)
-                                .prefix("V: ")
-                                .suffix(" mm"),
+                        add_length_drag(
+                            ui,
+                            &mut self.template_studio.gap_v_mm,
+                            0.0..=50.0,
+                            0.5,
+                            "V: ",
+                            unit,
                         );
                     });
                     ui.end_row();
@@ -9023,6 +9122,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                 let max_w = paper_size_mm.width_mm.max(20.0);
                 let max_h = paper_size_mm.height_mm.max(20.0);
 
+                let unit = self.session.doc.display_unit;
                 egui::Grid::new("studio_stage2_inspector")
                     .num_columns(2)
                     .spacing([10.0, 6.0])
@@ -9030,39 +9130,15 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     .show(ui, |ui| {
                         ui.label(RichText::new("Position X / Y:").color(t.text_dim));
                         ui.horizontal(|ui| {
-                            ui.add(
-                                de_drag(&mut slot.x_mm)
-                                    .range(0.0..=(max_w - 10.0))
-                                    .speed(0.5)
-                                    .prefix("X: ")
-                                    .suffix(" mm"),
-                            );
-                            ui.add(
-                                de_drag(&mut slot.y_mm)
-                                    .range(0.0..=(max_h - 10.0))
-                                    .speed(0.5)
-                                    .prefix("Y: ")
-                                    .suffix(" mm"),
-                            );
+                            add_length_drag(ui, &mut slot.x_mm, 0.0..=(max_w - 10.0), 0.5, "X: ", unit);
+                            add_length_drag(ui, &mut slot.y_mm, 0.0..=(max_h - 10.0), 0.5, "Y: ", unit);
                         });
                         ui.end_row();
 
                         ui.label(RichText::new(tr!("Width / height:")).color(t.text_dim));
                         ui.horizontal(|ui| {
-                            ui.add(
-                                de_drag(&mut slot.width_mm)
-                                    .range(10.0..=max_w)
-                                    .speed(0.5)
-                                    .prefix("B: ")
-                                    .suffix(" mm"),
-                            );
-                            ui.add(
-                                de_drag(&mut slot.height_mm)
-                                    .range(10.0..=max_h)
-                                    .speed(0.5)
-                                    .prefix("H: ")
-                                    .suffix(" mm"),
-                            );
+                            add_length_drag(ui, &mut slot.width_mm, 10.0..=max_w, 0.5, "W: ", unit);
+                            add_length_drag(ui, &mut slot.height_mm, 10.0..=max_h, 0.5, "H: ", unit);
                         });
                         ui.end_row();
                     });

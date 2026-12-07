@@ -453,6 +453,16 @@ impl PrinterCapabilities {
         if let Some(&sz) = self.page_dimensions_mm.get(page_size_code) {
             return Some(sz);
         }
+        if let Some((_, &sz)) = self
+            .page_dimensions_mm
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(page_size_code))
+        {
+            return Some(sz);
+        }
+        if let Some(sz) = parse_dynamic_page_size_code(page_size_code) {
+            return Some(sz);
+        }
         find_paper_size(page_size_code).map(|spec| spec.size_mm())
     }
 
@@ -547,8 +557,11 @@ pub fn discover_system_printers() -> Vec<SystemPrinter> {
             run_command_stdout("lpoptions", &["-p", &p.queue_name, "-l"]).unwrap_or_default();
         let ppd_path = format!("/etc/cups/ppd/{}.ppd", p.queue_name);
         let mut ppd_text = std::fs::read_to_string(&ppd_path).ok();
-        // /etc/cups/ppd is usually readable only by root/lp; for queues of the companion driver,
-        // ask its CUPS driver program for the same PPD instead.
+        // /etc/cups/ppd is usually readable only by root/lp; CUPS serves every queue's PPD over
+        // its local socket and localhost:631/printers/<queue>.ppd to unprivileged users.
+        if ppd_text.is_none() {
+            ppd_text = fetch_cups_ppd_via_http(&p.queue_name);
+        }
         if ppd_text.is_none() && lpopt_out.contains("EpsonColorMode") {
             let is_p700 = p.queue_name.to_ascii_lowercase().contains("700");
             ppd_text = epson_driver_ppd(is_p700);
@@ -564,6 +577,71 @@ pub fn discover_system_printers() -> Vec<SystemPrinter> {
     }
     printers.push(export_profile);
     printers
+}
+
+/// Fetches `/printers/<queue>.ppd` from the local CUPS daemon over its Unix domain socket
+/// (`/run/cups/cups.sock` or `/var/run/cups/cups.sock`) or `127.0.0.1:631`.
+fn fetch_cups_ppd_via_http(queue_name: &str) -> Option<String> {
+    use std::io::{Read, Write};
+    use std::net::{SocketAddr, TcpStream};
+    use std::time::Duration;
+
+    let mut encoded = String::with_capacity(queue_name.len());
+    for b in queue_name.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            encoded.push(char::from(b));
+        } else {
+            encoded.push_str(&format!("%{b:02X}"));
+        }
+    }
+    let request = format!(
+        "GET /printers/{encoded}.ppd HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+    );
+    let timeout = Duration::from_millis(800);
+
+    fn read_http_ppd<S: Read + Write>(mut stream: S, req: &str) -> Option<String> {
+        stream.write_all(req.as_bytes()).ok()?;
+        let _ = stream.flush();
+        let mut raw = Vec::new();
+        // Cap at 4 MiB so a misbehaving server cannot cause unbounded memory use.
+        stream.take(4 * 1024 * 1024).read_to_end(&mut raw).ok()?;
+        let sep = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
+        let header = std::str::from_utf8(&raw[..sep]).ok()?;
+        let first_line = header.lines().next()?;
+        if !first_line.contains(" 200 ") {
+            return None;
+        }
+        let body = String::from_utf8_lossy(&raw[sep + 4..]).into_owned();
+        if body.contains("*PPD-Adobe") || body.contains("*PaperDimension") {
+            Some(body)
+        } else {
+            None
+        }
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::net::UnixStream;
+        for sock_path in ["/run/cups/cups.sock", "/var/run/cups/cups.sock"] {
+            if let Ok(sock) = UnixStream::connect(sock_path) {
+                let _ = sock.set_read_timeout(Some(timeout));
+                let _ = sock.set_write_timeout(Some(timeout));
+                if let Some(ppd) = read_http_ppd(sock, &request) {
+                    return Some(ppd);
+                }
+            }
+        }
+    }
+
+    let addr = SocketAddr::from(([127, 0, 0, 1], 631));
+    if let Ok(sock) = TcpStream::connect_timeout(&addr, timeout) {
+        let _ = sock.set_read_timeout(Some(timeout));
+        let _ = sock.set_write_timeout(Some(timeout));
+        if let Some(ppd) = read_http_ppd(sock, &request) {
+            return Some(ppd);
+        }
+    }
+    None
 }
 
 /// CUPS driver program of `epson-p900-escpr-cups` (`list` / `cat <name>`).
@@ -821,8 +899,15 @@ pub fn parse_lpoptions_and_ppd(lpoptions_l: &str, ppd_text: Option<&str>) -> Pri
                 caps.page_dimensions_mm
                     .entry(choice.code.clone())
                     .or_insert_with(|| spec.size_mm());
-            } else if choice.label == choice.code {
-                if let Some(&sz) = caps.page_dimensions_mm.get(&choice.code) {
+            } else {
+                if !caps.page_dimensions_mm.contains_key(&choice.code)
+                    && let Some(sz) = parse_dynamic_page_size_code(&choice.code)
+                {
+                    caps.page_dimensions_mm.insert(choice.code.clone(), sz);
+                }
+                if choice.label == choice.code
+                    && let Some(&sz) = caps.page_dimensions_mm.get(&choice.code)
+                {
                     choice.label = format!(
                         "{} ({:.0} × {:.0} mm)",
                         choice.code, sz.width_mm, sz.height_mm
@@ -977,7 +1062,8 @@ pub fn parse_ppd_cups_icc_profiles(ppd_text: &str) -> HashMap<String, String> {
     map
 }
 
-/// Parses `*PaperDimension <Code>[/<Label>]: "<width_pt> <height_pt>"` lines from a CUPS PPD file.
+/// Parses `*PaperDimension <Code>[/<Label>]: "<width_pt> <height_pt>"` (and as fallback
+/// `*PageSize <Code>[/<Label>]: ".../PageSize[<width_pt> <height_pt>]..."`) from a CUPS PPD file.
 pub fn parse_ppd_paper_dimensions(ppd_text: &str) -> HashMap<String, SizeMm> {
     let mut map = HashMap::new();
     for line in ppd_text.lines() {
@@ -997,13 +1083,140 @@ pub fn parse_ppd_paper_dimensions(ppd_text: &str) -> HashMap<String, SizeMm> {
         let (Some(w_str), Some(h_str)) = (parts.next(), parts.next()) else {
             continue;
         };
-        if let (Ok(w_pt), Ok(h_pt)) = (w_str.parse::<f64>(), h_str.parse::<f64>()) {
-            if let Ok(sz) = SizeMm::new(pt_to_mm(w_pt), pt_to_mm(h_pt)) {
+        if let (Ok(w_pt), Ok(h_pt)) = (w_str.parse::<f64>(), h_str.parse::<f64>())
+            && let Ok(sz) = SizeMm::new(pt_to_mm(w_pt), pt_to_mm(h_pt))
+        {
+            map.insert(code.to_string(), sz);
+        }
+    }
+    // Fallback for PPDs that define `/PageSize[w h]` inside `*PageSize` without `*PaperDimension`.
+    for line in ppd_text.lines() {
+        let trimmed = line.trim();
+        let Some(rest) = trimmed.strip_prefix("*PageSize ") else {
+            continue;
+        };
+        let Some((lhs, rhs)) = rest.split_once(':') else {
+            continue;
+        };
+        let code = lhs.split('/').next().unwrap_or("").trim();
+        if code.is_empty() || map.contains_key(code) {
+            continue;
+        }
+        if let Some(after_ps) = rhs.split("/PageSize").nth(1)
+            && let Some(bracket_start) = after_ps.find('[')
+            && let Some(bracket_end) = after_ps[bracket_start + 1..].find(']')
+        {
+            let inner = &after_ps[bracket_start + 1..bracket_start + 1 + bracket_end];
+            let mut parts = inner.split_whitespace();
+            if let (Some(w_str), Some(h_str)) = (parts.next(), parts.next())
+                && let (Ok(w_pt), Ok(h_pt)) = (w_str.parse::<f64>(), h_str.parse::<f64>())
+                && let Ok(sz) = SizeMm::new(pt_to_mm(w_pt), pt_to_mm(h_pt))
+            {
                 map.insert(code.to_string(), sz);
             }
         }
     }
     map
+}
+
+/// Resolves standard PPD, Gutenprint (`w<pt>h<pt>`, `c<in>x<in>`, `Tabloid`, `TabloidExtra`, ...),
+/// and IPP/PWG (`na_ledger_11x17in`, `iso_b4_250x353mm`, ...) paper size codes into `SizeMm`.
+pub fn parse_dynamic_page_size_code(raw_code: &str) -> Option<SizeMm> {
+    let trimmed = raw_code.trim();
+    let base = trimmed
+        .split('.')
+        .next()
+        .unwrap_or(trimmed)
+        .trim_end_matches("Borderless")
+        .trim_end_matches("Fullbleed")
+        .trim_end_matches("FB")
+        .trim_end_matches('_')
+        .trim_end_matches('-');
+    let low = base.to_ascii_lowercase();
+
+    // 1. Gutenprint / PostScript point format: `w<W>h<H>` (e.g. `w864h1296` = 12x18 in, `w792h1224` = 11x17 in)
+    if let Some(rest) = low.strip_prefix('w')
+        && let Some((w_s, h_s)) = rest.split_once('h')
+        && let (Ok(w_pt), Ok(h_pt)) = (w_s.parse::<f64>(), h_s.parse::<f64>())
+        && w_pt >= 36.0
+        && h_pt >= 36.0
+    {
+        return SizeMm::new(pt_to_mm(w_pt), pt_to_mm(h_pt)).ok();
+    }
+
+    // 2. PWG / IPP media size names ending with `_<W>x<H>mm` or `_<W>x<H>in`
+    if let Some((_, dim_part)) = low.rsplit_once('_') {
+        if let Some(mm_part) = dim_part.strip_suffix("mm")
+            && let Some((w_s, h_s)) = mm_part.split_once('x')
+            && let (Ok(w), Ok(h)) = (w_s.parse::<f64>(), h_s.parse::<f64>())
+        {
+            return SizeMm::new(w, h).ok();
+        }
+        if let Some(in_part) = dim_part.strip_suffix("in")
+            && let Some((w_s, h_s)) = in_part.split_once('x')
+            && let (Ok(w), Ok(h)) = (w_s.parse::<f64>(), h_s.parse::<f64>())
+        {
+            return SizeMm::new(w * 25.4, h * 25.4).ok();
+        }
+    }
+
+    // 3. Common Gutenprint / CUPS PPD paper size keywords (in mm)
+    let (w_mm, h_mm) = match low.as_str() {
+        "tabloid" | "ledger" | "11x17" | "c11x17" | "ansi_b" => (279.4, 431.8),
+        "tabloidextra" | "archb" | "12x18" | "c12x18" => (304.8, 457.2),
+        "superb" | "a3+" | "a3plus" | "13x19" | "c13x19" => (329.0, 483.0),
+        "archa" | "9x12" | "c9x12" => (228.6, 304.8),
+        "archc" | "18x24" => (457.2, 609.6),
+        "letter" | "8.5x11" => (215.9, 279.4),
+        "legal" | "8.5x14" => (215.9, 355.6),
+        "statement" | "halfletter" | "5.5x8.5" => (139.7, 215.9),
+        "executive" => (184.15, 266.7),
+        "folio" | "fanfoldgermanlegal" => (215.9, 330.2),
+        "a2" => (420.0, 594.0),
+        "a3" => (297.0, 420.0),
+        "a4" => (210.0, 297.0),
+        "a5" => (148.0, 210.0),
+        "a6" => (105.0, 148.0),
+        "a7" => (74.0, 105.0),
+        "b3" | "isob3" => (353.0, 500.0),
+        "b4" | "isob4" => (250.0, 353.0),
+        "b5" | "isob5" => (176.0, 250.0),
+        "b6" | "isob6" => (125.0, 176.0),
+        "jisb3" => (364.0, 515.0),
+        "jisb4" => (257.0, 364.0),
+        "jisb5" => (182.0, 257.0),
+        "jisb6" => (128.0, 182.0),
+        "postcard" | "hagaki" => (100.0, 148.0),
+        "doublepostcard" | "oufuku" => (148.0, 200.0),
+        "env10" | "com10" => (104.8, 241.3),
+        "envdl" | "dl" => (110.0, 220.0),
+        "envc5" | "c5" => (162.0, 229.0),
+        "envc6" | "c6" => (114.0, 162.0),
+        "envmonarch" | "monarch" => (98.4, 190.5),
+        "c4x6" | "4x6" | "4x6in" => (101.6, 152.4),
+        "c5x7" | "5x7" | "5x7in" => (127.0, 177.8),
+        "c8x10" | "8x10" | "8x10in" => (203.2, 254.0),
+        "c8x12" | "8x12" => (203.2, 304.8),
+        "c10x12" | "10x12" => (254.0, 304.8),
+        "c11x14" | "11x14" => (279.4, 355.6),
+        "c12x12" | "12x12" => (304.8, 304.8),
+        "c16x20" | "16x20" => (406.4, 508.0),
+        "c17x22" | "17x22" | "usc" | "usc_17x22" => (431.8, 558.8),
+        _ => {
+            // 4. Generic `<W>x<H>` or `c<W>x<H>` inch pattern (e.g. `11x17`, `c8x10`, `8.5x11`)
+            let cand = low.strip_prefix('c').unwrap_or(&low);
+            let cand = cand.strip_suffix("in").unwrap_or(cand);
+            if let Some((w_s, h_s)) = cand.split_once('x')
+                && let (Ok(w_in), Ok(h_in)) = (w_s.parse::<f64>(), h_s.parse::<f64>())
+                && (1.0..=60.0).contains(&w_in)
+                && (1.0..=120.0).contains(&h_in)
+            {
+                return SizeMm::new(w_in * 25.4, h_in * 25.4).ok();
+            }
+            return None;
+        }
+    };
+    SizeMm::new(w_mm, h_mm).ok()
 }
 
 /// Builds the exact command-line arguments for `lp` to spool a print job to CUPS.
@@ -1546,5 +1759,41 @@ ColorModel/Color Model: *RGB Gray
         assert_eq!(parsed[0].user_media_id, 1901);
         assert_eq!(parsed[0].print_duty, -5);
         assert_eq!(parsed[0].drying_time, 2);
+    }
+
+    #[test]
+    fn resolves_gutenprint_and_pwg_paper_sizes_with_and_without_ppd() {
+        // Without PPD (e.g. unreadable /etc/cups/ppd and CUPS HTTP unavailable):
+        let lpoptions_gutenprint = "\
+PageSize/Media Size: *Letter Legal Tabloid TabloidExtra w864h1296 w792h1224 B4 na_ledger_11x17in iso_b4_250x353mm
+StpColorCorrection/Color Correction: *Default None
+";
+        let caps = parse_lpoptions_and_ppd(lpoptions_gutenprint, None);
+        assert_eq!(caps.driver_color_control, DriverColorControl::Gutenprint);
+
+        let tabloid = caps.resolve_page_size_mm("Tabloid").unwrap();
+        assert!((tabloid.width_mm - 279.4).abs() < 0.2);
+        assert!((tabloid.height_mm - 431.8).abs() < 0.2);
+
+        let tabloid_extra = caps.resolve_page_size_mm("TabloidExtra").unwrap();
+        assert!((tabloid_extra.width_mm - 304.8).abs() < 0.2);
+        assert!((tabloid_extra.height_mm - 457.2).abs() < 0.2);
+
+        let w864 = caps.resolve_page_size_mm("w864h1296").unwrap();
+        assert!((w864.width_mm - 304.8).abs() < 0.2);
+        assert!((w864.height_mm - 457.2).abs() < 0.2);
+
+        let pwg_b4 = caps.resolve_page_size_mm("iso_b4_250x353mm").unwrap();
+        assert!((pwg_b4.width_mm - 250.0).abs() < 0.1);
+        assert!((pwg_b4.height_mm - 353.0).abs() < 0.1);
+
+        // With PPD *PageSize[w h] fallback (no *PaperDimension line):
+        let ppd_only_pagesize = r#"
+*PageSize CustomPhoto12x18/12x18 Photo: "<</PageSize[864 1296]/ImagingBBox null>>setpagedevice"
+"#;
+        let dims = parse_ppd_paper_dimensions(ppd_only_pagesize);
+        let sz = dims.get("CustomPhoto12x18").unwrap();
+        assert!((sz.width_mm - 304.8).abs() < 0.2);
+        assert!((sz.height_mm - 457.2).abs() < 0.2);
     }
 }
