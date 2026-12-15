@@ -66,6 +66,17 @@ impl ThemeKind {
         Self::Classic,
     ];
 
+    /// Language-independent key for settings files: the variant name (e.g. `"ProMedium"`).
+    /// Never store [`Self::label`], which is translated.
+    pub fn settings_key(self) -> String {
+        format!("{self:?}")
+    }
+
+    /// Inverse of [`Self::settings_key`].
+    pub fn from_settings_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tk| tk.settings_key() == key)
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::KdeSystem => tr!("KDE system (automatic from kdeglobals)"),
@@ -920,4 +931,21 @@ pub fn apply_theme_and_typography(
     ctx.set_style(style);
 
     t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_key_roundtrips_for_every_theme() {
+        for tk in ThemeKind::ALL {
+            assert_eq!(ThemeKind::from_settings_key(&tk.settings_key()), Some(tk));
+        }
+        assert_eq!(ThemeKind::ProMedium.settings_key(), "ProMedium");
+        assert_eq!(
+            ThemeKind::from_settings_key("Pro (medium gray — like EPL)"),
+            None
+        );
+    }
 }

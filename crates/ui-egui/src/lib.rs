@@ -1286,11 +1286,11 @@ impl LumaPrintApp {
         match load_settings_file(&path) {
             SettingsLoad::Loaded(settings) => {
                 self.session.apply_persistent_settings(&settings);
-                if let Some(tk) = settings.ui_theme.as_deref().and_then(|name| {
-                    ThemeKind::ALL
-                        .into_iter()
-                        .find(|tk| format!("{tk:?}") == name)
-                }) {
+                if let Some(tk) = settings
+                    .ui_theme
+                    .as_deref()
+                    .and_then(ThemeKind::from_settings_key)
+                {
                     self.theme_kind = tk;
                     self.tokens = Tokens::for_kind(tk);
                 }
@@ -1328,7 +1328,7 @@ impl LumaPrintApp {
 
     fn current_settings(&self) -> PersistentSettings {
         let mut settings = self.session.persistent_settings();
-        settings.ui_theme = Some(format!("{:?}", self.theme_kind));
+        settings.ui_theme = Some(self.theme_kind.settings_key());
         settings.ui_scale = Some(self.ui_scale);
         settings.language = self.language.map(|l| l.code().to_string());
         settings
