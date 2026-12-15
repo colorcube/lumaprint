@@ -14,7 +14,7 @@
 )]
 
 use lumaprint_cms::{IccProfile, WorkingColorSpace};
-use lumaprint_color::{AbwHighlightShift, ColorError, ImageBuffer16, Rgb16};
+use lumaprint_color::{AbwHighlightShift, ColorError, ImageBuffer16, Rgb8, Rgb16};
 use lumaprint_doc::{
     ColorManagementMode, ExportColorSpace, GalleryWrapEffect, LayoutMode, OutputSharpening,
     PrintJobDocument, find_media_type,
@@ -102,11 +102,11 @@ pub fn render_page_at_16bit(
     let mut has_custom_bg = false;
     match doc.page_layout(page_index) {
         LayoutMode::Standard(s) if s.margin_color_enabled => {
-            base_fill = s.margin_color.to_rgb16();
+            base_fill = output_color(doc, s.margin_color, icc_profile, for_screen_preview);
             has_custom_bg = true;
         }
         LayoutMode::Template(t) if t.background_color_enabled => {
-            base_fill = t.background_color.to_rgb16();
+            base_fill = output_color(doc, t.background_color, icc_profile, for_screen_preview);
             has_custom_bg = true;
         }
         _ => {}
@@ -140,6 +140,19 @@ pub fn render_page_at_16bit(
     }
 
     let mut page_buf = ImageBuffer16::new_solid(full_w, full_h, base_fill)?;
+    // Neutral grays for print-only cut marks and captions (sRGB, color-managed like the photos).
+    let cut_mark_color = output_color16(
+        doc,
+        Rgb16::new(14000, 14000, 14000),
+        icc_profile,
+        for_screen_preview,
+    );
+    let caption_color = output_color16(
+        doc,
+        Rgb16::new(12000, 12000, 12000),
+        icc_profile,
+        for_screen_preview,
+    );
 
     // Draw each solved image slot
     for slot in &solved.slots {
@@ -164,12 +177,19 @@ pub fn render_page_at_16bit(
                     icc_profile,
                     for_screen_preview,
                 );
+                let side_fill = match gw.effect {
+                    GalleryWrapEffect::SolidColor(c) => {
+                        output_color(doc, c, icc_profile, for_screen_preview)
+                    }
+                    _ => Rgb16::WHITE,
+                };
                 blit_gallery_wrap(
                     &mut page_buf,
                     &proc_buf,
                     gw.front_canvas_rect_mm,
                     gw.total_wrap_rect_mm,
                     gw.effect,
+                    side_fill,
                     target_dpi,
                 );
             } else {
@@ -195,7 +215,7 @@ pub fn render_page_at_16bit(
                     &mut page_buf,
                     slot.image_draw_rect_mm,
                     slot.frame_line.thickness_mm,
-                    slot.frame_line.color.to_rgb16(),
+                    output_color(doc, slot.frame_line.color, icc_profile, for_screen_preview),
                     target_dpi,
                 );
             }
@@ -209,12 +229,7 @@ pub fn render_page_at_16bit(
                 slot.slot_rect_mm
             };
             if slot.cut_marks {
-                draw_slot_cut_marks_mm(
-                    &mut page_buf,
-                    mark_rect,
-                    Rgb16::new(14000, 14000, 14000),
-                    target_dpi,
-                );
+                draw_slot_cut_marks_mm(&mut page_buf, mark_rect, cut_mark_color, target_dpi);
             }
             if let Some(caption) = &slot.caption_text {
                 draw_slot_caption_mm(
@@ -222,7 +237,7 @@ pub fn render_page_at_16bit(
                     slot.slot_rect_mm,
                     slot.image_draw_rect_mm,
                     caption,
-                    Rgb16::new(12000, 12000, 12000),
+                    caption_color,
                     target_dpi,
                 );
             }
@@ -238,7 +253,12 @@ pub fn render_page_at_16bit(
                 y1,
                 x2,
                 y2,
-                Rgb16::new(12000, 12000, 12000),
+                output_color16(
+                    doc,
+                    Rgb16::new(12000, 12000, 12000),
+                    icc_profile,
+                    for_screen_preview,
+                ),
                 target_dpi,
             );
         }
@@ -371,6 +391,7 @@ fn ppd_max_imageable_dots(paper_size_key: &str, target_dpi: u32) -> Option<(u32,
     Some((img_w.min(img_h), img_w.max(img_h)))
 }
 
+/// Image adjustments followed by [`convert_for_output`].
 fn apply_color_pipeline(
     doc: &PrintJobDocument,
     buf: &mut ImageBuffer16,
@@ -380,6 +401,50 @@ fn apply_color_pipeline(
 ) {
     let vibrant = matches!(doc.color.mode, ColorManagementMode::Vibrant);
     doc.color.adjustments.apply_to_buffer(buf, vibrant);
+    convert_for_output(doc, buf, src_space, icc_profile, for_screen_preview);
+}
+
+/// Encodes an sRGB layout color (margin/background color, frame line, gallery-wrap side,
+/// cut marks, captions) for the page buffer, which already holds the photos in output
+/// encoding: printer device values through the paper profile, or the monitor's color space
+/// (with softproof) for the screen preview. Image adjustments are not applied.
+fn output_color16(
+    doc: &PrintJobDocument,
+    color: Rgb16,
+    icc_profile: Option<&IccProfile>,
+    for_screen_preview: bool,
+) -> Rgb16 {
+    let Ok(mut px) = ImageBuffer16::new_solid(1, 1, color) else {
+        return color;
+    };
+    convert_for_output(
+        doc,
+        &mut px,
+        WorkingColorSpace::Srgb,
+        icc_profile,
+        for_screen_preview,
+    );
+    px.get_pixel(0, 0).unwrap_or(color)
+}
+
+fn output_color(
+    doc: &PrintJobDocument,
+    color: Rgb8,
+    icc_profile: Option<&IccProfile>,
+    for_screen_preview: bool,
+) -> Rgb16 {
+    output_color16(doc, color.to_rgb16(), icc_profile, for_screen_preview)
+}
+
+/// Color-management step shared by photos and layout colors: ABW/grayscale toning, ICC
+/// transform or softproof, or plain conversion into the driver's/monitor's color space.
+fn convert_for_output(
+    doc: &PrintJobDocument,
+    buf: &mut ImageBuffer16,
+    src_space: WorkingColorSpace,
+    icc_profile: Option<&IccProfile>,
+    for_screen_preview: bool,
+) {
     let dst_display_space = doc.color.resolved_display_space;
 
     match &doc.color.mode {
@@ -604,6 +669,7 @@ fn blit_gallery_wrap(
     front_mm: RectMm,
     total_mm: RectMm,
     effect: GalleryWrapEffect,
+    side_fill: Rgb16,
     dpi: u32,
 ) {
     let tx0 = mm_to_dots(total_mm.x_mm, dpi);
@@ -634,8 +700,8 @@ fn blit_gallery_wrap(
             }
             match effect {
                 GalleryWrapEffect::None => {}
-                GalleryWrapEffect::SolidColor(c) => {
-                    dst.set_pixel(px, py, c.to_rgb16());
+                GalleryWrapEffect::SolidColor(_) => {
+                    dst.set_pixel(px, py, side_fill);
                 }
                 GalleryWrapEffect::MirrorImage | GalleryWrapEffect::MirrorShaded { .. } => {
                     let u_raw = ((ix - fx0) as f32) / (fw as f32);
@@ -1157,6 +1223,36 @@ mod tests {
         // In native Display P3 preview, the pixel stays unclipped; in sRGB it gets clamped
         assert_eq!(p3_out.get_pixel(0, 0), Some(Rgb16::new(0, 62000, 12000)));
         assert_ne!(srgb_out.get_pixel(0, 0), p3_out.get_pixel(0, 0));
+    }
+
+    #[test]
+    fn margin_color_is_color_managed_like_the_photos() {
+        use lumaprint_doc::StandardLayoutSpec;
+        let mut doc = PrintJobDocument::default();
+        let spec = StandardLayoutSpec {
+            margin_color_enabled: true,
+            margin_color: Rgb8::new(200, 30, 30),
+            ..StandardLayoutSpec::default()
+        };
+        doc.layout = LayoutMode::Standard(spec);
+        let red = Rgb8::new(200, 30, 30).to_rgb16();
+        let images = HashMap::new();
+
+        // Screen preview on a Display P3 monitor: encoded in P3, not passed through as sRGB.
+        doc.color.resolved_display_space = WorkingColorSpace::DisplayP3;
+        let (preview, _) = render_page_at_16bit(&doc, 0, &images, None, 20, true).unwrap();
+        let expected = WorkingColorSpace::Srgb.convert_pixel_to(red, WorkingColorSpace::DisplayP3);
+        assert_eq!(preview.get_pixel(0, 0), Some(expected));
+        assert_ne!(preview.get_pixel(0, 0), Some(red));
+
+        // Printer-managed Adobe RGB output: the margin is converted like the photos.
+        doc.color.mode = ColorManagementMode::PrinterManagesColor {
+            space: WorkingColorSpace::AdobeRgb1998,
+        };
+        let (print, _) = render_page_at_16bit(&doc, 0, &images, None, 20, false).unwrap();
+        let expected =
+            WorkingColorSpace::Srgb.convert_pixel_to(red, WorkingColorSpace::AdobeRgb1998);
+        assert_eq!(print.get_pixel(0, 0), Some(expected));
     }
 
     #[test]
