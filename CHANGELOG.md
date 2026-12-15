@@ -7,6 +7,7 @@
 
 ### Internal
 - New `lumaprint-ui-kit` crate with the UI building blocks shared with LumaZine: themes and KDE typography, locale-aware number/length inputs (`locale_drag`, `locale_slider`, `add_length_drag`, `add_length_slider`), menu entries with shortcuts, Wayland display color space sync and monitor-space thumbnails. The *Roll width* slider (Panorama) now also uses the locale's decimal separator.
+- Image placement in frames (Fit / Fill, in-frame zoom and pan) moved to `lumaprint_geom::placement` and the 8 frame resize handles (drawing, hit-test, cursors) to `lumaprint-ui-kit`, so LumaPrint and LumaZine place, zoom, pan and resize photos identically.
 
 ## 0.1.4 – 2026-12-15
 

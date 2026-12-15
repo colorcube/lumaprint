@@ -10,6 +10,12 @@
     clippy::unreachable
 )]
 
+pub mod placement;
+
+pub use placement::{
+    FRAME_ZOOM_MAX, FRAME_ZOOM_MIN, FRAME_ZOOM_WHEEL_STEP, FramePlacement, frame_pan_after_drag,
+    frame_zoom_after_wheel, place_image_in_frame,
+};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

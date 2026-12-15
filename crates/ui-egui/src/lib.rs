@@ -33,6 +33,7 @@ use lumaprint_engine::{
 };
 use lumaprint_geom::{
     BorderlessExpandLevel, DisplayUnit, MarginsMm, Orientation, PAPER_SIZES, RectMm, SizeMm,
+    frame_pan_after_drag, frame_zoom_after_wheel,
 };
 use lumaprint_i18n::tr;
 use lumaprint_layout::{
@@ -44,9 +45,9 @@ pub use lumaprint_ui_kit::{
     parse_kde_globals_tokens,
 };
 use lumaprint_ui_kit::{
-    add_length_drag, add_length_drag_enabled, build_thumbnail_color_image, fmt_mm,
-    format_size_in_unit, locale_drag, locale_slider, menu_checkbox_with_shortcut,
-    menu_radio_with_shortcut, sync_wayland_display_space, unit_suffix,
+    ResizeHandle, add_length_drag, add_length_drag_enabled, build_thumbnail_color_image,
+    draw_resize_handles, fmt_mm, format_size_in_unit, locale_drag, locale_slider,
+    menu_checkbox_with_shortcut, menu_radio_with_shortcut, sync_wayland_display_space, unit_suffix,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -511,6 +512,21 @@ pub enum FreeSlotDragKind {
     ResizeNE,
     ResizeSW,
     ResizeSE,
+}
+
+impl From<ResizeHandle> for FreeSlotDragKind {
+    fn from(handle: ResizeHandle) -> Self {
+        match handle {
+            ResizeHandle::Nw => Self::ResizeNW,
+            ResizeHandle::Ne => Self::ResizeNE,
+            ResizeHandle::Sw => Self::ResizeSW,
+            ResizeHandle::Se => Self::ResizeSE,
+            ResizeHandle::N => Self::ResizeN,
+            ResizeHandle::S => Self::ResizeS,
+            ResizeHandle::W => Self::ResizeW,
+            ResizeHandle::E => Self::ResizeE,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -4355,12 +4371,15 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     if shift_scroll.abs() > 0.01 {
                         if let Some(img) = self.session.doc.images.iter().find(|i| i.id == img_id) {
                             let mut crop = img.crop;
-                            let factor = if shift_scroll > 0.0 { 1.12 } else { 1.0 / 1.12 };
-                            crop.slot_zoom = (crop.slot_zoom * factor).clamp(1.0, 8.0);
-                            if (crop.slot_zoom - 1.0).abs() < 0.01 && !crop.fill_slot {
-                                crop.pan_x = 0.0;
-                                crop.pan_y = 0.0;
-                            }
+                            let (zoom, (pan_x, pan_y)) = frame_zoom_after_wheel(
+                                crop.slot_zoom,
+                                (crop.pan_x, crop.pan_y),
+                                crop.fill_slot,
+                                f64::from(shift_scroll),
+                            );
+                            crop.slot_zoom = zoom;
+                            crop.pan_x = pan_x;
+                            crop.pan_y = pan_y;
                             self.slot_selected = true;
                             pending_cmd = Some(EngineCommand::SetImageCrop {
                                 image_id: img_id,
@@ -4530,24 +4549,26 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         }
                     } else if shift_held {
                         let delta = resp.drag_delta();
-                        if delta.length_sq() > 0.01
-                            && (slot.uv_rect[2] < 0.999 || slot.uv_rect[3] < 0.999)
-                        {
+                        let overflows = (
+                            slot.uv_rect[2] < 0.999 && img_r.width() > 4.0,
+                            slot.uv_rect[3] < 0.999 && img_r.height() > 4.0,
+                        );
+                        if delta.length_sq() > 0.01 && (overflows.0 || overflows.1) {
                             if let Some(img) =
                                 self.session.doc.images.iter().find(|i| i.id == img_id)
                             {
                                 let mut crop = img.crop;
-                                let sens = 2.0 / (crop.slot_zoom.max(1.0) as f32);
-                                if slot.uv_rect[2] < 0.999 && img_r.width() > 4.0 {
-                                    crop.pan_x = (crop.pan_x
-                                        - f64::from((delta.x / img_r.width()) * sens))
-                                    .clamp(-1.0, 1.0);
-                                }
-                                if slot.uv_rect[3] < 0.999 && img_r.height() > 4.0 {
-                                    crop.pan_y = (crop.pan_y
-                                        - f64::from((delta.y / img_r.height()) * sens))
-                                    .clamp(-1.0, 1.0);
-                                }
+                                let (pan_x, pan_y) = frame_pan_after_drag(
+                                    (crop.pan_x, crop.pan_y),
+                                    (
+                                        f64::from(delta.x / img_r.width().max(4.0)),
+                                        f64::from(delta.y / img_r.height().max(4.0)),
+                                    ),
+                                    crop.slot_zoom,
+                                    overflows,
+                                );
+                                crop.pan_x = pan_x;
+                                crop.pan_y = pan_y;
                                 pending_cmd = Some(EngineCommand::SetImageCrop {
                                     image_id: img_id,
                                     crop,
@@ -11456,93 +11477,12 @@ fn draw_centering_tile(
 
 /// Hit-tests the 8 resize handles (`14.0 px` catch radius) and 4 border edges (`±7.0 px` band)
 /// of `r_scr`, returning the matching `FreeSlotDragKind`.
+/// Frame handle under `pos` as a drag kind (shared hit-test from `lumaprint-ui-kit`).
 fn hit_test_resize_handles(r_scr: Rect, pos: Pos2) -> Option<FreeSlotDragKind> {
-    let handle_hit = 14.0_f32;
-    let handles = [
-        (r_scr.left_top(), FreeSlotDragKind::ResizeNW),
-        (r_scr.right_top(), FreeSlotDragKind::ResizeNE),
-        (r_scr.left_bottom(), FreeSlotDragKind::ResizeSW),
-        (r_scr.right_bottom(), FreeSlotDragKind::ResizeSE),
-        (
-            Pos2::new(r_scr.center().x, r_scr.min.y),
-            FreeSlotDragKind::ResizeN,
-        ),
-        (
-            Pos2::new(r_scr.center().x, r_scr.max.y),
-            FreeSlotDragKind::ResizeS,
-        ),
-        (
-            Pos2::new(r_scr.min.x, r_scr.center().y),
-            FreeSlotDragKind::ResizeW,
-        ),
-        (
-            Pos2::new(r_scr.max.x, r_scr.center().y),
-            FreeSlotDragKind::ResizeE,
-        ),
-    ];
-    let mut best: Option<(f32, FreeSlotDragKind)> = None;
-    for (h_pos, kind) in handles {
-        let d = pos.distance(h_pos);
-        if d <= handle_hit && best.is_none_or(|(best_d, _)| d < best_d) {
-            best = Some((d, kind));
-        }
-    }
-    if let Some((_, kind)) = best {
-        return Some(kind);
-    }
-
-    let edge_hit = 7.0_f32;
-    let expanded = r_scr.expand(edge_hit);
-    if expanded.contains(pos) {
-        let near_left = (pos.x - r_scr.min.x).abs() <= edge_hit;
-        let near_right = (pos.x - r_scr.max.x).abs() <= edge_hit;
-        let near_top = (pos.y - r_scr.min.y).abs() <= edge_hit;
-        let near_bottom = (pos.y - r_scr.max.y).abs() <= edge_hit;
-        match (near_left, near_right, near_top, near_bottom) {
-            (true, _, true, _) => return Some(FreeSlotDragKind::ResizeNW),
-            (_, true, true, _) => return Some(FreeSlotDragKind::ResizeNE),
-            (true, _, _, true) => return Some(FreeSlotDragKind::ResizeSW),
-            (_, true, _, true) => return Some(FreeSlotDragKind::ResizeSE),
-            (true, _, _, _) => return Some(FreeSlotDragKind::ResizeW),
-            (_, true, _, _) => return Some(FreeSlotDragKind::ResizeE),
-            (_, _, true, _) => return Some(FreeSlotDragKind::ResizeN),
-            (_, _, _, true) => return Some(FreeSlotDragKind::ResizeS),
-            _ => {}
-        }
-    }
-    None
+    lumaprint_ui_kit::hit_test_resize_handles(r_scr, pos).map(FreeSlotDragKind::from)
 }
 
 /// Paints the 8 resize handle squares around `r_scr` (`9×9 px`, expanding to `11×11 px` within the `14 px` catch radius).
-fn draw_resize_handles(p: &egui::Painter, r_scr: Rect, hover_pos: Option<Pos2>, accent: Color32) {
-    let handle_pts = [
-        r_scr.left_top(),
-        r_scr.right_top(),
-        r_scr.left_bottom(),
-        r_scr.right_bottom(),
-        Pos2::new(r_scr.center().x, r_scr.min.y),
-        Pos2::new(r_scr.center().x, r_scr.max.y),
-        Pos2::new(r_scr.min.x, r_scr.center().y),
-        Pos2::new(r_scr.max.x, r_scr.center().y),
-    ];
-    for hp in handle_pts {
-        let is_hovered = hover_pos.is_some_and(|h| h.distance(hp) <= 14.0);
-        let sz = if is_hovered { 11.0 } else { 9.0 };
-        let hr = Rect::from_center_size(hp, Vec2::splat(sz));
-        p.rect_filled(
-            hr,
-            CornerRadius::same(2),
-            if is_hovered { accent } else { Color32::WHITE },
-        );
-        p.rect_stroke(
-            hr,
-            CornerRadius::same(2),
-            Stroke::new(1.8_f32, if is_hovered { Color32::WHITE } else { accent }),
-            StrokeKind::Middle,
-        );
-    }
-}
-
 fn truncate_combo_label(input: &str, max_chars: usize) -> String {
     if input.chars().count() <= max_chars {
         input.to_string()

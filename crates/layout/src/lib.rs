@@ -20,6 +20,7 @@ use lumaprint_doc::{
 };
 use lumaprint_geom::{
     BorderlessExpandLevel, MarginsMm, Orientation, RectMm, SizeMm, find_paper_size,
+    place_image_in_frame,
 };
 use lumaprint_i18n::tr;
 use serde::{Deserialize, Serialize};
@@ -1000,36 +1001,21 @@ fn solve_slot_draw_and_uv(
     let (cw, ch) = effective_cropped_pixels(img);
     let img_aspect = f64::from(cw) / f64::from(ch.max(1));
 
-    let base_fitted = if keep_aspect {
-        slot_rect_mm.fit_aspect(img_aspect)
+    // Without `keep_aspect` the image is stretched to the slot (its aspect becomes the slot's).
+    let aspect = if keep_aspect {
+        img_aspect
     } else {
-        slot_rect_mm
+        slot_rect_mm.width_mm / slot_rect_mm.height_mm.max(0.1)
     };
-
-    let use_fill = force_fill || img.crop.fill_slot;
-    let base_scale = if use_fill {
-        let sx = slot_rect_mm.width_mm / base_fitted.width_mm.max(0.1);
-        let sy = slot_rect_mm.height_mm / base_fitted.height_mm.max(0.1);
-        sx.max(sy)
-    } else {
-        1.0
-    };
-
-    let zoom = img.crop.slot_zoom.clamp(1.0, 8.0);
-    let total_scale = base_scale * zoom;
-
-    let virt_w = (base_fitted.width_mm * total_scale).max(0.1);
-    let virt_h = (base_fitted.height_mm * total_scale).max(0.1);
-
-    let draw_w = virt_w.min(slot_rect_mm.width_mm);
-    let draw_h = virt_h.min(slot_rect_mm.height_mm);
-
-    let mut draw_rect = RectMm::new(
-        slot_rect_mm.x_mm + (slot_rect_mm.width_mm - draw_w) * 0.5,
-        slot_rect_mm.y_mm + (slot_rect_mm.height_mm - draw_h) * 0.5,
-        draw_w,
-        draw_h,
+    let placement = place_image_in_frame(
+        slot_rect_mm,
+        aspect,
+        force_fill || img.crop.fill_slot,
+        img.crop.slot_zoom,
+        (img.crop.pan_x, img.crop.pan_y),
     );
+    let mut draw_rect = placement.draw_rect;
+    let [u0, v0, uw, vh] = placement.uv;
     if page_size_mm.is_some() && !force_fill {
         draw_rect.x_mm = match centering {
             CenteringMode::Center | CenteringMode::Horizontal => {
@@ -1044,13 +1030,6 @@ fn solve_slot_draw_and_uv(
             CenteringMode::None | CenteringMode::Horizontal => slot_rect_mm.y_mm,
         };
     }
-
-    let uw = (draw_w / virt_w).clamp(0.05, 1.0);
-    let vh = (draw_h / virt_h).clamp(0.05, 1.0);
-    let max_u0 = (1.0 - uw).max(0.0);
-    let max_v0 = (1.0 - vh).max(0.0);
-    let u0 = (max_u0 * 0.5 * (1.0 + img.crop.pan_x.clamp(-1.0, 1.0))).clamp(0.0, max_u0);
-    let v0 = (max_v0 * 0.5 * (1.0 + img.crop.pan_y.clamp(-1.0, 1.0))).clamp(0.0, max_v0);
 
     let vis_px_w = ((f64::from(cw) * uw).round() as u32).max(1);
     let vis_px_h = ((f64::from(ch) * vh).round() as u32).max(1);

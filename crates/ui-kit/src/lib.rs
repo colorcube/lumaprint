@@ -16,10 +16,12 @@
 )]
 
 pub mod display;
+pub mod handles;
 pub mod theme;
 pub mod widgets;
 
 pub use display::{build_thumbnail_color_image, sync_wayland_display_space};
+pub use handles::{ResizeHandle, draw_resize_handles, hit_test_resize_handles};
 pub use theme::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
     parse_kde_globals_tokens,
