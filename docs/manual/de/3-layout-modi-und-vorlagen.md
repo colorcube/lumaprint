@@ -10,13 +10,28 @@ Unter **Layout-Einstellungen** (vgl. EPL-Handbuch S. 25–28, 32–35, 43–44) 
   - **Erweiterung (Auto-Expand):** Vergrößert das Bild definiert über die Papierkante hinaus (Stufe *Min / Mittel / Max* nach den offiziellen 360-dpi-Tabellen des SC-P900), um weiße Blitzer durch Papiertransport-Toleranzen zu vermeiden.
   - **Randlos ohne Erweiterung (Retain Size):** Wenn *Erweiterung* abgewählt und nur *Skalierung anpassen* aktiv ist, wird exakt bis zur nominellen Papierkante gedruckt.
 - **Zentrieren:** *Kein* (frei per Maus verschiebbar), *Mitte*, *Vertikal* oder *Horizontal*.
-- **Kriterium:**
-  - **Margin (Ränder):** Direkte Eingabe von *Oben / Links / Unten / Rechts* in `mm` oder `inch`.
-  - **Bildgröße:** Direkte Eingabe von Position (*Links / Oben*) und *Breite / Höhe* (optional mit *Bildseitenverhältnis behalten*).
+- **Maße:**
+  - **Ränder:** Direkte Eingabe von *Oben / Unten* und *Links / Rechts* in `mm` oder `in`.
+  - **Bildgröße:** Direkte Eingabe von Position (*Links / Oben*) und *Breite / Höhe* (optional mit *Seitenverhältnis sperren*).
+  - **Rahmen:** Legt einen festen Zielrahmen (z. B. `Quadrat 15 × 15 cm` oder `8 × 10 in`) unabhängig vom Seitenverhältnis des Fotos fest (siehe nächster Abschnitt).
   - **Original:** Setzt die Bildgröße auf die Originalgröße aus der Bilddatei (Pixel ÷ gespeicherte Auflösung, z. B. 1600 px bei 360 dpi = 112,9 mm). Gelesen werden die Auflösungsangaben von TIFF, JPEG (JFIF/EXIF) und PNG. Hat die Datei keine Auflösung, erscheint der Button nicht. Dieselbe Funktion gibt es im Kontextmenü einer Bildstelle unter *Bildmaße → Originalgröße*.
 - **Randfarbe & Rahmenlinie:**
   - *Randfarbe:* Färbt den Bereich außerhalb des Bildes innerhalb des bedruckbaren Bereichs ein.
-  - *Rahmenlinie:* Zeichnet eine feine Linie (einstellbare Farbe und Linienstärke in `mm`, z.B. `0,3 mm`) direkt um das Bild.
+  - *Rahmenlinie:* Zeichnet eine feine Linie (einstellbare Farbe und Linienstärke in `mm`, z. B. `0,3 mm`) direkt um das Bild.
+
+### Fester Zielrahmen & Bildausschnitt wählen (z. B. Quadrat oder 8 × 10 in)
+
+![LumaPrint – Standard-Layout mit festem Zielrahmen](images/ui_layout_standard_frame.png)
+
+Wenn ein Foto in ein festes Zielformat (z. B. für einen vorhandenen Bilderrahmen oder ein Passepartout wie `Quadrat 15 × 15 cm`, `13 × 18 cm` oder `8 × 10 in`) eingepasst werden soll, ohne das Bild zu verzerren:
+
+1. Unter **Maße** auf **Rahmen** umschalten.
+2. Über **Format** eine Standardgröße wählen (es stehen sowohl metrische Formate als auch US-Zoll-Formate wie `4 × 6 in`, `5 × 7 in`, `8 × 10 in`, `11 × 14 in` bereit – automatisch sortiert nach der gewählten Anzeigeeinheit `mm` / `in`) oder **Breite × Höhe** frei eingeben.
+3. Ein Foto per Drag & Drop in den Rahmen ziehen: Der Rahmen bleibt exakt auf der eingestellten Zielgröße und das Foto wird **nie verzerrt**.
+4. In der Symbolleiste über dem Bogen zwischen **Einpassen** (das gesamte Foto bleibt sichtbar) und **Ausfüllen** (der Rahmen wird randlos gefüllt) wechseln.
+5. Im **Ausfüllen**-Modus (oder gezoomt) den sichtbaren Bildausschnitt direkt auf dem Bogen feinjustieren:
+   - **`Shift + Mausziehen`** im Bild verschiebt den Ausschnitt innerhalb des Rahmens.
+   - **`Shift + Mausrad`** zoomt innerhalb des festen Rahmens hinein oder heraus.
 
 ## 2. Panorama (Rollenpapier & Banner, S. 26)
 
@@ -55,6 +70,6 @@ Für den Druck auf Canvas-Medien, die anschließend auf einen Holz-Keilrahmen ge
 ![LumaPrint – Sammelbogen-Layout](images/ui_layout_gang.png)
 
 - Platziert mehrere Bilder gleicher oder unterschiedlicher Zielgrößen platzsparend auf einem gemeinsamen Druckbogen (oder verteilt sie bei Platzmangel automatisch auf Folge-Bögen).
-- **Zielgröße (`Größe (Slot #)` / `Größe (neu)`):** Millimetergenaue Vorgabe oder Auswahl gängiger Fotoformate (`9 × 13 cm`, `10 × 15 cm`, `13 × 18 cm`, `15 × 20 cm`, `20 × 30 cm`, `Quadrat 10 × 10 cm`) pro Bild oder für alle Bilder des Bogens (*Auf alle*).
+- **Zielgröße (`Größe (Slot #)` / `Größe (neu)`):** Millimeter- bzw. zollgenaue Vorgabe oder Auswahl gängiger metrischer und US-Fotoformate (`9 × 13 cm`, `10 × 15 cm`, `13 × 18 cm`, `15 × 20 cm`, `20 × 30 cm`, `Quadrat 10 × 10 cm` sowie `4 × 6 in`, `5 × 7 in`, `8 × 10 in`, `11 × 14 in`, `16 × 20 in` – je nach gewählter Einheit automatisch oben sortiert) pro Bild oder für alle Bilder des Bogens (*Auf alle*).
 - **Auto-Nesting & Drehung:** Packt alle zugewiesenen Bilder unter Berücksichtigung von *Bogenrand*, *Abstand* und optionaler 90°-Drehung (*Bilder bei Bedarf automatisch um 90° drehen (bessere Ausnutzung)*) optimal auf das Blatt.
 - **Schnittmarken & Rahmenlinie:** Optionale Eck-Schnittmarken (*Eck-Schnittmarken um jedes Bild*) und Rahmenlinien für den präzisen Zuschnitt.

@@ -10156,12 +10156,12 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
     }
 
     fn configure_screenshot_scene(&mut self, idx: u8) {
-        let lang = if idx < 6 {
+        let lang = if idx < 7 {
             lumaprint_i18n::Language::English
         } else {
             lumaprint_i18n::Language::German
         };
-        let scene = idx % 6;
+        let scene = idx % 7;
 
         let find_ids = |doc: &PrintJobDocument, needle: &str| -> Vec<u64> {
             doc.images
@@ -10443,6 +10443,63 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
             self.slot_selected = false;
             self.forced_dock_open = Some(&["color"]);
             self.dirty_preview = true;
+        } else if scene == 6 {
+            let col_h_id = find_ids(&self.session.doc, "IMG_7681")
+                .first()
+                .copied()
+                .or_else(|| find_ids(&self.session.doc, "format-col-h").first().copied())
+                .or_else(|| self.session.doc.images.first().map(|i| i.id))
+                .unwrap_or(1);
+            let _ = self.session.execute(EngineCommand::SetColorMode(
+                ColorManagementMode::UseIccProfile,
+            ));
+            let (paper_key, unit, frame_w, frame_h) = match lang {
+                lumaprint_i18n::Language::English => {
+                    ("Letter", DisplayUnit::Inch, 127.0, 177.8) // 5 × 7 in on US Letter
+                }
+                lumaprint_i18n::Language::German => {
+                    ("A4", DisplayUnit::Mm, 150.0, 150.0) // Quadrat 15 × 15 cm on A4
+                }
+            };
+            let _ = self
+                .session
+                .execute(EngineCommand::SetPaperSizeKey(paper_key.into()));
+            self.session.doc.display_unit = unit;
+            let std_spec = StandardLayoutSpec {
+                orientation: Orientation::Portrait,
+                criterion: SizingCriterion::Frame,
+                manual_rect_mm: RectMm::new(0.0, 0.0, frame_w, frame_h),
+                ..Default::default()
+            };
+            let _ = self
+                .session
+                .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(std_spec)));
+            let _ = self.session.execute(EngineCommand::AssignImageToPageSlot {
+                page_index: 0,
+                slot_index: 0,
+                image_id: Some(col_h_id),
+            });
+            if let Some(img) = self
+                .session
+                .doc
+                .images
+                .iter()
+                .find(|i| i.id == col_h_id)
+                .cloned()
+            {
+                let mut crop = img.crop;
+                crop.fill_slot = true;
+                crop.pan_x = 0.0;
+                crop.pan_y = 0.0;
+                let _ = self.session.execute(EngineCommand::SetImageCrop {
+                    image_id: col_h_id,
+                    crop,
+                });
+            }
+            self.session.doc.show_slot_guides = false;
+            self.slot_selected = false;
+            self.forced_dock_open = Some(&["layout"]);
+            self.dirty_preview = true;
         }
     }
 
@@ -10452,7 +10509,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
         };
         let idx = step / 4;
         let sub = step % 4;
-        if idx >= 12 {
+        if idx >= 14 {
             self.screenshot_step = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
@@ -10485,19 +10542,20 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
             }
             _ => {
                 if let Some(img) = shot {
-                    let lang_dir = if idx < 6 { "en" } else { "de" };
-                    let filename = match idx % 6 {
+                    let lang_dir = if idx < 7 { "en" } else { "de" };
+                    let filename = match idx % 7 {
                         0 => "ui_overview_standard.png",
                         1 => "ui_layout_template.png",
                         2 => "ui_layout_gallery_wrap.png",
                         3 => "ui_layout_gang.png",
                         4 => "ui_color_softproof.png",
-                        _ => "ui_color_abw.png",
+                        5 => "ui_color_abw.png",
+                        _ => "ui_layout_standard_frame.png",
                     };
                     let path = format!("docs/manual/{lang_dir}/images/{filename}");
                     save_color_image_png(&img, Path::new(&path));
                     let next_idx = idx + 1;
-                    if next_idx >= 12 {
+                    if next_idx >= 14 {
                         self.screenshot_step = None;
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     } else {

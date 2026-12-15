@@ -10,13 +10,28 @@ Under **2. Sheet layout** (cf. EPL User Guide pp. 25–28, 32–35, 43–44), **
   - **Borderless expansion (Auto-Expand):** Enlarges the image slightly beyond the paper edges (level *Min / Mid / Max* according to the official 360 dpi expansion tables of the SC-P900) to prevent white slivers caused by paper transport tolerances.
   - **Borderless without expansion (Retain Size):** When *Borderless expansion* is set to *Off* and *Fit to paper* is active, the image is printed strictly up to the nominal paper edge.
 - **Centering:** *None (free placement)* (freely movable by mouse), *Center (horizontal & vertical)*, *Centered vertically*, or *Centered horizontally*.
-- **Size Mode:**
-  - **Margins:** Direct input of *Top / bottom* and *Left / right* margins in `mm` or `inch`.
+- **Size:**
+  - **Margins:** Direct input of *Top / bottom* and *Left / right* margins in `mm` or `in`.
   - **Image size:** Direct input of *Position (L / T)* and *Width / height* (optionally with *Lock aspect ratio*).
+  - **Frame:** Defines a fixed target frame (e.g., `8 × 10 in` or `Square 15 × 15 cm`) independent of the photo's aspect ratio (see next section).
   - **Original:** Sets the image size to the physical dimensions stored in the image file (pixels ÷ embedded resolution, e.g., 1600 px at 360 dpi = 112.9 mm). Resolution metadata is read from TIFF, JPEG (JFIF/EXIF), and PNG files. If the file has no embedded resolution, the button is hidden. The same action is available in the slot context menu under *Image size → Original size*.
 - **Frame Color & Frame Line:**
   - *Frame color:* Fills the area outside the image within the printable area or draws a colored border.
   - *Frame line:* Draws a fine rule (configurable color and line *Width* in `mm`, e.g., `0.3 mm`) directly around the image.
+
+### Fixed Frame & Cropping inside the Frame (e.g., 8 × 10 in or Square)
+
+![LumaPrint – Standard Layout with Fixed Frame](images/ui_layout_standard_frame.png)
+
+When printing a photo to fit a specific frame or mat opening (such as `8 × 10 in`, `11 × 14 in`, or `Square 15 × 15 cm`) without distorting the image:
+
+1. Under **Size**, switch to **Frame**.
+2. Choose a standard size from **Format** (both US inch presets such as `4 × 6 in`, `5 × 7 in`, `8 × 10 in`, `11 × 14 in`, `16 × 20 in` and metric/DIN presets are included, automatically ordered by your active display unit `mm` / `in`) or enter **Width × Height** directly.
+3. Drag a photo into the frame: the frame stays at the exact target dimensions and the photo is **never stretched or distorted**.
+4. Use the canvas toolbar above the sheet to toggle between **Fit** (entire image visible inside the frame) and **Fill** (fills the entire frame edge to edge).
+5. In **Fill** mode (or when zoomed in), fine-tune the visible crop directly on the sheet:
+   - **`Shift + drag`** inside the image pans the visible area within the fixed frame.
+   - **`Shift + scroll wheel`** zooms in or out inside the frame.
 
 ## 2. Panorama (Roll Paper & Banner, p. 26)
 
@@ -58,6 +73,6 @@ Designed for printing on canvas media that will subsequently be stretched onto a
 ![LumaPrint – Gang Sheet Layout](images/ui_layout_gang.png)
 
 - Combines multiple images of equal or mixed sizes onto a single sheet (or automatically across multiple sheets) to minimize paper waste.
-- **Target Size (`Size (slot #)` / `Size (next)`):** Set individual millimeter dimensions or select standard photo sizes (`9 × 13 cm`, `10 × 15 cm`, `13 × 18 cm`, `15 × 20 cm`, `20 × 30 cm`, `Square 10 × 10 cm`) per slot or apply them to all images on the sheet (`Apply to all`).
+- **Target Size (`Size (slot #)` / `Size (next)`):** Set individual dimensions in `mm` or `in`, or select standard US inch and metric photo sizes (`4 × 6 in`, `5 × 7 in`, `8 × 10 in`, `11 × 14 in`, `16 × 20 in`, as well as `9 × 13 cm`, `10 × 15 cm`, `13 × 18 cm`, `15 × 20 cm`, `20 × 30 cm`, `Square 10 × 10 cm` — automatically ordered by your active display unit) per slot or apply them to all images on the sheet (`Apply to all`).
 - **Auto Nesting & Orientation:** Automatically packs placed images onto the sheet according to *Sheet margin*, *Gap*, and optional automatic 90° rotation (*Rotate images 90° automatically if they fit better*). If additional images exceed the current sheet's capacity, LumaPrint automatically overflows them onto a new sheet.
 - **Cut Marks & Frame Line:** Optional corner cut marks (`Corner cut marks around each image`) and frame lines for easy trimming.
