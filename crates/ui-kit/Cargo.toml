@@ -1,6 +1,6 @@
 [package]
 name = "lumaprint-ui-kit"
-description = "Shared egui building blocks for LumaPrint and LumaZine: themes, KDE typography, locale-aware number and length inputs, menu helpers"
+description = "Shared egui building blocks for LumaPrint and LumaZine: themes, KDE typography, locale-aware number and length inputs, menu helpers, monitor color space"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,6 +12,11 @@ workspace = true
 
 [dependencies]
 lumaprint-geom = { workspace = true }
+lumaprint-color = { workspace = true }
+lumaprint-cms = { workspace = true }
 lumaprint-i18n = { workspace = true }
 egui = { workspace = true }
 serde = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { workspace = true }

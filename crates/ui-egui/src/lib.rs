@@ -17,9 +17,7 @@ use egui::{
     StrokeKind, TextureHandle, TextureOptions, Ui, Vec2,
 };
 use lumaprint_cms::{RenderingIntent, ViewingLight, WorkingColorSpace};
-use lumaprint_color::{
-    ABW_WHEEL_RANGE, AbwHighlightShift, AbwMidtone, AbwTonePreset, ImageBuffer16, Rgb8, Rgb16,
-};
+use lumaprint_color::{ABW_WHEEL_RANGE, AbwHighlightShift, AbwMidtone, AbwTonePreset, Rgb8};
 use lumaprint_doc::{
     CanvasBackdropTone, CanvasViewMode, CenteringMode, ColorManagementMode, CropSpec,
     DisplayColorSpaceMode, ExportColorSpace, ExportFileFormat, ExportSettings, FilmstripPosition,
@@ -41,21 +39,19 @@ use lumaprint_layout::{
     SolvedPageLayout, adjust_margins_for_aspect, builtin_templates, effective_cropped_aspect,
     resolve_paper_and_printable_area,
 };
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 pub use lumaprint_ui_kit::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
     parse_kde_globals_tokens,
 };
 use lumaprint_ui_kit::{
-    add_length_drag, add_length_drag_enabled, fmt_mm, format_size_in_unit, locale_drag,
-    locale_slider, menu_checkbox_with_shortcut, menu_radio_with_shortcut, unit_suffix,
+    add_length_drag, add_length_drag_enabled, build_thumbnail_color_image, fmt_mm,
+    format_size_in_unit, locale_drag, locale_slider, menu_checkbox_with_shortcut,
+    menu_radio_with_shortcut, sync_wayland_display_space, unit_suffix,
 };
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 #[cfg(target_os = "linux")]
-use winit::platform::wayland::{
-    WaylandDetectedGamut, WaylandSurfaceColorSpace,
-    set_wayland_surface_color_space, wayland_color_management_status,
-};
+use winit::platform::wayland::{WaylandDetectedGamut, wayland_color_management_status};
 
 /// Embedded 128×128 RGBA application icon (`share/icons/hicolor/128x128/apps/de.colorcube.lumaprint.png`).
 pub const APP_ICON_PNG: &[u8] =
@@ -2026,43 +2022,18 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
     }
 
     fn sync_wayland_color_management(&mut self) {
-        #[cfg(target_os = "linux")]
-        {
-            let mode = self.session.doc.color.display_color_space;
-            let wayland_mode = match mode {
-                DisplayColorSpaceMode::AutoWayland => WaylandSurfaceColorSpace::Auto,
-                DisplayColorSpaceMode::DisplayP3 => WaylandSurfaceColorSpace::DisplayP3,
-                DisplayColorSpaceMode::AdobeRgb1998 => WaylandSurfaceColorSpace::AdobeRgb,
-                DisplayColorSpaceMode::Srgb => WaylandSurfaceColorSpace::Srgb,
-            };
-            set_wayland_surface_color_space(wayland_mode);
-            let status = wayland_color_management_status();
-            let resolved = if status.protocol_supported {
-                // Use the color space the surface actually carries, not the requested one: if the
-                // compositor rejects the image description, the surface stays sRGB and the
-                // preview must not be converted to a wide-gamut space it cannot display.
-                match status.active_surface_color_space {
-                    WaylandSurfaceColorSpace::DisplayP3 => WorkingColorSpace::DisplayP3,
-                    WaylandSurfaceColorSpace::AdobeRgb => WorkingColorSpace::AdobeRgb1998,
-                    WaylandSurfaceColorSpace::Srgb | WaylandSurfaceColorSpace::Auto => {
-                        WorkingColorSpace::Srgb
-                    }
-                }
-            } else {
-                match mode {
-                    DisplayColorSpaceMode::AutoWayland | DisplayColorSpaceMode::Srgb => {
-                        WorkingColorSpace::Srgb
-                    }
-                    DisplayColorSpaceMode::DisplayP3 => WorkingColorSpace::DisplayP3,
-                    DisplayColorSpaceMode::AdobeRgb1998 => WorkingColorSpace::AdobeRgb1998,
-                }
-            };
-            if self.session.doc.color.resolved_display_space != resolved {
-                self.session.doc.color.resolved_display_space = resolved;
-                self.dirty_preview = true;
-                // Image thumbnails are converted to the display space when they are built.
-                self.thumbnail_textures.clear();
-            }
+        let requested = match self.session.doc.color.display_color_space {
+            DisplayColorSpaceMode::AutoWayland => None,
+            DisplayColorSpaceMode::Srgb => Some(WorkingColorSpace::Srgb),
+            DisplayColorSpaceMode::DisplayP3 => Some(WorkingColorSpace::DisplayP3),
+            DisplayColorSpaceMode::AdobeRgb1998 => Some(WorkingColorSpace::AdobeRgb1998),
+        };
+        let resolved = sync_wayland_display_space(requested);
+        if self.session.doc.color.resolved_display_space != resolved {
+            self.session.doc.color.resolved_display_space = resolved;
+            self.dirty_preview = true;
+            // Image thumbnails are converted to the display space when they are built.
+            self.thumbnail_textures.clear();
         }
     }
 
@@ -4894,12 +4865,13 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                     for &(lbl, preset_sz) in group {
                                         let is_match = matched_lbl == Some(lbl);
                                         if ui.selectable_label(is_match, tr(lbl)).clicked() {
-                                            pending_cmd = Some(EngineCommand::SetComposerSlotSize {
-                                                page_index,
-                                                slot_index: Some(slot.slot_index),
-                                                size_mm: preset_sz,
-                                                orient_to_image: true,
-                                            });
+                                            pending_cmd =
+                                                Some(EngineCommand::SetComposerSlotSize {
+                                                    page_index,
+                                                    slot_index: Some(slot.slot_index),
+                                                    size_mm: preset_sz,
+                                                    orient_to_image: true,
+                                                });
                                             ui.close_menu();
                                         }
                                     }
@@ -5770,7 +5742,11 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                     let mut copies = self.session.doc.printer.copies;
                     if ui
-                        .add(locale_drag(&mut copies).range(1..=99).prefix(tr!("Copies: ")))
+                        .add(
+                            locale_drag(&mut copies)
+                                .range(1..=99)
+                                .prefix(tr!("Copies: ")),
+                        )
                         .changed()
                     {
                         self.exec(EngineCommand::SetCopies(copies));
@@ -9275,15 +9251,36 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     .show(ui, |ui| {
                         ui.label(RichText::new("Position X / Y:").color(t.text_dim));
                         ui.horizontal(|ui| {
-                            add_length_drag(ui, &mut slot.x_mm, 0.0..=(max_w - 10.0), 0.5, "X: ", unit);
-                            add_length_drag(ui, &mut slot.y_mm, 0.0..=(max_h - 10.0), 0.5, "Y: ", unit);
+                            add_length_drag(
+                                ui,
+                                &mut slot.x_mm,
+                                0.0..=(max_w - 10.0),
+                                0.5,
+                                "X: ",
+                                unit,
+                            );
+                            add_length_drag(
+                                ui,
+                                &mut slot.y_mm,
+                                0.0..=(max_h - 10.0),
+                                0.5,
+                                "Y: ",
+                                unit,
+                            );
                         });
                         ui.end_row();
 
                         ui.label(RichText::new(tr!("Width / height:")).color(t.text_dim));
                         ui.horizontal(|ui| {
                             add_length_drag(ui, &mut slot.width_mm, 10.0..=max_w, 0.5, "W: ", unit);
-                            add_length_drag(ui, &mut slot.height_mm, 10.0..=max_h, 0.5, "H: ", unit);
+                            add_length_drag(
+                                ui,
+                                &mut slot.height_mm,
+                                10.0..=max_h,
+                                0.5,
+                                "H: ",
+                                unit,
+                            );
                         });
                         ui.end_row();
                     });
@@ -10042,9 +10039,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
         let find_ids = |doc: &PrintJobDocument, needle: &str| -> Vec<u64> {
             doc.images
                 .iter()
-                .filter(|img| {
-                    img.display_name.contains(needle) || img.path.contains(needle)
-                })
+                .filter(|img| img.display_name.contains(needle) || img.path.contains(needle))
                 .map(|img| img.id)
                 .collect()
         };
@@ -12148,68 +12143,6 @@ fn studio_card_frame(t: &Tokens) -> egui::Frame {
 
 /// Downscales `buf` (encoded in `src_space`) and converts it into the monitor color space
 /// `display_space`, so thumbnails match the color-managed page preview.
-fn build_thumbnail_color_image(
-    buf: &ImageBuffer16,
-    src_space: WorkingColorSpace,
-    display_space: WorkingColorSpace,
-    max_w: u32,
-    max_h: u32,
-) -> ColorImage {
-    let src_w = buf.width.max(1);
-    let src_h = buf.height.max(1);
-    let scale = (max_w as f32 / src_w as f32)
-        .min(max_h as f32 / src_h as f32)
-        .min(1.0);
-    let dst_w = ((src_w as f32 * scale).round() as u32).max(1);
-    let dst_h = ((src_h as f32 * scale).round() as u32).max(1);
-
-    let mut rgb8 = Vec::with_capacity((dst_w as usize) * (dst_h as usize) * 3);
-    for dy in 0..dst_h {
-        let sy0 = ((u64::from(dy) * u64::from(src_h)) / u64::from(dst_h)) as u32;
-        let sy1 = (((u64::from(dy + 1) * u64::from(src_h)) / u64::from(dst_h)) as u32)
-            .max(sy0 + 1)
-            .min(src_h);
-        let step_y = ((sy1 - sy0) / 3).max(1);
-        for dx in 0..dst_w {
-            let sx0 = ((u64::from(dx) * u64::from(src_w)) / u64::from(dst_w)) as u32;
-            let sx1 = (((u64::from(dx + 1) * u64::from(src_w)) / u64::from(dst_w)) as u32)
-                .max(sx0 + 1)
-                .min(src_w);
-            let step_x = ((sx1 - sx0) / 3).max(1);
-
-            let mut r_acc = 0u64;
-            let mut g_acc = 0u64;
-            let mut b_acc = 0u64;
-            let mut count = 0u64;
-            let mut sy = sy0;
-            while sy < sy1 {
-                let mut sx = sx0;
-                while sx < sx1 {
-                    if let Some(p) = buf.get_pixel(sx, sy) {
-                        r_acc += u64::from(p.r);
-                        g_acc += u64::from(p.g);
-                        b_acc += u64::from(p.b);
-                        count += 1;
-                    }
-                    sx += step_x;
-                }
-                sy += step_y;
-            }
-            let div = count.max(1);
-            let avg = Rgb16 {
-                r: (r_acc / div) as u16,
-                g: (g_acc / div) as u16,
-                b: (b_acc / div) as u16,
-            };
-            let px = src_space.convert_pixel_to(avg, display_space);
-            rgb8.push(((u32::from(px.r) + 128) / 257) as u8);
-            rgb8.push(((u32::from(px.g) + 128) / 257) as u8);
-            rgb8.push(((u32::from(px.b) + 128) / 257) as u8);
-        }
-    }
-    ColorImage::from_rgb([dst_w as usize, dst_h as usize], &rgb8)
-}
-
 fn default_dialog_start_dir() -> String {
     if let Ok(home) = std::env::var("HOME") {
         let pictures_de = Path::new(&home).join("Bilder");
@@ -12282,7 +12215,6 @@ fn percent_decode_path(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
 
     #[test]
     fn empty_startup_and_menu_demo_images_load_into_pool_only() {

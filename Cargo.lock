@@ -1440,9 +1440,12 @@ name = "lumaprint-ui-kit"
 version = "0.1.4"
 dependencies = [
  "egui",
+ "lumaprint-cms",
+ "lumaprint-color",
  "lumaprint-geom",
  "lumaprint-i18n",
  "serde",
+ "winit",
 ]
 
 [[package]]
