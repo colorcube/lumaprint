@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+### Fixes & Improvements
+- **Color-managed layout colors:** Margin color (Standard), background color (Template), frame lines, the Gallery Wrap *Color* side fill, cut marks and captions now pass through the same color management as the photos: through the paper ICC profile (or into the driver's color space) when printing, and into the monitor color space (with softproof) in the preview. Previously they were drawn as raw sRGB values, so colored margins printed slightly shifted and looked oversaturated on wide-gamut monitors. Cut marks and captions now print as neutral gray.
+
+### Internal
+- New `lumaprint-ui-kit` crate with the UI building blocks shared with LumaZine: themes and KDE typography, locale-aware number/length inputs (`locale_drag`, `locale_slider`, `add_length_drag`, `add_length_slider`), menu entries with shortcuts, Wayland display color space sync and monitor-space thumbnails. The *Roll width* slider (Panorama) now also uses the locale's decimal separator.
+
+## 0.1.4 – 2026-12-15
+
+### Layout
+- **Fixed frame sizing:** New *Frame* criterion in the Standard layout: the frame keeps a fixed size (e.g. `8 × 10 in` or `10 × 10 cm`) regardless of the image's aspect ratio; the photo is placed inside with Fit or Fill + pan and is never distorted.
+- **US photo size presets** in inches (e.g. `4 × 6 in`, `5 × 7 in`), listed first when the display unit is inch.
+
+### User interface
+- **Locale-aware decimals:** Numbers are shown with the system's decimal separator (`LC_NUMERIC`, e.g. `8,5` for `de_DE`, `8.5` for `en_US`); input accepts both comma and point.
+- **Menu shortcuts (#2):** Keyboard shortcuts in menus are right-aligned.
+- German: *Appearance* is translated as *Erscheinungsbild*.
+- Manual: documented the fixed frame mode and the US presets, refreshed screenshots.
+
+## 0.1.3 – 2026-12-07
+
+### Fixes & Improvements
+- **PPD access without root:** Printer PPDs are fetched from the local CUPS daemon (Unix socket or `localhost:631`) when `/etc/cups/ppd` is not readable, so media, paper sizes and ICC profiles of the driver are available to normal users.
+- **More paper size codes:** Gutenprint (`w864h1296`, `Tabloid`, `TabloidExtra`, …) and IPP/PWG names (`na_ledger_11x17in`, `iso_b4_250x353mm`, …) are resolved to their physical size, also without a readable PPD; the paper size follows the active printer.
+- **Inch units** across the UI and on the vertical ruler.
+- **X11:** The winit X11 backend is enabled in addition to Wayland.
+
+## 0.1.2 – 2026-11-25
+
+### Fixes & Improvements
+- **User ICC profiles persist across restarts:** Profiles chosen from outside the search paths are copied to `~/.local/share/color/icc/epson-scp900/` and stay assigned after a restart; custom media from `ep-media-installer` is re-merged instead of being overwritten by older settings.
+- **No more page tiling on A2/A3 (CUPS):** Spooled pages are clamped to the PPD `ImageableArea`, so `cfFilterImageToRaster` no longer splits sheets such as A2, A3, A3+, A5, A6 or 5×7 into 2×2 or 1×2 pages.
+
 ## 0.1.1 – 2026-11-08
 
 ### Fixes & Improvements
