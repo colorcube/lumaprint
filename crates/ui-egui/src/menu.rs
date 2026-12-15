@@ -62,99 +62,6 @@ pub(crate) fn resolve_user_guide_target(lang: lumaprint_i18n::Language) -> Strin
     resolve_user_guide_target_in_roots(lang, &roots)
 }
 
-/// Paints a toolbar Undo (`is_undo = true`) or Redo (`is_undo = false`) button using crisp vector
-/// geometry so the icon never depends on missing system font glyphs.
-pub(crate) fn draw_undo_redo_button(
-    ui: &mut Ui,
-    tokens: &Tokens,
-    is_undo: bool,
-    enabled: bool,
-) -> egui::Response {
-    let size = Vec2::new(28.0, 24.0);
-    let sense = if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let (rect, resp) = ui.allocate_exact_size(size, sense);
-
-    let bg = if !enabled {
-        tokens.field.gamma_multiply(0.45)
-    } else if resp.is_pointer_button_down_on() {
-        tokens.accent.gamma_multiply(0.35)
-    } else if resp.hovered() {
-        tokens.hover
-    } else {
-        tokens.field
-    };
-    let border_col = if enabled && resp.hovered() {
-        tokens.accent
-    } else {
-        tokens.field_border
-    };
-    let fg = if enabled {
-        tokens.text
-    } else {
-        tokens.text_faint
-    };
-
-    let p = ui.painter();
-    p.rect_filled(rect, CornerRadius::same(4), bg);
-    p.rect_stroke(
-        rect,
-        CornerRadius::same(4),
-        Stroke::new(1.0_f32, border_col),
-        StrokeKind::Middle,
-    );
-
-    let c = rect.center();
-    let stroke = Stroke::new(1.7_f32, fg);
-    let dir: f32 = if is_undo { -1.0 } else { 1.0 };
-
-    // Curved U-turn shaft: bottom -> side -> top -> arrowhead tip
-    let p_bottom = Pos2::new(c.x - dir * 1.0, c.y + 4.5);
-    let p_side_bot = Pos2::new(c.x - dir * 5.5, c.y + 4.5);
-    let p_side_top = Pos2::new(c.x - dir * 5.5, c.y - 2.0);
-    let p_tip = Pos2::new(c.x + dir * 5.0, c.y - 2.0);
-
-    // For undo, the arrow points left (`dir = -1.0` -> tip at left `c.x - 5.0`, curve on right `c.x + 5.5`)
-    let shaft_pts = if is_undo {
-        [
-            Pos2::new(c.x - 2.0, c.y + 4.5),
-            Pos2::new(c.x + 4.5, c.y + 4.5),
-            Pos2::new(c.x + 6.0, c.y + 3.0),
-            Pos2::new(c.x + 6.0, c.y - 0.5),
-            Pos2::new(c.x + 4.5, c.y - 2.0),
-            Pos2::new(c.x - 5.0, c.y - 2.0),
-        ]
-    } else {
-        [
-            Pos2::new(c.x + 2.0, c.y + 4.5),
-            Pos2::new(c.x - 4.5, c.y + 4.5),
-            Pos2::new(c.x - 6.0, c.y + 3.0),
-            Pos2::new(c.x - 6.0, c.y - 0.5),
-            Pos2::new(c.x - 4.5, c.y - 2.0),
-            Pos2::new(c.x + 5.0, c.y - 2.0),
-        ]
-    };
-    let _ = (p_bottom, p_side_bot, p_side_top);
-    for seg in shaft_pts.windows(2) {
-        p.line_segment([seg[0], seg[1]], stroke);
-    }
-
-    // Arrowhead at `p_tip`
-    p.line_segment(
-        [p_tip, Pos2::new(p_tip.x - dir * 3.6, p_tip.y - 3.2)],
-        stroke,
-    );
-    p.line_segment(
-        [p_tip, Pos2::new(p_tip.x - dir * 3.6, p_tip.y + 3.2)],
-        stroke,
-    );
-
-    resp
-}
-
 impl LumaPrintApp {
     pub(crate) fn draw_top_menu_and_toolbar(&mut self, ctx: &Context) {
         let t = self.tokens;
@@ -561,13 +468,13 @@ impl LumaPrintApp {
 
                 // B: Strictly Global Toolbar (Undo/Redo with vector icons, View Mode, Slot Frame Icon, Global Softproof/Gamut)
                 ui.horizontal_wrapped(|ui| {
-                    if draw_undo_redo_button(ui, &t, true, self.session.can_undo())
+                    if undo_redo_button(ui, &t, true, self.session.can_undo())
                         .on_hover_text(tr!("Undo (Ctrl+Z)"))
                         .clicked()
                     {
                         self.exec(EngineCommand::Undo);
                     }
-                    if draw_undo_redo_button(ui, &t, false, self.session.can_redo())
+                    if undo_redo_button(ui, &t, false, self.session.can_redo())
                         .on_hover_text(tr!("Redo (Ctrl+Y)"))
                         .clicked()
                     {
@@ -604,13 +511,13 @@ impl LumaPrintApp {
                         ));
                     }
 
-                    if draw_slot_guides_toolbar_button(ui, &t, self.session.doc.show_slot_guides)
+                    if slot_guides_toggle(ui, &t, self.session.doc.show_slot_guides)
                         .on_hover_text(tr!("Show slot frames (dashed line) (Ctrl+G)"))
                         .clicked()
                     {
                         self.session.doc.show_slot_guides = !self.session.doc.show_slot_guides;
                     }
-                    if draw_rulers_toolbar_button(ui, &t, self.session.doc.show_rulers)
+                    if rulers_toggle(ui, &t, self.session.doc.show_rulers)
                         .on_hover_text(tr!("Show rulers (Ctrl+R)"))
                         .clicked()
                     {

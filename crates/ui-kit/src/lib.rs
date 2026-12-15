@@ -19,6 +19,7 @@ pub mod display;
 pub mod guides;
 pub mod handles;
 pub mod theme;
+pub mod toolbar;
 pub mod widgets;
 
 pub use display::{build_thumbnail_color_image, sync_wayland_display_space};
@@ -30,6 +31,10 @@ pub use handles::{
 pub use theme::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
     parse_kde_globals_tokens,
+};
+pub use toolbar::{
+    CanvasActionIcon, canvas_action_icon, card_frame, dock_section, draw_sheet_rulers,
+    rulers_toggle, slot_guides_toggle, undo_redo_button,
 };
 pub use widgets::{
     add_length_drag, add_length_drag_enabled, add_length_slider, fmt_mm, format_size_in_unit,

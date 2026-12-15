@@ -276,14 +276,6 @@ impl TemplateStudioState {
     }
 }
 
-pub(crate) fn studio_card_frame(t: &Tokens) -> egui::Frame {
-    egui::Frame::new()
-        .fill(t.card)
-        .stroke(Stroke::new(1.0_f32, t.field_border))
-        .corner_radius(CornerRadius::same(6))
-        .inner_margin(egui::Margin::same(10))
-}
-
 impl LumaPrintApp {
     pub(crate) fn studio_paper_and_printable_mm(
         &self,
@@ -616,7 +608,7 @@ impl LumaPrintApp {
                         }
 
                         ui.add_space(6.0);
-                        studio_card_frame(&t).show(ui, |ui| {
+                        card_frame(&t).show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
                             ui.label(
                                 RichText::new(tr!("✂ Cut marks & caption"))
@@ -665,7 +657,7 @@ impl LumaPrintApp {
         let t = self.tokens;
 
         // Card 1: Grid & Margins
-        studio_card_frame(&t).show(ui, |ui| {
+        card_frame(&t).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(
                 RichText::new(tr!("1. Base grid & margins (mm)"))
@@ -791,7 +783,7 @@ impl LumaPrintApp {
         ui.add_space(6.0);
 
         // Card 2: Bento Cell Merge & Presets
-        studio_card_frame(&t).show(ui, |ui| {
+        card_frame(&t).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(
                 RichText::new(tr!("2. Merge cells (bento layout)"))
@@ -875,7 +867,7 @@ impl LumaPrintApp {
         ui.add_space(6.0);
 
         // Card 3: One-Way Switch to Stage 2
-        studio_card_frame(&t).show(ui, |ui| {
+        card_frame(&t).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(
                 RichText::new(tr!("3. Free slot editor (one-way)"))
@@ -907,7 +899,7 @@ impl LumaPrintApp {
         let t = self.tokens;
 
         // Card 1: Free Mode Stamps & Magnet Snap
-        studio_card_frame(&t).show(ui, |ui| {
+        card_frame(&t).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.label(
                 RichText::new(tr!("1. Add slots & snapping"))
@@ -956,7 +948,7 @@ impl LumaPrintApp {
         ui.add_space(6.0);
 
         // Card 2: Selected Slot Millimeter Inspector
-        studio_card_frame(&t).show(ui, |ui| {
+        card_frame(&t).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             if let Some(sel_idx) = self.template_studio.selected_free_slot
                 && sel_idx < self.template_studio.free_slots_mm.len()

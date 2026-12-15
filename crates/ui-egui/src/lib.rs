@@ -40,15 +40,17 @@ use lumaprint_layout::{
     SolvedPageLayout, adjust_margins_for_aspect, builtin_templates, effective_cropped_aspect,
     resolve_paper_and_printable_area,
 };
+use lumaprint_ui_kit::{
+    CanvasActionIcon, ResizeHandle, add_length_drag, add_length_drag_enabled,
+    build_thumbnail_color_image, canvas_action_icon, card_frame, dock_section, draw_dashed_rect,
+    draw_frame_guide, draw_resize_handles, draw_selection_frame, draw_sheet_rulers, fmt_mm,
+    format_size_in_unit, locale_drag, locale_slider, menu_checkbox_with_shortcut,
+    menu_radio_with_shortcut, rulers_toggle, slot_guides_toggle, sync_wayland_display_space,
+    undo_redo_button, unit_suffix,
+};
 pub use lumaprint_ui_kit::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
     parse_kde_globals_tokens,
-};
-use lumaprint_ui_kit::{
-    ResizeHandle, add_length_drag, add_length_drag_enabled, build_thumbnail_color_image,
-    draw_dashed_rect, draw_frame_guide, draw_resize_handles, draw_selection_frame, fmt_mm,
-    format_size_in_unit, locale_drag, locale_slider, menu_checkbox_with_shortcut,
-    menu_radio_with_shortcut, sync_wayland_display_space, unit_suffix,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

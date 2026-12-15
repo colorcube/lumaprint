@@ -4,336 +4,6 @@ use crate::*;
 
 pub(crate) mod slots;
 
-/// Icon variants for the frameless top canvas action strip above the sheet.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CanvasActionIcon {
-    FitSlot,
-    FillSlot,
-    Crop,
-    RotateLeft,
-    RotateRight,
-    FlipHorizontal,
-    FlipVertical,
-    RemoveFromSlot,
-}
-
-/// Paints a larger frameless/buttonless vector action icon (`nur Icons ohne Text, etwas größer, keine Buttons`)
-/// for the top canvas action strip.
-pub(crate) fn draw_frameless_canvas_icon(
-    ui: &mut Ui,
-    tokens: &Tokens,
-    icon: CanvasActionIcon,
-    enabled: bool,
-    active: bool,
-) -> egui::Response {
-    let size = Vec2::new(32.0, 32.0);
-    let sense = if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let (rect, resp) = ui.allocate_exact_size(size, sense);
-    let resp = if enabled {
-        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-    } else {
-        resp
-    };
-
-    let fg = if !enabled {
-        tokens.text_faint.gamma_multiply(0.55)
-    } else if icon == CanvasActionIcon::RemoveFromSlot && resp.hovered() {
-        Color32::from_rgb(255, 95, 95)
-    } else if resp.is_pointer_button_down_on() {
-        Color32::WHITE
-    } else if resp.hovered() {
-        Color32::from_rgb(110, 205, 255)
-    } else if active {
-        tokens.accent
-    } else {
-        Color32::from_rgb(220, 226, 235)
-    };
-
-    let p = ui.painter();
-    let c = rect.center();
-    let stroke = Stroke::new(1.85_f32, fg);
-
-    if active && enabled {
-        p.line_segment(
-            [
-                Pos2::new(rect.min.x + 6.0, rect.max.y - 2.0),
-                Pos2::new(rect.max.x - 6.0, rect.max.y - 2.0),
-            ],
-            Stroke::new(2.0_f32, tokens.accent),
-        );
-    }
-
-    match icon {
-        CanvasActionIcon::FitSlot => {
-            let outer = Rect::from_center_size(c, Vec2::new(20.0, 15.0));
-            let inner = Rect::from_center_size(c, Vec2::new(11.0, 11.0));
-            p.rect_stroke(outer, CornerRadius::same(2), stroke, StrokeKind::Middle);
-            p.rect_filled(inner, CornerRadius::same(1), fg.gamma_multiply(0.28));
-            p.rect_stroke(inner, CornerRadius::same(1), stroke, StrokeKind::Middle);
-        }
-        CanvasActionIcon::FillSlot => {
-            let outer = Rect::from_center_size(c, Vec2::new(20.0, 15.0));
-            p.rect_filled(outer, CornerRadius::same(2), fg.gamma_multiply(0.28));
-            p.rect_stroke(outer, CornerRadius::same(2), stroke, StrokeKind::Middle);
-            for (sx, sy) in [(-1.0_f32, -1.0_f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-                let tip = Pos2::new(c.x + sx * 6.8, c.y + sy * 4.6);
-                p.line_segment([Pos2::new(c.x + sx * 2.2, c.y + sy * 1.4), tip], stroke);
-                p.line_segment([tip, Pos2::new(tip.x - sx * 3.0, tip.y)], stroke);
-                p.line_segment([tip, Pos2::new(tip.x, tip.y - sy * 3.0)], stroke);
-            }
-        }
-        CanvasActionIcon::Crop => {
-            // Two intersecting L-brackets forming the classic crop mark icon
-            p.line_segment(
-                [
-                    Pos2::new(c.x - 5.5, c.y + 8.5),
-                    Pos2::new(c.x - 5.5, c.y - 5.5),
-                ],
-                stroke,
-            );
-            p.line_segment(
-                [
-                    Pos2::new(c.x - 5.5, c.y - 5.5),
-                    Pos2::new(c.x + 8.5, c.y - 5.5),
-                ],
-                stroke,
-            );
-            p.line_segment(
-                [
-                    Pos2::new(c.x - 8.5, c.y + 5.5),
-                    Pos2::new(c.x + 5.5, c.y + 5.5),
-                ],
-                stroke,
-            );
-            p.line_segment(
-                [
-                    Pos2::new(c.x + 5.5, c.y + 5.5),
-                    Pos2::new(c.x + 5.5, c.y - 8.5),
-                ],
-                stroke,
-            );
-        }
-        CanvasActionIcon::RotateLeft => {
-            let r = 7.8_f32;
-            let pts = [
-                Pos2::new(c.x + r * 0.86, c.y - r * 0.50),
-                Pos2::new(c.x + r * 1.00, c.y),
-                Pos2::new(c.x + r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x, c.y + r * 1.00),
-                Pos2::new(c.x - r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x - r * 1.00, c.y),
-                Pos2::new(c.x - r * 0.65, c.y - r * 0.75),
-                Pos2::new(c.x, c.y - r * 0.95),
-            ];
-            for seg in pts.windows(2) {
-                p.line_segment([seg[0], seg[1]], stroke);
-            }
-            let tip = Pos2::new(c.x - r * 0.65, c.y - r * 0.75);
-            p.line_segment([tip, Pos2::new(tip.x + 4.5, tip.y - 1.2)], stroke);
-            p.line_segment([tip, Pos2::new(tip.x + 0.8, tip.y + 4.5)], stroke);
-        }
-        CanvasActionIcon::RotateRight => {
-            let r = 7.8_f32;
-            let pts = [
-                Pos2::new(c.x - r * 0.86, c.y - r * 0.50),
-                Pos2::new(c.x - r * 1.00, c.y),
-                Pos2::new(c.x - r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x, c.y + r * 1.00),
-                Pos2::new(c.x + r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x + r * 1.00, c.y),
-                Pos2::new(c.x + r * 0.65, c.y - r * 0.75),
-                Pos2::new(c.x, c.y - r * 0.95),
-            ];
-            for seg in pts.windows(2) {
-                p.line_segment([seg[0], seg[1]], stroke);
-            }
-            let tip = Pos2::new(c.x + r * 0.65, c.y - r * 0.75);
-            p.line_segment([tip, Pos2::new(tip.x - 4.5, tip.y - 1.2)], stroke);
-            p.line_segment([tip, Pos2::new(tip.x - 0.8, tip.y + 4.5)], stroke);
-        }
-        CanvasActionIcon::FlipHorizontal => {
-            // Vertical mirror axis + left/right triangles
-            p.line_segment(
-                [Pos2::new(c.x, c.y - 8.5), Pos2::new(c.x, c.y + 8.5)],
-                Stroke::new(1.3_f32, fg.gamma_multiply(0.75)),
-            );
-            let l_a = Pos2::new(c.x - 2.5, c.y - 6.0);
-            let l_b = Pos2::new(c.x - 9.0, c.y);
-            let l_c = Pos2::new(c.x - 2.5, c.y + 6.0);
-            p.line_segment([l_a, l_b], stroke);
-            p.line_segment([l_b, l_c], stroke);
-            p.line_segment([l_c, l_a], stroke);
-
-            let r_a = Pos2::new(c.x + 2.5, c.y - 6.0);
-            let r_b = Pos2::new(c.x + 9.0, c.y);
-            let r_c = Pos2::new(c.x + 2.5, c.y + 6.0);
-            p.add(egui::Shape::convex_polygon(
-                vec![r_a, r_b, r_c],
-                fg.gamma_multiply(0.35),
-                stroke,
-            ));
-        }
-        CanvasActionIcon::FlipVertical => {
-            // Horizontal mirror axis + top/bottom triangles
-            p.line_segment(
-                [Pos2::new(c.x - 8.5, c.y), Pos2::new(c.x + 8.5, c.y)],
-                Stroke::new(1.3_f32, fg.gamma_multiply(0.75)),
-            );
-            let t_a = Pos2::new(c.x - 6.0, c.y - 2.5);
-            let t_b = Pos2::new(c.x, c.y - 9.0);
-            let t_c = Pos2::new(c.x + 6.0, c.y - 2.5);
-            p.line_segment([t_a, t_b], stroke);
-            p.line_segment([t_b, t_c], stroke);
-            p.line_segment([t_c, t_a], stroke);
-
-            let b_a = Pos2::new(c.x - 6.0, c.y + 2.5);
-            let b_b = Pos2::new(c.x, c.y + 9.0);
-            let b_c = Pos2::new(c.x + 6.0, c.y + 2.5);
-            p.add(egui::Shape::convex_polygon(
-                vec![b_a, b_b, b_c],
-                fg.gamma_multiply(0.35),
-                stroke,
-            ));
-        }
-        CanvasActionIcon::RemoveFromSlot => {
-            let box_r = Rect::from_center_size(c, Vec2::new(16.0, 16.0));
-            p.rect_stroke(box_r, CornerRadius::same(2), stroke, StrokeKind::Middle);
-            p.line_segment(
-                [
-                    Pos2::new(c.x - 4.2, c.y - 4.2),
-                    Pos2::new(c.x + 4.2, c.y + 4.2),
-                ],
-                stroke,
-            );
-            p.line_segment(
-                [
-                    Pos2::new(c.x + 4.2, c.y - 4.2),
-                    Pos2::new(c.x - 4.2, c.y + 4.2),
-                ],
-                stroke,
-            );
-        }
-    }
-
-    resp
-}
-
-/// Paints a toolbar toggle icon button for dashed slot frames (`Zeige Rahmen um Slots (gestrichelte Linie)`).
-pub(crate) fn draw_slot_guides_toolbar_button(
-    ui: &mut Ui,
-    tokens: &Tokens,
-    active: bool,
-) -> egui::Response {
-    let size = Vec2::new(28.0, 24.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-
-    let bg = if resp.is_pointer_button_down_on() {
-        tokens.accent.gamma_multiply(0.38)
-    } else if active {
-        tokens.accent.gamma_multiply(0.24)
-    } else if resp.hovered() {
-        tokens.hover
-    } else {
-        tokens.field
-    };
-    let border_col = if active || resp.hovered() {
-        tokens.accent
-    } else {
-        tokens.field_border
-    };
-    let fg = if active {
-        tokens.accent
-    } else if resp.hovered() {
-        tokens.text
-    } else {
-        tokens.text_dim
-    };
-
-    let p = ui.painter();
-    p.rect_filled(rect, CornerRadius::same(4), bg);
-    p.rect_stroke(
-        rect,
-        CornerRadius::same(4),
-        Stroke::new(1.0_f32, border_col),
-        StrokeKind::Middle,
-    );
-
-    let inner = Rect::from_center_size(rect.center(), Vec2::new(16.0, 12.0));
-    draw_dashed_rect(p, inner, Stroke::new(1.5_f32, fg), 3.0, 2.0);
-
-    resp
-}
-
-/// Paints a toolbar toggle icon button for sheet rulers (`Zeige Lineal`).
-pub(crate) fn draw_rulers_toolbar_button(
-    ui: &mut Ui,
-    tokens: &Tokens,
-    active: bool,
-) -> egui::Response {
-    let size = Vec2::new(28.0, 24.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-
-    let bg = if resp.is_pointer_button_down_on() {
-        tokens.accent.gamma_multiply(0.38)
-    } else if active {
-        tokens.accent.gamma_multiply(0.24)
-    } else if resp.hovered() {
-        tokens.hover
-    } else {
-        tokens.field
-    };
-    let border_col = if active || resp.hovered() {
-        tokens.accent
-    } else {
-        tokens.field_border
-    };
-    let fg = if active {
-        tokens.accent
-    } else if resp.hovered() {
-        tokens.text
-    } else {
-        tokens.text_dim
-    };
-
-    let p = ui.painter();
-    p.rect_filled(rect, CornerRadius::same(4), bg);
-    p.rect_stroke(
-        rect,
-        CornerRadius::same(4),
-        Stroke::new(1.0_f32, border_col),
-        StrokeKind::Middle,
-    );
-
-    // Crisp horizontal ruler bar with graduation tick marks
-    let r_bar = Rect::from_center_size(rect.center(), Vec2::new(18.0, 9.0));
-    let stroke = Stroke::new(1.4_f32, fg);
-    p.rect_stroke(r_bar, CornerRadius::same(1), stroke, StrokeKind::Middle);
-    for (dx, tick_h) in [
-        (-6.0_f32, 4.5_f32),
-        (-3.0, 2.8),
-        (0.0, 4.5),
-        (3.0, 2.8),
-        (6.0, 4.5),
-    ] {
-        let x = r_bar.center().x + dx;
-        p.line_segment(
-            [
-                Pos2::new(x, r_bar.min.y),
-                Pos2::new(x, r_bar.min.y + tick_h),
-            ],
-            Stroke::new(1.2_f32, fg),
-        );
-    }
-
-    resp
-}
-
 pub(crate) fn mm_rect_to_screen(r: lumaprint_geom::RectMm, sheet_origin: Pos2, scale: f32) -> Rect {
     Rect::from_min_size(
         Pos2::new(
@@ -542,7 +212,7 @@ impl LumaPrintApp {
             let is_flip_h = active_crop.is_some_and(|c| c.flip_horizontal);
             let is_flip_v = active_crop.is_some_and(|c| c.flip_vertical);
 
-            if draw_frameless_canvas_icon(ui, &t, CanvasActionIcon::FitSlot, enabled, is_fit)
+            if canvas_action_icon(ui, &t, CanvasActionIcon::FitSlot, enabled, is_fit)
                 .on_hover_text(tr!("Fit image (entire image visible in the slot, default)"))
                 .clicked()
             {
@@ -551,7 +221,7 @@ impl LumaPrintApp {
                 }
             }
 
-            if draw_frameless_canvas_icon(ui, &t, CanvasActionIcon::FillSlot, enabled, is_fill)
+            if canvas_action_icon(ui, &t, CanvasActionIcon::FillSlot, enabled, is_fill)
                 .on_hover_text(tr!("Fill area (fill the slot completely)"))
                 .clicked()
             {
@@ -562,7 +232,7 @@ impl LumaPrintApp {
 
             ui.separator();
 
-            if draw_frameless_canvas_icon(ui, &t, CanvasActionIcon::Crop, enabled, false)
+            if canvas_action_icon(ui, &t, CanvasActionIcon::Crop, enabled, false)
                 .on_hover_text(tr!("Crop image…"))
                 .clicked()
             {
@@ -574,7 +244,7 @@ impl LumaPrintApp {
                 }
             }
 
-            if draw_frameless_canvas_icon(ui, &t, CanvasActionIcon::RotateLeft, enabled, false)
+            if canvas_action_icon(ui, &t, CanvasActionIcon::RotateLeft, enabled, false)
                 .on_hover_text(tr!("Rotate 90° left (-90°)"))
                 .clicked()
             {
@@ -583,7 +253,7 @@ impl LumaPrintApp {
                 }
             }
 
-            if draw_frameless_canvas_icon(ui, &t, CanvasActionIcon::RotateRight, enabled, false)
+            if canvas_action_icon(ui, &t, CanvasActionIcon::RotateRight, enabled, false)
                 .on_hover_text(tr!("Rotate 90° right (+90°)"))
                 .clicked()
             {
@@ -592,30 +262,18 @@ impl LumaPrintApp {
                 }
             }
 
-            if draw_frameless_canvas_icon(
-                ui,
-                &t,
-                CanvasActionIcon::FlipHorizontal,
-                enabled,
-                is_flip_h,
-            )
-            .on_hover_text(tr!("Flip horizontally"))
-            .clicked()
+            if canvas_action_icon(ui, &t, CanvasActionIcon::FlipHorizontal, enabled, is_flip_h)
+                .on_hover_text(tr!("Flip horizontally"))
+                .clicked()
             {
                 if let Some((_, img_id)) = target_slot_and_img {
                     self.toggle_flip_horizontal(img_id);
                 }
             }
 
-            if draw_frameless_canvas_icon(
-                ui,
-                &t,
-                CanvasActionIcon::FlipVertical,
-                enabled,
-                is_flip_v,
-            )
-            .on_hover_text(tr!("Flip vertically"))
-            .clicked()
+            if canvas_action_icon(ui, &t, CanvasActionIcon::FlipVertical, enabled, is_flip_v)
+                .on_hover_text(tr!("Flip vertically"))
+                .clicked()
             {
                 if let Some((_, img_id)) = target_slot_and_img {
                     self.toggle_flip_vertical(img_id);
@@ -624,7 +282,7 @@ impl LumaPrintApp {
 
             ui.separator();
 
-            if draw_frameless_canvas_icon(ui, &t, CanvasActionIcon::RemoveFromSlot, enabled, false)
+            if canvas_action_icon(ui, &t, CanvasActionIcon::RemoveFromSlot, enabled, false)
                 .on_hover_text(tr!("Remove image from this slot (stays in the pool)"))
                 .clicked()
             {
@@ -933,64 +591,16 @@ impl LumaPrintApp {
         ph_mm: f32,
         scale: f32,
     ) {
-        if !self.session.doc.show_rulers {
-            return;
-        }
-        let unit = self.session.doc.display_unit;
-        let (step_mm, unit_lbl): (f32, &str) = match unit {
-            DisplayUnit::Mm => (20.0, "mm"),
-            DisplayUnit::Inch => (25.4, "in"),
-        };
-        let col = Color32::from_rgb(155, 160, 170);
-
-        painter.text(
-            Pos2::new(sheet_rect.min.x - 4.0, sheet_rect.min.y - 16.0),
-            egui::Align2::RIGHT_TOP,
-            unit_lbl,
-            FontId::proportional(9.0),
-            col,
-        );
-
-        let mut x_mm = 0.0f32;
-        while x_mm <= pw_mm + 0.01 {
-            let x = sheet_rect.min.x + x_mm * scale;
-            painter.line_segment(
-                [
-                    Pos2::new(x, sheet_rect.min.y - 14.0),
-                    Pos2::new(x, sheet_rect.min.y - 3.0),
-                ],
-                Stroke::new(1.0_f32, col),
+        if self.session.doc.show_rulers {
+            let unit = self.session.doc.display_unit;
+            draw_sheet_rulers(
+                painter,
+                &self.tokens,
+                sheet_rect,
+                (pw_mm, ph_mm),
+                scale,
+                unit,
             );
-            let val = unit.from_mm(f64::from(x_mm));
-            painter.text(
-                Pos2::new(x + 2.0, sheet_rect.min.y - 16.0),
-                egui::Align2::LEFT_TOP,
-                format!("{val:.0}"),
-                FontId::proportional(9.5),
-                col,
-            );
-            x_mm += step_mm;
-        }
-
-        let mut y_mm = 0.0f32;
-        while y_mm <= ph_mm + 0.01 {
-            let y = sheet_rect.min.y + y_mm * scale;
-            painter.line_segment(
-                [
-                    Pos2::new(sheet_rect.min.x - 14.0, y),
-                    Pos2::new(sheet_rect.min.x - 3.0, y),
-                ],
-                Stroke::new(1.0_f32, col),
-            );
-            let val = unit.from_mm(f64::from(y_mm));
-            painter.text(
-                Pos2::new(sheet_rect.min.x - 16.0, y),
-                egui::Align2::RIGHT_CENTER,
-                format!("{val:.0}"),
-                FontId::proportional(9.5),
-                col,
-            );
-            y_mm += step_mm;
         }
     }
 }

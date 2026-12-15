@@ -336,25 +336,17 @@ impl LumaPrintApp {
         add_body: impl FnOnce(&mut Self, &mut Ui),
     ) {
         let t = self.tokens;
-        ui.add_space(4.0);
-        // Stable id, so the open state survives a language switch or a changing title.
-        let mut header = egui::CollapsingHeader::new(RichText::new(title).strong().color(t.text))
-            .id_salt(("dock_section", id_salt))
-            .default_open(default_open);
-        if let Some(open_list) = self.forced_dock_open {
-            header = header.open(Some(open_list.contains(&id_salt)));
-        }
-        header.show_unindented(ui, |ui| {
-            ui.add_space(8.0);
-            add_body(self, ui);
-        });
-        if with_separator {
-            ui.add_space(10.0);
-            ui.separator();
-            ui.add_space(6.0);
-        } else {
-            ui.add_space(6.0);
-        }
+        let force_open = self.forced_dock_open.map(|open| open.contains(&id_salt));
+        dock_section(
+            ui,
+            &t,
+            id_salt,
+            title,
+            default_open,
+            force_open,
+            with_separator,
+            |ui| add_body(self, ui),
+        );
     }
 
     pub(crate) fn draw_presets_section(&mut self, ui: &mut Ui) {
