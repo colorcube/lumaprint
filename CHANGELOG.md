@@ -6,12 +6,14 @@
 - **Color-managed layout colors:** Margin color (Standard), background color (Template), frame lines, the Gallery Wrap *Color* side fill, cut marks and captions now pass through the same color management as the photos: through the paper ICC profile (or into the driver's color space) when printing, and into the monitor color space (with softproof) in the preview. Previously they were drawn as raw sRGB values, so colored margins printed slightly shifted and looked oversaturated on wide-gamut monitors. Cut marks and captions now print as neutral gray.
 - **Slot guides under the photo:** Dashed slot guides are no longer drawn across photos: edges covered by the image are left out, so a photo that fills its slot shows no guide and a fitted photo shows it only along the free sides.
 - **Theme-aware canvas icons:** The image action icons above the canvas, the rulers and the template studio cards now use the theme colors instead of fixed light-gray values, so they stay readable in light themes.
+- **Image pool:** The context menu of a pool image also offers *Rotate 90° left*, and an empty pool shows a hint to drag images in or click *Add*.
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal
 - New `lumaprint-ui-kit` crate with the UI building blocks shared with LumaZine: themes and KDE typography, locale-aware number/length inputs (`locale_drag`, `locale_slider`, `add_length_drag`, `add_length_slider`), menu entries with shortcuts, Wayland display color space sync and monitor-space thumbnails. The *Roll width* slider (Panorama) now also uses the locale's decimal separator.
 - Image placement in frames (Fit / Fill, in-frame zoom and pan) moved to `lumaprint_geom::placement` and the 8 frame resize handles (drawing, hit-test, cursors) to `lumaprint-ui-kit`, so LumaPrint and LumaZine place, zoom, pan and resize photos identically.
 - `crates/ui-egui/src/lib.rs` (12,800 lines) split into modules (`canvas`, `docks`, `files`, `input`, `menu`, `screenshot`, `settings_panel/`, `template_studio/`, `tests`). Toolbar buttons (undo/redo, guides, rulers), the canvas action icons, rulers, card frames and dock sections moved to `lumaprint-ui-kit` and are shared with LumaZine.
+- The image pool is a shared `lumaprint-ui-kit` widget (`image_pool`): it draws the pool and reports actions, which LumaPrint and LumaZine map to their own commands.
 
 ## 0.1.4 – 2026-12-15
 

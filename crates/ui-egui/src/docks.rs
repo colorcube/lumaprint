@@ -702,380 +702,121 @@ impl LumaPrintApp {
     }
 
     pub(crate) fn draw_filmstrip_contents(&mut self, ui: &mut Ui, is_horizontal: bool) {
-        let panel_w = ui.available_width();
-        ui.set_max_width(panel_w);
-
-        if is_horizontal {
-            ui.horizontal(|ui| {
-                if ui
-                    .small_button(tr!("➕ Add"))
-                    .on_hover_text(
-                        tr!("Choose images or folders to add to the image pool (or drag and drop them here)"),
-                    )
-                    .clicked()
-                {
-                    self.open_native_add_picker();
+        let doc = &self.session.doc;
+        let entries: Vec<PoolEntry> = doc
+            .images
+            .iter()
+            .enumerate()
+            .map(|(idx, img)| {
+                let (usage_count, usage_pages) = doc.image_usage_summary(img.id);
+                PoolEntry {
+                    id: img.id,
+                    name: img.display_name.clone(),
+                    detail: tr!(
+                        "{width}×{height} · {bits}-bit",
+                        width = img.meta.width,
+                        height = img.meta.height,
+                        bits = img.meta.bit_depth_per_channel
+                    ),
+                    pixel_size: (img.meta.width, img.meta.height),
+                    texture: self.thumbnail_textures.get(&img.id).map(|t| t.id()),
+                    usage_count,
+                    usage_pages,
+                    selected: idx == doc.active_image_index,
                 }
-                if ui
-                    .small_button(tr!("🪄 Distribute onto sheets"))
-                    .on_hover_text(
-                        tr!("Automatically distributes pool images onto free slots and adds new sheets when needed"),
-                    )
-                    .clicked()
-                {
-                    self.exec(EngineCommand::AutoDistributePoolImages {
-                        only_unassigned: true,
-                    });
-                }
-                ui.checkbox(
-                    &mut self.session.doc.pool_filter_unassigned_only,
-                    tr!("Show unplaced only"),
-                );
-            });
-            ui.add_space(2.0);
-        } else {
-            // Single "Hinzufügen" button (images and folders allowed) + "Auf Bögen verteilen"
-            ui.horizontal(|ui| {
-                if ui
-                    .button(tr!("➕ Add"))
-                    .on_hover_text(
-                        tr!("Choose images or folders to add to the image pool (or drag and drop them here)"),
-                    )
-                    .clicked()
-                {
-                    self.open_native_add_picker();
-                }
-
-                if ui
-                    .button(tr!("🪄 Distribute onto sheets"))
-                    .on_hover_text(
-                        tr!("Automatically distributes pool images onto free slots and adds new sheets when needed"),
-                    )
-                    .clicked()
-                {
-                    self.exec(EngineCommand::AutoDistributePoolImages {
-                        only_unassigned: true,
-                    });
-                }
-            });
-
-            ui.add_space(2.0);
-            ui.checkbox(
-                &mut self.session.doc.pool_filter_unassigned_only,
-                tr!("Show unplaced only"),
-            );
-
-            ui.add_space(4.0);
-            ui.separator();
-            ui.add_space(4.0);
-        }
-
-        let images = self.session.doc.images.clone();
-        let active_idx = self.session.doc.active_image_index;
-        let filter_unassigned = self.session.doc.pool_filter_unassigned_only;
-        let mut clicked_idx: Option<usize> = None;
-        let mut pending_cmd: Option<EngineCommand> = None;
-        let mut open_crop_for_idx: Option<usize> = None;
-
-        let scroll_rect = if is_horizontal {
-            egui::ScrollArea::horizontal()
-                .drag_to_scroll(false)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 8.0;
-                        let card_w = 185.0_f32;
-                        let card_h = (ui.available_height() - 6.0).clamp(64.0, 125.0);
-                        let thumb_w = ((card_h - 8.0) * 1.15).clamp(56.0, 88.0);
-                        let thumb_h = (card_h - 8.0).max(46.0);
-
-                        for (idx, img) in images.iter().enumerate() {
-                            let (usage_count, usage_pages) =
-                                self.session.doc.image_usage_summary(img.id);
-                            if filter_unassigned && usage_count > 0 {
-                                continue;
-                            }
-                            let is_sel = idx == active_idx;
-                            let (full_row_rect, row_resp) = ui.allocate_exact_size(
-                                Vec2::new(card_w, card_h),
-                                Sense::click_and_drag(),
-                            );
-                            self.paint_and_interact_pool_item(
-                                ui,
-                                idx,
-                                img,
-                                is_sel,
-                                usage_count,
-                                &usage_pages,
-                                full_row_rect,
-                                Vec2::new(thumb_w, thumb_h),
-                                row_resp,
-                                &mut clicked_idx,
-                                &mut pending_cmd,
-                                &mut open_crop_for_idx,
-                            );
-                        }
-                    });
-                })
-                .inner_rect
-        } else {
-            egui::ScrollArea::vertical()
-                .drag_to_scroll(false)
-                .auto_shrink([false, false])
-                .show(ui, |ui| {
-                    let row_w = (ui.available_width() - 4.0).max(150.0);
-                    let thumb_w = (row_w - 165.0).clamp(64.0, 240.0);
-                    let thumb_h = (thumb_w * 0.72).round();
-                    let row_h = (thumb_h + 6.0).max(52.0);
-
-                    for (idx, img) in images.iter().enumerate() {
-                        let (usage_count, usage_pages) =
-                            self.session.doc.image_usage_summary(img.id);
-                        if filter_unassigned && usage_count > 0 {
-                            continue;
-                        }
-                        let is_sel = idx == active_idx;
-                        let (full_row_rect, row_resp) = ui
-                            .allocate_exact_size(Vec2::new(row_w, row_h), Sense::click_and_drag());
-                        self.paint_and_interact_pool_item(
-                            ui,
-                            idx,
-                            img,
-                            is_sel,
-                            usage_count,
-                            &usage_pages,
-                            full_row_rect,
-                            Vec2::new(thumb_w, thumb_h),
-                            row_resp,
-                            &mut clicked_idx,
-                            &mut pending_cmd,
-                            &mut open_crop_for_idx,
-                        );
-
-                        if idx + 1 < images.len() {
-                            ui.add_space(4.0);
-                            ui.separator();
-                            ui.add_space(4.0);
-                        }
-                    }
-                })
-                .inner_rect
-        };
-
-        // Visual highlight when dragging a placed slot image back over the Pool
-        if let Some(DragPayload::PageSlot { .. }) = self
-            .active_drag
-            .or_else(|| egui::DragAndDrop::payload::<DragPayload>(ui.ctx()).map(|p| *p))
-        {
-            let pointer_in_pool = ui.ctx().input(|i| {
-                i.pointer
-                    .hover_pos()
-                    .or(self.last_drag_pos)
-                    .is_some_and(|p| self.last_pool_rect.contains(p))
-            });
-            if pointer_in_pool {
-                ui.painter().rect_stroke(
-                    scroll_rect.shrink(2.0),
-                    CornerRadius::same(4),
-                    Stroke::new(2.0_f32, Color32::from_rgb(255, 165, 60)),
-                    StrokeKind::Middle,
-                );
-            }
-        }
-
-        if let Some(idx) = clicked_idx {
-            self.exec(EngineCommand::SelectActiveImage { index: idx });
-            self.pool_selected = true;
-            self.slot_selected = false;
-        }
-        if let Some(idx) = open_crop_for_idx {
-            self.exec(EngineCommand::SelectActiveImage { index: idx });
-            self.show_crop_modal = true;
-        }
-        if let Some(cmd) = pending_cmd {
-            self.exec(cmd);
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn paint_and_interact_pool_item(
-        &mut self,
-        ui: &mut Ui,
-        idx: usize,
-        img: &lumaprint_doc::SourceImageEntry,
-        is_sel: bool,
-        usage_count: usize,
-        usage_pages: &str,
-        full_row_rect: Rect,
-        thumb_size: Vec2,
-        row_resp: egui::Response,
-        clicked_idx: &mut Option<usize>,
-        pending_cmd: &mut Option<EngineCommand>,
-        open_crop_for_idx: &mut Option<usize>,
-    ) {
-        let t = self.tokens;
-        let row_resp = row_resp
-            .on_hover_cursor(egui::CursorIcon::Grab)
-            .on_hover_text(tr!(
-                "Drag onto the sheet or a slot (double-click to place, right-click for actions)"
-            ));
-
-        let bg_fill = if is_sel {
-            t.accent.gamma_multiply(0.20)
-        } else if row_resp.hovered() {
-            t.hover.gamma_multiply(0.65)
-        } else {
-            Color32::TRANSPARENT
-        };
-
-        let painter = ui.painter();
-        if bg_fill != Color32::TRANSPARENT {
-            painter.rect_filled(full_row_rect, CornerRadius::same(4), bg_fill);
-        }
-
-        let thumb_rect = Rect::from_min_size(
-            Pos2::new(full_row_rect.min.x + 3.0, full_row_rect.min.y + 3.0),
-            thumb_size,
+            })
+            .collect();
+        let dragging_slot_image = matches!(
+            self.active_drag
+                .or_else(|| egui::DragAndDrop::payload::<DragPayload>(ui.ctx()).map(|p| *p)),
+            Some(DragPayload::PageSlot { .. })
         );
-        painter.rect_filled(thumb_rect, CornerRadius::same(2), t.canvas);
-
-        if let Some(tex) = self.thumbnail_textures.get(&img.id) {
-            let inner = thumb_rect.shrink(2.0);
-            let iw = (img.meta.width.max(1)) as f32;
-            let ih = (img.meta.height.max(1)) as f32;
-            let scale = (inner.width() / iw).min(inner.height() / ih);
-            let draw_size = Vec2::new(iw * scale, ih * scale);
-            let draw_rect = Rect::from_center_size(inner.center(), draw_size);
-            painter.image(
-                tex.id(),
-                draw_rect,
-                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                Color32::WHITE,
-            );
-        }
-
-        let border_stroke = if is_sel {
-            Stroke::new(1.5_f32, t.accent)
-        } else if usage_count > 0 {
-            Stroke::new(1.2_f32, Color32::from_rgb(70, 190, 120))
-        } else {
-            Stroke::new(1.0_f32, t.field_border)
-        };
-        painter.rect_stroke(
-            thumb_rect,
-            CornerRadius::same(2),
-            border_stroke,
-            StrokeKind::Middle,
-        );
-
-        let text_x = thumb_rect.max.x + 8.0;
-        let text_top = thumb_rect.min.y + 2.0;
-        let short_name = truncate_combo_label(&img.display_name, 18);
-        painter.text(
-            Pos2::new(text_x, text_top),
-            egui::Align2::LEFT_TOP,
-            short_name,
-            FontId::proportional(12.0),
-            if is_sel { t.accent } else { t.text },
-        );
-        painter.text(
-            Pos2::new(text_x, text_top + 16.0),
-            egui::Align2::LEFT_TOP,
-            tr!(
-                "{width}×{height} · {bits}-bit",
-                width = img.meta.width,
-                height = img.meta.height,
-                bits = img.meta.bit_depth_per_channel
-            ),
-            FontId::proportional(10.5),
-            t.text_dim,
-        );
-
-        let (badge_txt, badge_col) = if usage_count == 0 {
-            (String::from(tr!("○ Not placed")), t.text_faint)
-        } else if usage_count == 1 {
-            (
-                tr!("● Placed ({pages})", pages = usage_pages),
-                Color32::from_rgb(80, 210, 130),
-            )
-        } else {
-            (
-                format!("● {usage_count}× ({usage_pages})"),
-                Color32::from_rgb(90, 195, 255),
-            )
-        };
-        painter.text(
-            Pos2::new(text_x, text_top + 31.0),
-            egui::Align2::LEFT_TOP,
-            badge_txt,
-            FontId::proportional(10.5),
-            badge_col,
-        );
-
-        if row_resp.clicked() {
-            *clicked_idx = Some(idx);
-        }
-        if row_resp.double_clicked() {
-            let active_page = self.session.doc.active_page_index;
-            *pending_cmd = Some(EngineCommand::PlacePoolImageOnSheet {
-                image_id: img.id,
-                page_index: active_page,
-                slot_index: None,
-            });
-        }
-        if row_resp.drag_started() || row_resp.dragged() {
-            let payload = DragPayload::PoolImage(img.id);
-            self.active_drag = Some(payload);
-            egui::DragAndDrop::set_payload(ui.ctx(), payload);
-        }
-
-        row_resp.context_menu(|ui| {
-            let active_page = self.session.doc.active_page_index;
-            let active_slot = self.session.doc.active_slot_index;
-            if ui
-                .button(tr!(
-                    "📥 Put on sheet {page} · slot {slot}",
-                    page = active_page + 1,
-                    slot = active_slot + 1
-                ))
-                .clicked()
-            {
-                *pending_cmd = Some(EngineCommand::AssignImageToPageSlot {
-                    page_index: active_page,
-                    slot_index: active_slot,
-                    image_id: Some(img.id),
-                });
-                ui.close_menu();
-            }
-            if ui.button(tr!("📄 Put on a new sheet")).clicked() {
-                *pending_cmd = Some(EngineCommand::AddPage {
-                    initial_image_id: Some(img.id),
-                });
-                ui.close_menu();
-            }
-            ui.separator();
-            if ui.button(tr!("✂ Crop image…")).clicked() {
-                *open_crop_for_idx = Some(idx);
-                ui.close_menu();
-            }
-            if ui.button(tr!("↻ Rotate 90° right")).clicked() {
-                self.rotate_image_by(img.id, 90);
-                ui.close_menu();
-            }
-            if ui.button(tr!("↔ Flip horizontally")).clicked() {
-                self.toggle_flip_horizontal(img.id);
-                ui.close_menu();
-            }
-            if ui.button(tr!("↕ Flip vertically")).clicked() {
-                self.toggle_flip_vertical(img.id);
-                ui.close_menu();
-            }
-            ui.separator();
-            if ui.button(tr!("🗑 Remove from image pool")).clicked() {
-                *pending_cmd = Some(EngineCommand::RemoveImage { image_id: img.id });
-                ui.close_menu();
-            }
+        let pointer_in_pool = ui.ctx().input(|i| {
+            i.pointer
+                .hover_pos()
+                .or(self.last_drag_pos)
+                .is_some_and(|p| self.last_pool_rect.contains(p))
         });
+        let cfg = PoolConfig {
+            horizontal: is_horizontal,
+            add_hover: tr!(
+                "Choose images or folders to add to the image pool (or drag and drop them here)"
+            )
+            .to_owned(),
+            distribute_hover: tr!(
+                "Automatically distributes pool images onto free slots and adds new sheets when needed"
+            )
+            .to_owned(),
+            item_hover: tr!(
+                "Drag onto the sheet or a slot (double-click to place, right-click for actions)"
+            )
+            .to_owned(),
+            put_on_active: tr!(
+                "📥 Put on sheet {page} · slot {slot}",
+                page = doc.active_page_index + 1,
+                slot = doc.active_slot_index + 1
+            ),
+            put_on_new_page: Some(tr!("📄 Put on a new sheet").to_owned()),
+            crop: true,
+            drop_back_highlight: dragging_slot_image && pointer_in_pool,
+        };
+        let t = self.tokens;
+        let mut unplaced_only = self.session.doc.pool_filter_unassigned_only;
+        let out = image_pool(ui, &t, &entries, &mut unplaced_only, &cfg);
+        self.session.doc.pool_filter_unassigned_only = unplaced_only;
+
+        let index_of = |doc: &PrintJobDocument, id: u64| doc.images.iter().position(|i| i.id == id);
+        let active_page = self.session.doc.active_page_index;
+        let active_slot = self.session.doc.active_slot_index;
+        for action in out.actions {
+            match action {
+                PoolAction::Add => self.open_native_add_picker(),
+                PoolAction::AutoDistribute => self.exec(EngineCommand::AutoDistributePoolImages {
+                    only_unassigned: true,
+                }),
+                PoolAction::Select(id) => {
+                    if let Some(index) = index_of(&self.session.doc, id) {
+                        self.exec(EngineCommand::SelectActiveImage { index });
+                        self.pool_selected = true;
+                        self.slot_selected = false;
+                    }
+                }
+                PoolAction::Place(image_id) => self.exec(EngineCommand::PlacePoolImageOnSheet {
+                    image_id,
+                    page_index: active_page,
+                    slot_index: None,
+                }),
+                PoolAction::Dragging(id) => {
+                    let payload = DragPayload::PoolImage(id);
+                    self.active_drag = Some(payload);
+                    egui::DragAndDrop::set_payload(ui.ctx(), payload);
+                }
+                PoolAction::PutOnActiveSlot(image_id) => {
+                    self.exec(EngineCommand::AssignImageToPageSlot {
+                        page_index: active_page,
+                        slot_index: active_slot,
+                        image_id: Some(image_id),
+                    });
+                }
+                PoolAction::PutOnNewPage(image_id) => self.exec(EngineCommand::AddPage {
+                    initial_image_id: Some(image_id),
+                }),
+                PoolAction::Crop(id) => {
+                    if let Some(index) = index_of(&self.session.doc, id) {
+                        self.exec(EngineCommand::SelectActiveImage { index });
+                        self.show_crop_modal = true;
+                    }
+                }
+                PoolAction::Rotate(id, quarter_turns) => {
+                    self.rotate_image_by(id, i32::from(quarter_turns) * 90);
+                }
+                PoolAction::FlipHorizontal(id) => self.toggle_flip_horizontal(id),
+                PoolAction::FlipVertical(id) => self.toggle_flip_vertical(id),
+                PoolAction::Remove(image_id) => {
+                    self.exec(EngineCommand::RemoveImage { image_id });
+                }
+            }
+        }
     }
 
     pub(crate) fn draw_page_navigator_strip(&mut self, ui: &mut Ui, vertical: bool) {

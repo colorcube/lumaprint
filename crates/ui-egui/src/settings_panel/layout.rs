@@ -1629,7 +1629,7 @@ impl LumaPrintApp {
                         tr!("{name} ({count} slots)", name = tpl.name, count = count)
                     })
                     .unwrap_or_else(|| tpl_spec.template_id.clone());
-                let short_tpl_label = truncate_combo_label(&current_tpl_label, 28);
+                let short_tpl_label = truncate_label(&current_tpl_label, 28);
 
                 egui::Grid::new("grid_layout_template")
                     .num_columns(2)

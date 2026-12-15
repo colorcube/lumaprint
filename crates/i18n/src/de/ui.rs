@@ -233,6 +233,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("📄 Put on a new sheet", "📄 Auf neuen Bogen legen"),
     ("✂ Crop image…", "✂ Bildbeschnitt…"),
     ("↻ Rotate 90° right", "↻ 90° rechts drehen"),
+    (
+        "Drag images here or click '➕ Add'.",
+        "Bilder hierher ziehen oder '➕ Hinzufügen' klicken.",
+    ),
     ("↔ Flip horizontally", "↔ Horizontal spiegeln"),
     ("↕ Flip vertically", "↕ Vertikal spiegeln"),
     ("🗑 Remove from image pool", "🗑 Aus Bilder-Pool entfernen"),

@@ -57,7 +57,7 @@ impl LumaPrintApp {
                 }
                 ui.horizontal(|ui| {
                     egui::ComboBox::from_id_salt("printer_queue_combo")
-                        .selected_text(truncate_combo_label(&selected_printer_label, 25))
+                        .selected_text(truncate_label(&selected_printer_label, 25))
                         .width(205.0)
                         .truncate()
                         .show_ui(ui, |ui| {
@@ -99,7 +99,7 @@ impl LumaPrintApp {
                             .unwrap_or_else(|| cur_media.name.to_string())
                     };
                     egui::ComboBox::from_id_salt("media_combo")
-                        .selected_text(truncate_combo_label(&media_display, 25))
+                        .selected_text(truncate_label(&media_display, 25))
                         .width(205.0)
                         .height(480.0)
                         .truncate()
@@ -171,7 +171,7 @@ impl LumaPrintApp {
                     })
                     .unwrap_or_else(|| cur_size_key.clone());
                 egui::ComboBox::from_id_salt("paper_size_combo")
-                    .selected_text(truncate_combo_label(&size_display, 28))
+                    .selected_text(truncate_label(&size_display, 28))
                     .width(240.0)
                     .height(440.0)
                     .truncate()
@@ -221,7 +221,7 @@ impl LumaPrintApp {
                     })
                     .unwrap_or_else(|| src.label(bl).to_string());
                 egui::ComboBox::from_id_salt("paper_src_combo")
-                    .selected_text(truncate_combo_label(&slot_display, 28))
+                    .selected_text(truncate_label(&slot_display, 28))
                     .width(240.0)
                     .truncate()
                     .show_ui(ui, |ui| {
@@ -281,7 +281,7 @@ impl LumaPrintApp {
                     })
                     .unwrap_or_else(|| qual.label().to_string());
                 egui::ComboBox::from_id_salt("quality_combo")
-                    .selected_text(truncate_combo_label(&res_display, 28))
+                    .selected_text(truncate_label(&res_display, 28))
                     .width(240.0)
                     .truncate()
                     .show_ui(ui, |ui| {

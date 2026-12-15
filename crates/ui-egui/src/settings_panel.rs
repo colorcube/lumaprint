@@ -12,17 +12,6 @@ mod printer;
 mod output;
 pub(crate) use output::*;
 
-/// Paints the 8 resize handle squares around `r_scr` (`9×9 px`, expanding to `11×11 px` within the `14 px` catch radius).
-pub(crate) fn truncate_combo_label(input: &str, max_chars: usize) -> String {
-    if input.chars().count() <= max_chars {
-        input.to_string()
-    } else {
-        let mut s: String = input.chars().take(max_chars.saturating_sub(1)).collect();
-        s.push('…');
-        s
-    }
-}
-
 impl LumaPrintApp {
     pub(crate) fn draw_right_settings_panel(&mut self, ctx: &Context) {
         let t = self.tokens;
@@ -366,7 +355,7 @@ impl LumaPrintApp {
             .show(ui, |ui| {
                 ui.label(RichText::new(tr!("Load preset:")).color(t.text_dim));
                 egui::ComboBox::from_id_salt("preset_selector")
-                    .selected_text(truncate_combo_label(&current_lbl, 28))
+                    .selected_text(truncate_label(&current_lbl, 28))
                     .width(240.0)
                     .truncate()
                     .show_ui(ui, |ui| {
