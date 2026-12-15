@@ -72,112 +72,19 @@ impl LumaPrintApp {
             .show(ctx, |ui| {
                 let right_panel_rect = ui.max_rect().expand2(Vec2::new(16.0, 10.0));
 
-                // Dock Header Bar: Tabs (when Pool is docked right) or plain title + Collapse Button
-                if has_right_pool {
-                    let avail_w = ui.available_width();
-                    let collapse_w = 22.0;
-                    let tabs_max_w = (avail_w - collapse_w - 8.0).max(60.0);
-
-                    let tab_row_resp = ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
-                        let settings_lbl = tr!("⚙ Settings");
-                        let pool_lbl = tr!(
-                            "🖼 Image pool ({count})",
-                            count = self.session.doc.images.len()
-                        );
-                        let tab_w = measure_tab_width(ui, settings_lbl)
-                            .max(measure_tab_width(ui, &pool_lbl))
-                            .min((tabs_max_w * 0.5).floor());
-                        let is_settings = self.right_dock_tab == RightDockTab::Settings;
-                        let s_size = Vec2::new(tab_w, 28.0);
-                        let (s_rect, s_resp) = ui.allocate_exact_size(s_size, Sense::click());
-                        let s_resp = s_resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-                        let p = ui.painter();
-                        let fill = if is_settings {
-                            t.tab_active_fill()
-                        } else if s_resp.hovered() {
-                            t.tab_hover_fill()
-                        } else {
-                            t.tab_inactive_fill()
-                        };
-                        p.rect_filled(s_rect, CornerRadius::ZERO, fill);
-                        p.text(
-                            s_rect.center(),
-                            egui::Align2::CENTER_CENTER,
-                            settings_lbl,
-                            FontId::proportional(12.5),
-                            if is_settings { t.text } else { t.text_dim },
-                        );
-                        if s_resp.clicked() {
-                            self.right_dock_tab = RightDockTab::Settings;
-                        }
-                        s_resp.context_menu(|ui| {
-                            self.draw_dock_placement_menu(ui);
-                        });
-
-                        if self.draggable_dock_tab(
-                            ui,
-                            DockDragItem::Pool,
-                            pool_lbl,
-                            self.right_dock_tab == RightDockTab::Pool,
-                            tab_w,
-                        ) {
-                            self.right_dock_tab = RightDockTab::Pool;
-                        }
-
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                .add_sized(
-                                    [collapse_w, 28.0],
-                                    egui::Button::new(RichText::new("▶").color(t.text_dim))
-                                        .frame(false),
-                                )
-                                .on_hover_text(tr!("Collapse right dock to the edge (F10)"))
-                                .clicked()
-                            {
-                                self.session.doc.right_dock_collapsed = true;
-                            }
-                        });
-                    });
-
-                    ui.painter().hline(
-                        right_panel_rect.x_range(),
-                        tab_row_resp.response.rect.max.y,
-                        Stroke::new(1.0_f32, t.separator),
-                    );
-                    ui.add_space(6.0);
-                } else {
-                    self.right_dock_tab = RightDockTab::Settings;
-                    ui.horizontal(|ui| {
-                        let lbl_resp = ui.add(
-                            egui::Label::new(
-                                RichText::new(tr!("⚙ Print settings"))
-                                    .strong()
-                                    .color(t.text),
-                            )
-                            .sense(Sense::click()),
-                        );
-                        lbl_resp.context_menu(|ui| {
-                            self.draw_dock_placement_menu(ui);
-                        });
-
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new("▶").color(t.text_dim))
-                                        .frame(false),
-                                )
-                                .on_hover_text(tr!("Collapse right dock to the edge (F10)"))
-                                .clicked()
-                            {
-                                self.session.doc.right_dock_collapsed = true;
-                            }
-                        });
-                    });
-                    ui.add_space(4.0);
-                    ui.separator();
-                    ui.add_space(4.0);
-                }
+                // Dock header: tabs (when the pool is docked right) or title, plus collapse button
+                let info = self.dock_info();
+                let mut layout = self.dock_layout();
+                let out = right_dock_header(
+                    ui,
+                    &t,
+                    &mut layout,
+                    &info,
+                    tr!("⚙ Print settings"),
+                    right_panel_rect,
+                );
+                self.set_dock_layout(layout);
+                self.apply_dock_output(ui.ctx(), out);
 
                 if has_right_pool && self.right_dock_tab == RightDockTab::Pool {
                     self.draw_filmstrip_contents(ui, false);

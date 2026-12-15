@@ -7,6 +7,7 @@
 - **Slot guides under the photo:** Dashed slot guides are no longer drawn across photos: edges covered by the image are left out, so a photo that fills its slot shows no guide and a fitted photo shows it only along the free sides.
 - **Theme-aware canvas icons:** The image action icons above the canvas, the rulers and the template studio cards now use the theme colors instead of fixed light-gray values, so they stay readable in light themes.
 - **Image pool:** The context menu of a pool image also offers *Rotate 90° left*, and an empty pool shows a hint to drag images in or click *Add*.
+- **Pool drop highlight:** Dragging a placed photo back over the image pool now shows the orange drop frame again (it checked the pool area before it was known in the current frame).
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal
@@ -14,6 +15,7 @@
 - Image placement in frames (Fit / Fill, in-frame zoom and pan) moved to `lumaprint_geom::placement` and the 8 frame resize handles (drawing, hit-test, cursors) to `lumaprint-ui-kit`, so LumaPrint and LumaZine place, zoom, pan and resize photos identically.
 - `crates/ui-egui/src/lib.rs` (12,800 lines) split into modules (`canvas`, `docks`, `files`, `input`, `menu`, `screenshot`, `settings_panel/`, `template_studio/`, `tests`). Toolbar buttons (undo/redo, guides, rulers), the canvas action icons, rulers, card frames and dock sections moved to `lumaprint-ui-kit` and are shared with LumaZine.
 - The image pool is a shared `lumaprint-ui-kit` widget (`image_pool`): it draws the pool and reports actions, which LumaPrint and LumaZine map to their own commands.
+- The dock system (pool and sheet list placement, dock tabs, collapsed strips, drop zones, *View* menu entries) moved to `lumaprint-ui-kit` (`DockLayout`, `left_dock`, `bottom_dock`, `right_dock_header`); LumaZine uses the same docks.
 
 ## 0.1.4 – 2026-12-15
 

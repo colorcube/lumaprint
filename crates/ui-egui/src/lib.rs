@@ -41,11 +41,13 @@ use lumaprint_layout::{
     resolve_paper_and_printable_area,
 };
 use lumaprint_ui_kit::{
-    CanvasActionIcon, PoolAction, PoolConfig, PoolEntry, ResizeHandle, add_length_drag,
-    add_length_drag_enabled, build_thumbnail_color_image, canvas_action_icon, card_frame,
-    dock_section, draw_dashed_rect, draw_frame_guide, draw_resize_handles, draw_selection_frame,
-    draw_sheet_rulers, fmt_mm, format_size_in_unit, image_pool, locale_drag, locale_slider,
-    menu_checkbox_with_shortcut, menu_radio_with_shortcut, rulers_toggle, slot_guides_toggle,
+    CanvasActionIcon, DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel, DockSide,
+    PoolAction, PoolConfig, PoolEntry, ResizeHandle, RightDockTab, add_length_drag,
+    add_length_drag_enabled, bottom_dock, build_thumbnail_color_image, canvas_action_icon,
+    card_frame, dock_section, draw_dashed_rect, draw_frame_guide, draw_resize_handles,
+    draw_selection_frame, draw_sheet_rulers, fmt_mm, format_size_in_unit, image_pool, left_dock,
+    locale_drag, locale_slider, measure_tab_width, menu_checkbox_with_shortcut,
+    menu_radio_with_shortcut, right_dock_header, rulers_toggle, slot_guides_toggle,
     sync_wayland_display_space, truncate_label, undo_redo_button, unit_suffix,
 };
 pub use lumaprint_ui_kit::{
@@ -96,26 +98,6 @@ pub fn app_icon_data() -> egui::IconData {
     egui::IconData::default()
 }
 
-/// Movable Dock panels that can be dragged by their header/tab and dropped onto edge zones.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DockDragItem {
-    Pool,
-    PageList,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DockDropTarget {
-    PoolPos(FilmstripPosition),
-    PageListPos(PageListPosition),
-}
-
-#[derive(Debug, Clone, Copy)]
-struct DockDropZone {
-    target: DockDropTarget,
-    hit_rect: Rect,
-    preview_rect: Rect,
-}
-
 /// Drag & Drop payload shared between the Image Pool, Page Slots, Page Navigator, and movable Docks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DragPayload {
@@ -130,7 +112,7 @@ enum DragPayload {
     /// Reordering a page in the Page-Thumbnail Navigator.
     ReorderPage(usize),
     /// Dragging a Dock header or tab to a new edge/dock target (KDE / JetBrains IDEA style).
-    DockPanel(DockDragItem),
+    DockPanel(DockPanel),
 }
 
 #[derive(Debug, Clone)]
@@ -174,22 +156,6 @@ pub struct FreeSlotDragState {
     pub kind: FreeSlotDragKind,
     pub start_pointer_mm: (f64, f64),
     pub initial_rect_mm: RectMm,
-}
-
-/// Active tab in the Right Dock when `FilmstripPosition::RightTabbed` is active.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum RightDockTab {
-    #[default]
-    Settings,
-    Pool,
-}
-
-/// Active tab when `Bilder-Pool` and `Bogenliste` share the same Dock (Left or Bottom).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SharedDockTab {
-    #[default]
-    Pool,
-    PageList,
 }
 
 /// Active tab in the sticky bottom panel of the Right Dock (`[ 🖨 Drucken | 💾 Export ]`).
@@ -259,6 +225,8 @@ pub struct LumaPrintApp {
     active_shift_crop_drag: Option<ShiftCropDragState>,
     last_drag_pos: Option<Pos2>,
     last_pool_rect: Rect,
+    /// Pool area of the previous frame (`last_pool_rect` is rebuilt while drawing).
+    prev_pool_rect: Rect,
     last_canvas_rect: Rect,
     last_slot_screen_rects: Vec<(usize, usize, Rect)>,
     last_nav_card_rects: Vec<(usize, Rect)>,
@@ -271,8 +239,8 @@ pub struct LumaPrintApp {
     pool_selected: bool,
     last_visible_pool_position: FilmstripPosition,
     pub right_dock_tab: RightDockTab,
-    pub left_dock_tab: SharedDockTab,
-    pub bottom_dock_tab: SharedDockTab,
+    pub left_dock_tab: DockPanel,
+    pub bottom_dock_tab: DockPanel,
     pub print_footer_tab: PrintFooterTab,
     pub print_job_ui_state: PrintJobUiState,
     /// Settings file, set by `enable_settings_persistence` (unset in snapshot/test mode).
@@ -325,6 +293,7 @@ impl LumaPrintApp {
             active_shift_crop_drag: None,
             last_drag_pos: None,
             last_pool_rect: Rect::NOTHING,
+            prev_pool_rect: Rect::NOTHING,
             last_canvas_rect: Rect::NOTHING,
             last_slot_screen_rects: Vec::new(),
             last_nav_card_rects: Vec::new(),
@@ -335,8 +304,8 @@ impl LumaPrintApp {
             slot_selected: false,
             last_visible_pool_position: FilmstripPosition::Left,
             right_dock_tab: RightDockTab::Settings,
-            left_dock_tab: SharedDockTab::Pool,
-            bottom_dock_tab: SharedDockTab::PageList,
+            left_dock_tab: DockPanel::Pool,
+            bottom_dock_tab: DockPanel::PageList,
             print_footer_tab: PrintFooterTab::Print,
             print_job_ui_state: PrintJobUiState::Idle,
             settings_path: None,
@@ -540,30 +509,18 @@ impl LumaPrintApp {
         self.last_slot_screen_rects.clear();
         self.last_nav_card_rects.clear();
         self.last_nav_add_rect = None;
-        self.last_pool_rect = Rect::NOTHING;
+        self.prev_pool_rect = std::mem::replace(&mut self.last_pool_rect, Rect::NOTHING);
 
         self.draw_top_menu_and_toolbar(ctx);
 
-        let pool_pos = self.session.doc.filmstrip_position;
-        let page_pos = self.session.doc.page_list_position;
+        // 1. Full-width bottom dock (sheet list and/or pool set to full width)
+        self.draw_bottom_dock_panel(ctx, None);
 
-        // 1. Full-width Bottom Dock (when Bogenliste or Bilder-Pool is set to BottomFullWidth)
-        let full_bottom_pages = page_pos == PageListPosition::BottomFullWidth;
-        let full_bottom_pool = pool_pos == FilmstripPosition::BottomFullWidth
-            || (pool_pos == FilmstripPosition::Bottom && full_bottom_pages);
-        if full_bottom_pages || full_bottom_pool {
-            self.draw_bottom_dock_panel(ctx, None, full_bottom_pages, full_bottom_pool);
-        }
-
-        // 2. Right Dock (Druck-Einstellungen + optional Bilder-Pool Tab, or slim expand strip when collapsed)
+        // 2. Right dock (print settings + optional image pool tab, or slim strip when collapsed)
         self.draw_right_settings_panel(ctx);
 
-        // 3. Left Dock (Bilder-Pool and/or Bogenliste, or slim expand strip when collapsed)
-        let has_left_pool = pool_pos == FilmstripPosition::Left;
-        let has_left_pages = page_pos == PageListPosition::Left;
-        if has_left_pool || has_left_pages {
-            self.draw_left_dock(ctx, has_left_pool, has_left_pages);
-        }
+        // 3. Left dock (image pool and/or sheet list, or slim strip when collapsed)
+        self.draw_left_dock(ctx);
 
         // 4. Central Bogen Workspace (+ In-Canvas Bottom Dock when Bogenliste is BottomInCanvas or Pool is Bottom while Bogenliste is Left)
         self.draw_central_canvas(ctx);

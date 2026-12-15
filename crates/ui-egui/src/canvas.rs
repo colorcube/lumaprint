@@ -114,19 +114,11 @@ impl LumaPrintApp {
             .inner_margin(egui::Margin::ZERO)
             .stroke(Stroke::NONE);
 
-        let page_pos = self.session.doc.page_list_position;
-        let pool_pos = self.session.doc.filmstrip_position;
-        let in_canvas_pages = page_pos == PageListPosition::BottomInCanvas;
-        let in_canvas_pool =
-            pool_pos == FilmstripPosition::Bottom && page_pos != PageListPosition::BottomFullWidth;
-
         egui::CentralPanel::default()
             .frame(panel_frame)
             .show(ctx, |ui| {
                 // 1. Optional Bottom Dock inside the Bogen Workspace (separated from the Bogen above by a 1px line, without box)
-                if in_canvas_pages || in_canvas_pool {
-                    self.draw_bottom_dock_panel(ctx, Some(ui), in_canvas_pages, in_canvas_pool);
-                }
+                self.draw_bottom_dock_panel(ctx, Some(ui));
 
                 // 2. Top Icon Action Strip above the Sheet (only icons without text, larger, no button frames)
                 egui::TopBottomPanel::top("canvas_top_icon_action_strip")

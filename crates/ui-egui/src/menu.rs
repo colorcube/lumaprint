@@ -129,60 +129,8 @@ impl LumaPrintApp {
                         }
 
                         ui.separator();
-                        if self.session.doc.filmstrip_position != FilmstripPosition::Hidden {
-                            self.last_visible_pool_position = self.session.doc.filmstrip_position;
-                        }
-                        let mut show_left = !self.session.doc.left_dock_collapsed
-                            && self.session.doc.filmstrip_position != FilmstripPosition::Hidden;
-                        if menu_checkbox_with_shortcut(
-                            ui,
-                            true,
-                            &mut show_left,
-                            tr!("Image pool"),
-                            "F9",
-                        )
-                        .changed()
-                        {
-                            if show_left {
-                                if self.session.doc.filmstrip_position == FilmstripPosition::Hidden
-                                {
-                                    self.session.doc.filmstrip_position =
-                                        self.last_visible_pool_position;
-                                }
-                                self.session.doc.left_dock_collapsed = false;
-                            } else {
-                                self.session.doc.left_dock_collapsed = true;
-                            }
-                        }
-                        let mut show_right = self.session.doc.show_settings_panel
-                            && !self.session.doc.right_dock_collapsed;
-                        if menu_checkbox_with_shortcut(
-                            ui,
-                            true,
-                            &mut show_right,
-                            tr!("Print settings"),
-                            "F10",
-                        )
-                        .changed()
-                        {
-                            self.session.doc.show_settings_panel = show_right;
-                            self.session.doc.right_dock_collapsed = !show_right;
-                        }
-                        let mut show_bottom = !self.session.doc.bottom_dock_collapsed;
-                        if menu_checkbox_with_shortcut(
-                            ui,
-                            true,
-                            &mut show_bottom,
-                            tr!("Sheet list"),
-                            "F8",
-                        )
-                        .changed()
-                        {
-                            self.session.doc.bottom_dock_collapsed = !show_bottom;
-                        }
-
-                        ui.menu_button(tr!("◫ Arrange docks"), |ui| {
-                            self.draw_dock_placement_menu(ui);
+                        self.with_dock_layout(|l| {
+                            l.view_menu_entries(ui, tr!("Print settings"));
                         });
 
                         ui.separator();
@@ -365,7 +313,7 @@ impl LumaPrintApp {
                         ui.separator();
                         ui.menu_button(tr!("Arrange docks"), |ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(8.0, 5.0);
-                            self.draw_dock_placement_menu(ui);
+                            self.with_dock_layout(|l| l.placement_menu(ui));
                         });
                         ui.separator();
                         ui.label(RichText::new(tr!("Unit of measurement")).strong());

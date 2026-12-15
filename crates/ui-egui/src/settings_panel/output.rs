@@ -2,17 +2,6 @@
 
 use crate::*;
 
-/// Measures the natural width of a tab label (`Text + horizontal padding`) so tabs
-/// are sized to their content, and 2 adjacent tabs can share the width of the wider tab.
-pub(crate) fn measure_tab_width(ui: &Ui, label: &str) -> f32 {
-    let galley = ui.painter().layout_no_wrap(
-        label.to_string(),
-        FontId::proportional(12.5),
-        Color32::WHITE,
-    );
-    (galley.size().x + 28.0).ceil().max(64.0)
-}
-
 /// Paints a clean rectangular tab header (`[ 🖨 Drucken | 💾 Export ]`) sitting on the continuous bottom line.
 pub(crate) fn draw_footer_tab(
     ui: &mut Ui,

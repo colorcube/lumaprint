@@ -135,15 +135,10 @@ impl LumaPrintApp {
             self.exec(EngineCommand::SetCanvasViewMode(vm));
         }
         if toggle_bottom {
-            self.session.doc.bottom_dock_collapsed = !self.session.doc.bottom_dock_collapsed;
+            self.with_dock_layout(DockLayout::toggle_bottom);
         }
         if toggle_pool {
-            if self.session.doc.filmstrip_position == FilmstripPosition::Hidden {
-                self.session.doc.filmstrip_position = self.last_visible_pool_position;
-                self.session.doc.left_dock_collapsed = false;
-            } else {
-                self.session.doc.left_dock_collapsed = !self.session.doc.left_dock_collapsed;
-            }
+            self.with_dock_layout(DockLayout::toggle_left);
         }
         if toggle_settings {
             self.session.doc.show_settings_panel = !self.session.doc.show_settings_panel;
@@ -259,13 +254,8 @@ impl LumaPrintApp {
 
         // 0. Check if a Dock header/tab was dragged onto a Dock Drop Zone (KDE / IDEA style)
         if let DragPayload::DockPanel(item) = payload {
-            let zones = self.compute_dock_drop_zones(ctx, item);
-            if let Some(z) = zones.iter().find(|z| z.hit_rect.contains(drop_pos)) {
-                match z.target {
-                    DockDropTarget::PoolPos(pos) => self.set_pool_position(pos),
-                    DockDropTarget::PageListPos(pos) => self.set_page_list_position(pos),
-                }
-            }
+            let geometry = self.dock_geometry(ctx);
+            self.with_dock_layout(|l| l.drop_at(&geometry, item, drop_pos));
             return;
         }
 
@@ -424,7 +414,10 @@ impl LumaPrintApp {
             return;
         };
         if let DragPayload::DockPanel(item) = payload {
-            self.draw_dock_drop_zones_overlay(ctx, item, pos);
+            let t = self.tokens;
+            let geometry = self.dock_geometry(ctx);
+            self.dock_layout()
+                .draw_drop_zones(ctx, &t, &geometry, item, pos);
             return;
         }
         let label = match payload {

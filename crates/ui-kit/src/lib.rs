@@ -16,6 +16,7 @@
 )]
 
 pub mod display;
+pub mod dock;
 pub mod guides;
 pub mod handles;
 pub mod pool;
@@ -24,6 +25,11 @@ pub mod toolbar;
 pub mod widgets;
 
 pub use display::{build_thumbnail_color_image, sync_wayland_display_space};
+pub use dock::{
+    DockDropTarget, DockDropZone, DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel,
+    DockSide, FilmstripPosition, PageListPosition, RightDockTab, bottom_dock, left_dock,
+    measure_tab_width, right_dock_header,
+};
 pub use guides::{draw_dashed_line, draw_dashed_rect, draw_frame_guide};
 pub use handles::{
     ResizeHandle, SELECTION_COLOR, SELECTION_HANDLE_FILL, draw_resize_handles,

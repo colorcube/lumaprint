@@ -3,293 +3,93 @@
 use crate::*;
 
 impl LumaPrintApp {
+    /// Dock placement and open state, as stored in the document and the app.
+    pub(crate) fn dock_layout(&self) -> DockLayout {
+        let d = &self.session.doc;
+        DockLayout {
+            pool: d.filmstrip_position,
+            page_list: d.page_list_position,
+            left_collapsed: d.left_dock_collapsed,
+            bottom_collapsed: d.bottom_dock_collapsed,
+            right_collapsed: !d.show_settings_panel || d.right_dock_collapsed,
+            left_tab: self.left_dock_tab,
+            bottom_tab: self.bottom_dock_tab,
+            right_tab: self.right_dock_tab,
+            last_visible_pool: self.last_visible_pool_position,
+        }
+    }
+
+    pub(crate) fn set_dock_layout(&mut self, l: DockLayout) {
+        let right_changed = l.right_collapsed != self.dock_layout().right_collapsed;
+        let d = &mut self.session.doc;
+        d.filmstrip_position = l.pool;
+        d.page_list_position = l.page_list;
+        d.left_dock_collapsed = l.left_collapsed;
+        d.bottom_dock_collapsed = l.bottom_collapsed;
+        if right_changed {
+            d.right_dock_collapsed = l.right_collapsed;
+            if !l.right_collapsed {
+                d.show_settings_panel = true;
+            }
+        }
+        self.left_dock_tab = l.left_tab;
+        self.bottom_dock_tab = l.bottom_tab;
+        self.right_dock_tab = l.right_tab;
+        self.last_visible_pool_position = l.last_visible_pool;
+    }
+
+    /// Runs `f` on the dock layout and stores the result.
+    pub(crate) fn with_dock_layout<R>(&mut self, f: impl FnOnce(&mut DockLayout) -> R) -> R {
+        let mut layout = self.dock_layout();
+        let result = f(&mut layout);
+        self.set_dock_layout(layout);
+        result
+    }
+
     pub fn set_pool_position(&mut self, pos: FilmstripPosition) {
-        if pos != FilmstripPosition::Hidden {
-            self.last_visible_pool_position = pos;
-        }
-        self.session.doc.filmstrip_position = pos;
-        match pos {
-            FilmstripPosition::Left => {
-                self.session.doc.left_dock_collapsed = false;
-                self.left_dock_tab = SharedDockTab::Pool;
-            }
-            FilmstripPosition::RightTabbed => {
-                self.session.doc.right_dock_collapsed = false;
-                self.session.doc.show_settings_panel = true;
-                self.right_dock_tab = RightDockTab::Pool;
-            }
-            FilmstripPosition::Bottom => {
-                self.session.doc.bottom_dock_collapsed = false;
-                self.bottom_dock_tab = SharedDockTab::Pool;
-                if self.session.doc.page_list_position == PageListPosition::BottomFullWidth {
-                    self.session.doc.page_list_position = PageListPosition::BottomInCanvas;
-                }
-            }
-            FilmstripPosition::BottomFullWidth => {
-                self.session.doc.bottom_dock_collapsed = false;
-                self.bottom_dock_tab = SharedDockTab::Pool;
-                if self.session.doc.page_list_position == PageListPosition::BottomInCanvas {
-                    self.session.doc.page_list_position = PageListPosition::BottomFullWidth;
-                }
-            }
-            FilmstripPosition::Hidden => {}
-        }
+        self.with_dock_layout(|l| l.set_pool_position(pos));
     }
 
     pub fn set_page_list_position(&mut self, pos: PageListPosition) {
-        self.session.doc.page_list_position = pos;
-        match pos {
-            PageListPosition::Left => {
-                self.session.doc.left_dock_collapsed = false;
-                self.left_dock_tab = SharedDockTab::PageList;
-            }
-            PageListPosition::BottomInCanvas => {
-                self.session.doc.bottom_dock_collapsed = false;
-                self.bottom_dock_tab = SharedDockTab::PageList;
-                if self.session.doc.filmstrip_position == FilmstripPosition::BottomFullWidth {
-                    self.session.doc.filmstrip_position = FilmstripPosition::Bottom;
-                }
-            }
-            PageListPosition::BottomFullWidth => {
-                self.session.doc.bottom_dock_collapsed = false;
-                self.bottom_dock_tab = SharedDockTab::PageList;
-                if self.session.doc.filmstrip_position == FilmstripPosition::Bottom {
-                    self.session.doc.filmstrip_position = FilmstripPosition::BottomFullWidth;
-                }
-            }
+        self.with_dock_layout(|l| l.set_page_list_position(pos));
+    }
+
+    pub(crate) fn dock_geometry(&self, ctx: &Context) -> DockGeometry {
+        DockGeometry {
+            screen: ctx.screen_rect(),
+            canvas: self.last_canvas_rect,
+            pool: self.last_pool_rect,
         }
     }
 
-    pub(crate) fn draw_dock_placement_menu(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new(tr!("Image pool position")).strong());
-        for pos in [
-            FilmstripPosition::Left,
-            FilmstripPosition::RightTabbed,
-            FilmstripPosition::Bottom,
-            FilmstripPosition::BottomFullWidth,
-        ] {
-            let is_sel = self.session.doc.filmstrip_position == pos;
-            if ui.radio(is_sel, pos.label()).clicked() {
-                self.set_pool_position(pos);
-                ui.close_menu();
-            }
-        }
-        ui.separator();
-        ui.label(RichText::new(tr!("Sheet list position")).strong());
-        for pos in PageListPosition::ALL {
-            let is_sel = self.session.doc.page_list_position == pos;
-            if ui.radio(is_sel, pos.label()).clicked() {
-                self.set_page_list_position(pos);
-                ui.close_menu();
-            }
+    pub(crate) fn dock_info(&self) -> DockInfo {
+        DockInfo {
+            pool_count: self.session.doc.images.len(),
+            page_count: self.session.doc.page_count(),
+            image_drag_active: matches!(
+                self.active_drag,
+                Some(DragPayload::PoolImage(_) | DragPayload::PageSlot { .. })
+            ),
         }
     }
 
-    /// Renders a draggable Dock title or genuine underline tab (`as_tab == true`).
-    /// Returns `true` if clicked (or hovered while dragging an image to switch tabs).
-    pub(crate) fn draggable_dock_tab(
-        &mut self,
-        ui: &mut Ui,
-        item: DockDragItem,
-        label: impl Into<String>,
-        is_selected: bool,
-        width: f32,
-    ) -> bool {
-        let t = self.tokens;
-        let text = label.into();
-        let size = Vec2::new(width.max(50.0), 28.0);
-        let (rect, resp) = ui.allocate_exact_size(size, Sense::click_and_drag());
-        let resp = resp
-            .on_hover_cursor(egui::CursorIcon::Grab)
-            .on_hover_text(tr!(
-                "Drag to move the dock to another position (right-click for menu)"
-            ));
-
-        let p = ui.painter();
-        let fill = if is_selected {
-            t.tab_active_fill()
-        } else if resp.hovered() {
-            t.tab_hover_fill()
-        } else {
-            t.tab_inactive_fill()
-        };
-        p.rect_filled(rect, CornerRadius::ZERO, fill);
-
-        let fg = if is_selected { t.text } else { t.text_dim };
-
-        p.text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            text,
-            FontId::proportional(12.5),
-            fg,
-        );
-
-        if resp.drag_started() || resp.dragged() {
-            let payload = DragPayload::DockPanel(item);
+    /// Takes over the pool area and a started dock-tab drag from a drawn dock.
+    pub(crate) fn apply_dock_output(&mut self, ctx: &Context, out: DockOutput) {
+        if let Some(rect) = out.pool_rect {
+            self.last_pool_rect = rect;
+        }
+        if let Some(panel) = out.drag {
+            let payload = DragPayload::DockPanel(panel);
             self.active_drag = Some(payload);
-            egui::DragAndDrop::set_payload(ui.ctx(), payload);
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-        }
-
-        resp.context_menu(|ui| {
-            self.draw_dock_placement_menu(ui);
-        });
-
-        let image_drag_hovered = matches!(
-            self.active_drag,
-            Some(DragPayload::PoolImage(_) | DragPayload::PageSlot { .. })
-        ) && resp.hovered();
-
-        resp.clicked() || image_drag_hovered
-    }
-
-    pub(crate) fn compute_dock_drop_zones(
-        &self,
-        ctx: &Context,
-        item: DockDragItem,
-    ) -> Vec<DockDropZone> {
-        let screen = ctx.screen_rect();
-        let top_y = if self.last_canvas_rect.height() > 50.0 {
-            self.last_canvas_rect.min.y
-        } else {
-            (screen.min.y + 76.0).min(screen.max.y)
-        };
-        let left_w = 295.0_f32.min(screen.width() * 0.28).max(160.0);
-        let right_w = 430.0_f32.min(screen.width() * 0.36).max(200.0);
-        let cx_min = if self.last_canvas_rect.width() > 80.0 {
-            self.last_canvas_rect.min.x
-        } else {
-            (screen.min.x + left_w).min(screen.center().x)
-        };
-        let cx_max = if self.last_canvas_rect.width() > 80.0 {
-            self.last_canvas_rect.max.x
-        } else {
-            (screen.max.x - right_w).max(screen.center().x)
-        };
-
-        let split_y = (screen.max.y - 72.0).max(top_y + 40.0);
-        let inner_top_y = (screen.max.y - 150.0).max(top_y);
-
-        let left_preview = if self.session.doc.filmstrip_position == FilmstripPosition::Left
-            && self.last_pool_rect.width() > 50.0
-        {
-            self.last_pool_rect
-        } else {
-            Rect::from_min_max(
-                Pos2::new(screen.min.x, top_y),
-                Pos2::new(screen.min.x + left_w, screen.max.y),
-            )
-        };
-        let left_hit = Rect::from_min_max(
-            left_preview.min,
-            Pos2::new(left_preview.max.x, inner_top_y.max(top_y + 60.0)),
-        );
-
-        match item {
-            DockDragItem::Pool => {
-                let right_preview =
-                    Rect::from_min_max(Pos2::new(screen.max.x - right_w, top_y), screen.max);
-                let right_hit = Rect::from_min_max(
-                    Pos2::new(screen.max.x - right_w, top_y),
-                    Pos2::new(screen.max.x, inner_top_y.max(top_y + 60.0)),
-                );
-                let in_canvas_preview = Rect::from_min_max(
-                    Pos2::new(cx_min, (screen.max.y - 165.0).max(top_y)),
-                    Pos2::new(cx_max, screen.max.y),
-                );
-                let in_canvas_hit =
-                    Rect::from_min_max(Pos2::new(cx_min, inner_top_y), Pos2::new(cx_max, split_y));
-                let full_bottom_preview = Rect::from_min_max(
-                    Pos2::new(screen.min.x, (screen.max.y - 165.0).max(top_y)),
-                    screen.max,
-                );
-                let full_bottom_hit =
-                    Rect::from_min_max(Pos2::new(screen.min.x, split_y), screen.max);
-                vec![
-                    DockDropZone {
-                        target: DockDropTarget::PoolPos(FilmstripPosition::Left),
-                        hit_rect: left_hit,
-                        preview_rect: left_preview,
-                    },
-                    DockDropZone {
-                        target: DockDropTarget::PoolPos(FilmstripPosition::RightTabbed),
-                        hit_rect: right_hit,
-                        preview_rect: right_preview,
-                    },
-                    DockDropZone {
-                        target: DockDropTarget::PoolPos(FilmstripPosition::Bottom),
-                        hit_rect: in_canvas_hit,
-                        preview_rect: in_canvas_preview,
-                    },
-                    DockDropZone {
-                        target: DockDropTarget::PoolPos(FilmstripPosition::BottomFullWidth),
-                        hit_rect: full_bottom_hit,
-                        preview_rect: full_bottom_preview,
-                    },
-                ]
-            }
-            DockDragItem::PageList => {
-                let in_canvas_preview = Rect::from_min_max(
-                    Pos2::new(cx_min, (screen.max.y - 114.0).max(top_y)),
-                    Pos2::new(cx_max, screen.max.y),
-                );
-                let in_canvas_hit =
-                    Rect::from_min_max(Pos2::new(cx_min, inner_top_y), Pos2::new(cx_max, split_y));
-                let full_bottom_preview = Rect::from_min_max(
-                    Pos2::new(screen.min.x, (screen.max.y - 114.0).max(top_y)),
-                    screen.max,
-                );
-                let full_bottom_hit =
-                    Rect::from_min_max(Pos2::new(screen.min.x, split_y), screen.max);
-                vec![
-                    DockDropZone {
-                        target: DockDropTarget::PageListPos(PageListPosition::Left),
-                        hit_rect: left_hit,
-                        preview_rect: left_preview,
-                    },
-                    DockDropZone {
-                        target: DockDropTarget::PageListPos(PageListPosition::BottomInCanvas),
-                        hit_rect: in_canvas_hit,
-                        preview_rect: in_canvas_preview,
-                    },
-                    DockDropZone {
-                        target: DockDropTarget::PageListPos(PageListPosition::BottomFullWidth),
-                        hit_rect: full_bottom_hit,
-                        preview_rect: full_bottom_preview,
-                    },
-                ]
-            }
+            egui::DragAndDrop::set_payload(ctx, payload);
         }
     }
 
-    pub(crate) fn draw_dock_drop_zones_overlay(
-        &self,
-        ctx: &Context,
-        item: DockDragItem,
-        pos: Pos2,
-    ) {
-        let t = self.tokens;
-        let zones = self.compute_dock_drop_zones(ctx, item);
-        let painter = ctx.layer_painter(egui::LayerId::new(
-            egui::Order::Foreground,
-            egui::Id::new("lumaprint_dock_drop_zones_layer"),
-        ));
-
-        for z in &zones {
-            if z.hit_rect.contains(pos) {
-                painter.rect_filled(
-                    z.preview_rect,
-                    CornerRadius::same(4),
-                    t.accent.gamma_multiply(0.18),
-                );
-                painter.rect_stroke(
-                    z.preview_rect.shrink(1.5),
-                    CornerRadius::same(4),
-                    Stroke::new(2.5_f32, t.accent),
-                    StrokeKind::Middle,
-                );
-            }
+    /// Contents of a dock: the pool or the sheet list.
+    pub(crate) fn draw_dock_contents(&mut self, ui: &mut Ui, panel: DockPanel, side: DockSide) {
+        match panel {
+            DockPanel::Pool => self.draw_filmstrip_contents(ui, !side.is_vertical()),
+            DockPanel::PageList => self.draw_page_navigator_strip(ui, side.is_vertical()),
         }
     }
 
@@ -320,385 +120,27 @@ impl LumaPrintApp {
         }
     }
 
-    pub(crate) fn draw_left_dock(
-        &mut self,
-        ctx: &Context,
-        has_left_pool: bool,
-        has_left_pages: bool,
-    ) {
+    pub(crate) fn draw_left_dock(&mut self, ctx: &Context) {
         let t = self.tokens;
-        if self.session.doc.left_dock_collapsed {
-            let tip = match (has_left_pool, has_left_pages) {
-                (true, true) => tr!("Expand left dock: image pool & sheet list (F9)"),
-                (true, false) => tr!("Expand image pool at the left (F9)"),
-                (false, true) => tr!("Expand sheet list at the left (F9)"),
-                (false, false) => tr!("Expand left dock (F9)"),
-            };
-            let badge = match (has_left_pool, has_left_pages) {
-                (true, true) => "▶\n\n🖼\n\n📄",
-                (true, false) => "▶\n\n🖼",
-                (false, true) => "▶\n\n📄",
-                (false, false) => "▶",
-            };
-            egui::SidePanel::left("left_dock_collapsed_strip")
-                .exact_width(24.0)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(
-                    egui::Frame::new()
-                        .fill(t.dock)
-                        .inner_margin(egui::Margin::ZERO)
-                        .stroke(Stroke::NONE),
-                )
-                .show(ctx, |ui| {
-                    let full_r = ui.max_rect();
-                    let resp = ui
-                        .interact(
-                            full_r,
-                            egui::Id::new("left_dock_expand_btn"),
-                            Sense::click(),
-                        )
-                        .on_hover_cursor(egui::CursorIcon::PointingHand)
-                        .on_hover_text(tip);
-                    if resp.hovered() {
-                        ui.painter()
-                            .rect_filled(full_r, CornerRadius::ZERO, t.hover);
-                    }
-                    ui.painter().vline(
-                        full_r.max.x,
-                        full_r.y_range(),
-                        Stroke::new(1.0_f32, t.separator),
-                    );
-                    ui.painter().text(
-                        Pos2::new(full_r.center().x, full_r.min.y + 18.0),
-                        egui::Align2::CENTER_TOP,
-                        badge,
-                        FontId::proportional(12.0),
-                        if resp.hovered() { t.accent } else { t.text_dim },
-                    );
-                    if resp.clicked() {
-                        self.session.doc.left_dock_collapsed = false;
-                    }
-                });
-            return;
-        }
-
-        let show_pool = if has_left_pool && has_left_pages {
-            self.left_dock_tab == SharedDockTab::Pool
-        } else {
-            has_left_pool
-        };
-
-        let resp = egui::SidePanel::left("left_filmstrip_panel")
-            .default_width(295.0)
-            .min_width(235.0)
-            .max_width(580.0)
-            .resizable(true)
-            .show_separator_line(false)
-            .frame(
-                egui::Frame::new()
-                    .fill(t.dock)
-                    .inner_margin(egui::Margin::symmetric(12, 10))
-                    .stroke(Stroke::NONE),
-            )
-            .show(ctx, |ui| {
-                let panel_rect = ui.max_rect().expand2(Vec2::new(12.0, 10.0));
-                ui.painter().vline(
-                    panel_rect.max.x,
-                    panel_rect.y_range(),
-                    Stroke::new(1.0_f32, t.separator),
-                );
-
-                let avail_w = ui.available_width();
-                let collapse_w = 22.0;
-                let tabs_max_w = (avail_w - collapse_w - 8.0).max(60.0);
-
-                let tab_row_resp = ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 0.0;
-                    if has_left_pool && has_left_pages {
-                        let pool_lbl = format!("🖼 Pool ({})", self.session.doc.images.len());
-                        let pages_lbl =
-                            tr!("📄 Sheets ({count})", count = self.session.doc.page_count());
-                        let tab_w = measure_tab_width(ui, &pool_lbl)
-                            .max(measure_tab_width(ui, &pages_lbl))
-                            .min((tabs_max_w * 0.5).floor());
-                        if self.draggable_dock_tab(
-                            ui,
-                            DockDragItem::Pool,
-                            pool_lbl,
-                            self.left_dock_tab == SharedDockTab::Pool,
-                            tab_w,
-                        ) {
-                            self.left_dock_tab = SharedDockTab::Pool;
-                        }
-                        if self.draggable_dock_tab(
-                            ui,
-                            DockDragItem::PageList,
-                            pages_lbl,
-                            self.left_dock_tab == SharedDockTab::PageList,
-                            tab_w,
-                        ) {
-                            self.left_dock_tab = SharedDockTab::PageList;
-                        }
-                    } else if has_left_pool {
-                        let lbl = tr!(
-                            "🖼 Image pool ({count})",
-                            count = self.session.doc.images.len()
-                        );
-                        let tab_w = measure_tab_width(ui, &lbl).min(tabs_max_w);
-                        let _ = self.draggable_dock_tab(ui, DockDragItem::Pool, lbl, true, tab_w);
-                    } else {
-                        let lbl = tr!(
-                            "📄 Sheet list ({count})",
-                            count = self.session.doc.page_count()
-                        );
-                        let tab_w = measure_tab_width(ui, &lbl).min(tabs_max_w);
-                        let _ =
-                            self.draggable_dock_tab(ui, DockDragItem::PageList, lbl, true, tab_w);
-                    }
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .add_sized(
-                                [collapse_w, 28.0],
-                                egui::Button::new(RichText::new("◀").color(t.text_dim))
-                                    .frame(false),
-                            )
-                            .on_hover_text(tr!("Collapse left dock (F9)"))
-                            .clicked()
-                        {
-                            self.session.doc.left_dock_collapsed = true;
-                        }
-                    });
-                });
-
-                ui.painter().hline(
-                    panel_rect.x_range(),
-                    tab_row_resp.response.rect.max.y,
-                    Stroke::new(1.0_f32, t.separator),
-                );
-
-                ui.add_space(6.0);
-
-                if show_pool {
-                    self.draw_filmstrip_contents(ui, false);
-                } else {
-                    self.draw_page_navigator_strip(ui, true);
-                }
-            });
-
-        if show_pool {
-            self.last_pool_rect = resp.response.rect;
-        }
-    }
-
-    pub(crate) fn draw_bottom_dock_panel(
-        &mut self,
-        ctx: &Context,
-        in_canvas_ui: Option<&mut Ui>,
-        has_pages: bool,
-        has_pool: bool,
-    ) {
-        if !has_pages && !has_pool {
-            return;
-        }
-        let t = self.tokens;
-        let is_in_canvas = in_canvas_ui.is_some();
-        let panel_id = if is_in_canvas {
-            "central_page_navigator_strip"
-        } else {
-            "full_bottom_dock_panel"
-        };
-
-        if self.session.doc.bottom_dock_collapsed {
-            let label = match (has_pages, has_pool) {
-                (true, true) => tr!("▲  Expand sheet list & image pool (F8)"),
-                (true, false) => tr!("▲  Expand sheet list (F8)"),
-                (false, true) => tr!("▲  Expand image pool (F8)"),
-                (false, false) => tr!("▲  Expand (F8)"),
-            };
-            let fill_col = t.dock;
-            let collapsed_id = if is_in_canvas {
-                "central_bottom_dock_collapsed_strip"
-            } else {
-                "bottom_dock_collapsed_strip"
-            };
-            let panel = egui::TopBottomPanel::bottom(collapsed_id)
-                .exact_height(24.0)
-                .resizable(false)
-                .show_separator_line(false)
-                .frame(
-                    egui::Frame::new()
-                        .fill(fill_col)
-                        .inner_margin(egui::Margin::ZERO)
-                        .stroke(Stroke::NONE),
-                );
-            let render_bar = |app: &mut Self, ui: &mut Ui| {
-                let full_r = ui.max_rect();
-                let resp = ui
-                    .interact(
-                        full_r,
-                        egui::Id::new((collapsed_id, "expand_btn")),
-                        Sense::click(),
-                    )
-                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                    .on_hover_text(label);
-                if resp.hovered() {
-                    ui.painter()
-                        .rect_filled(full_r, CornerRadius::ZERO, t.hover);
-                }
-                ui.painter().hline(
-                    full_r.x_range(),
-                    full_r.min.y,
-                    Stroke::new(1.0_f32, t.separator),
-                );
-                ui.painter().text(
-                    full_r.center(),
-                    egui::Align2::CENTER_CENTER,
-                    label,
-                    FontId::proportional(11.5),
-                    if resp.hovered() { t.accent } else { t.text_dim },
-                );
-                if resp.clicked() {
-                    app.session.doc.bottom_dock_collapsed = false;
-                }
-            };
-            if let Some(parent_ui) = in_canvas_ui {
-                panel.show_inside(parent_ui, |ui| render_bar(self, ui));
-            } else {
-                panel.show(ctx, |ui| render_bar(self, ui));
-            }
-            return;
-        }
-
-        let show_pool = if has_pages && has_pool {
-            self.bottom_dock_tab == SharedDockTab::Pool
-        } else {
-            has_pool
-        };
-
-        let fill_col = t.dock;
-
-        let mut panel = egui::TopBottomPanel::bottom(panel_id)
-            .show_separator_line(false)
-            .frame(
-                egui::Frame::new()
-                    .fill(fill_col)
-                    .inner_margin(egui::Margin::symmetric(12, 6))
-                    .stroke(Stroke::NONE),
-            );
-        panel = if show_pool {
-            panel
-                .default_height(165.0)
-                .min_height(135.0)
-                .max_height(300.0)
-                .resizable(true)
-        } else {
-            panel.exact_height(130.0).resizable(false)
-        };
-
-        let resp = if let Some(parent_ui) = in_canvas_ui {
-            panel.show_inside(parent_ui, |ui| {
-                self.draw_bottom_dock_contents(ui, has_pages, has_pool, show_pool);
-            })
-        } else {
-            panel.show(ctx, |ui| {
-                self.draw_bottom_dock_contents(ui, has_pages, has_pool, show_pool);
-            })
-        };
-
-        if show_pool {
-            self.last_pool_rect = resp.response.rect;
-        }
-    }
-
-    pub(crate) fn draw_bottom_dock_contents(
-        &mut self,
-        ui: &mut Ui,
-        has_pages: bool,
-        has_pool: bool,
-        show_pool: bool,
-    ) {
-        let t = self.tokens;
-        let outer_rect = ui.max_rect().expand2(Vec2::new(12.0, 6.0));
-        let avail_w = ui.available_width();
-        let collapse_w = 22.0;
-        let tabs_max_w = (avail_w - collapse_w - 8.0).max(60.0);
-
-        let tab_row_resp = ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            if has_pages && has_pool {
-                let pages_lbl = tr!(
-                    "📄 Sheet list ({count})",
-                    count = self.session.doc.page_count()
-                );
-                let pool_lbl = tr!(
-                    "🖼 Image pool ({count})",
-                    count = self.session.doc.images.len()
-                );
-                let tab_w = measure_tab_width(ui, &pages_lbl)
-                    .max(measure_tab_width(ui, &pool_lbl))
-                    .min((tabs_max_w * 0.5).floor());
-                if self.draggable_dock_tab(
-                    ui,
-                    DockDragItem::PageList,
-                    pages_lbl,
-                    self.bottom_dock_tab == SharedDockTab::PageList,
-                    tab_w,
-                ) {
-                    self.bottom_dock_tab = SharedDockTab::PageList;
-                }
-                if self.draggable_dock_tab(
-                    ui,
-                    DockDragItem::Pool,
-                    pool_lbl,
-                    self.bottom_dock_tab == SharedDockTab::Pool,
-                    tab_w,
-                ) {
-                    self.bottom_dock_tab = SharedDockTab::Pool;
-                }
-            } else if has_pages {
-                let lbl = tr!(
-                    "📄 Sheet list ({count})",
-                    count = self.session.doc.page_count()
-                );
-                let tab_w = measure_tab_width(ui, &lbl).min(tabs_max_w);
-                let _ = self.draggable_dock_tab(ui, DockDragItem::PageList, lbl, true, tab_w);
-            } else {
-                let lbl = tr!(
-                    "🖼 Image pool ({count})",
-                    count = self.session.doc.images.len()
-                );
-                let tab_w = measure_tab_width(ui, &lbl).min(tabs_max_w);
-                let _ = self.draggable_dock_tab(ui, DockDragItem::Pool, lbl, true, tab_w);
-            }
-
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_sized(
-                        [collapse_w, 28.0],
-                        egui::Button::new(RichText::new("▼").color(t.text_dim)).frame(false),
-                    )
-                    .on_hover_text(tr!("Collapse bottom dock (F8)"))
-                    .clicked()
-                {
-                    self.session.doc.bottom_dock_collapsed = true;
-                }
-            });
+        let info = self.dock_info();
+        let mut layout = self.dock_layout();
+        let out = left_dock(ctx, &t, &mut layout, &info, |ui, panel, side| {
+            self.draw_dock_contents(ui, panel, side);
         });
+        self.set_dock_layout(layout);
+        self.apply_dock_output(ctx, out);
+    }
 
-        ui.painter().hline(
-            outer_rect.x_range(),
-            tab_row_resp.response.rect.max.y,
-            Stroke::new(1.0_f32, t.separator),
-        );
-
-        ui.add_space(4.0);
-        if show_pool {
-            self.draw_filmstrip_contents(ui, true);
-        } else {
-            self.draw_page_navigator_strip(ui, false);
-        }
+    /// Bottom dock across the full width (`in_canvas: None`) or inside the canvas area.
+    pub(crate) fn draw_bottom_dock_panel(&mut self, ctx: &Context, in_canvas: Option<&mut Ui>) {
+        let t = self.tokens;
+        let info = self.dock_info();
+        let mut layout = self.dock_layout();
+        let out = bottom_dock(ctx, in_canvas, &t, &mut layout, &info, |ui, panel, side| {
+            self.draw_dock_contents(ui, panel, side);
+        });
+        self.set_dock_layout(layout);
+        self.apply_dock_output(ctx, out);
     }
 
     pub(crate) fn draw_filmstrip_contents(&mut self, ui: &mut Ui, is_horizontal: bool) {
@@ -735,7 +177,7 @@ impl LumaPrintApp {
             i.pointer
                 .hover_pos()
                 .or(self.last_drag_pos)
-                .is_some_and(|p| self.last_pool_rect.contains(p))
+                .is_some_and(|p| self.prev_pool_rect.contains(p))
         });
         let cfg = PoolConfig {
             horizontal: is_horizontal,

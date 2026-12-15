@@ -1,6 +1,7 @@
 use super::*;
 use crate::canvas::slots::compute_shift_crop_drag;
 use crate::menu::{ONLINE_MANUAL_URL_DE, ONLINE_MANUAL_URL_EN, resolve_user_guide_target_in_roots};
+use lumaprint_ui_kit::DockDropTarget;
 
 #[test]
 fn empty_startup_and_menu_demo_images_load_into_pool_only() {
@@ -426,11 +427,11 @@ fn dock_placements_tabs_and_collapsible_edges_render_cleanly() {
     // 2. Bogenliste BottomFullWidth + Pool Bottom (shared Bottom Dock with tabs)
     app.set_page_list_position(PageListPosition::BottomFullWidth);
     app.set_pool_position(FilmstripPosition::Bottom);
-    assert_eq!(app.bottom_dock_tab, SharedDockTab::Pool);
+    assert_eq!(app.bottom_dock_tab, DockPanel::Pool);
     let _ = ctx.run(egui::RawInput::default(), |ctx| {
         app.render_ui(ctx);
     });
-    app.bottom_dock_tab = SharedDockTab::PageList;
+    app.bottom_dock_tab = DockPanel::PageList;
     let _ = ctx.run(egui::RawInput::default(), |ctx| {
         app.render_ui(ctx);
     });
@@ -439,7 +440,7 @@ fn dock_placements_tabs_and_collapsible_edges_render_cleanly() {
     // 3. Both Pool and Bogenliste on Left (shared Left Dock with tabs)
     app.set_pool_position(FilmstripPosition::Left);
     app.set_page_list_position(PageListPosition::Left);
-    assert_eq!(app.left_dock_tab, SharedDockTab::PageList);
+    assert_eq!(app.left_dock_tab, DockPanel::PageList);
     let _ = ctx.run(egui::RawInput::default(), |ctx| {
         app.render_ui(ctx);
     });
@@ -499,13 +500,14 @@ fn dock_placements_tabs_and_collapsible_edges_render_cleanly() {
     app.set_page_list_position(PageListPosition::BottomInCanvas);
 
     let right_zone_center = app
-        .compute_dock_drop_zones(&ctx, DockDragItem::Pool)
+        .dock_layout()
+        .drop_zones(&app.dock_geometry(&ctx), DockPanel::Pool)
         .into_iter()
-        .find(|z| z.target == DockDropTarget::PoolPos(FilmstripPosition::RightTabbed))
+        .find(|z| z.target == DockDropTarget::Pool(FilmstripPosition::RightTabbed))
         .map(|z| z.hit_rect.center())
         .unwrap_or(Pos2::new(900.0, 300.0));
 
-    app.active_drag = Some(DragPayload::DockPanel(DockDragItem::Pool));
+    app.active_drag = Some(DragPayload::DockPanel(DockPanel::Pool));
     app.last_drag_pos = Some(right_zone_center);
     let _ = ctx.run(egui::RawInput::default(), |ctx| {
         app.render_ui(ctx);
@@ -516,13 +518,14 @@ fn dock_placements_tabs_and_collapsible_edges_render_cleanly() {
     );
 
     let left_zone_center = app
-        .compute_dock_drop_zones(&ctx, DockDragItem::PageList)
+        .dock_layout()
+        .drop_zones(&app.dock_geometry(&ctx), DockPanel::PageList)
         .into_iter()
-        .find(|z| z.target == DockDropTarget::PageListPos(PageListPosition::Left))
+        .find(|z| z.target == DockDropTarget::PageList(PageListPosition::Left))
         .map(|z| z.hit_rect.center())
         .unwrap_or(Pos2::new(100.0, 300.0));
 
-    app.active_drag = Some(DragPayload::DockPanel(DockDragItem::PageList));
+    app.active_drag = Some(DragPayload::DockPanel(DockPanel::PageList));
     app.last_drag_pos = Some(left_zone_center);
     let _ = ctx.run(egui::RawInput::default(), |ctx| {
         app.render_ui(ctx);
@@ -531,13 +534,14 @@ fn dock_placements_tabs_and_collapsible_edges_render_cleanly() {
 
     // 7. When Bogenliste is Left, dragging Pool to BottomFullWidth docks Pool across full width
     let full_bottom_pool_center = app
-        .compute_dock_drop_zones(&ctx, DockDragItem::Pool)
+        .dock_layout()
+        .drop_zones(&app.dock_geometry(&ctx), DockPanel::Pool)
         .into_iter()
-        .find(|z| z.target == DockDropTarget::PoolPos(FilmstripPosition::BottomFullWidth))
+        .find(|z| z.target == DockDropTarget::Pool(FilmstripPosition::BottomFullWidth))
         .map(|z| z.hit_rect.center())
         .unwrap_or(Pos2::new(500.0, 740.0));
 
-    app.active_drag = Some(DragPayload::DockPanel(DockDragItem::Pool));
+    app.active_drag = Some(DragPayload::DockPanel(DockPanel::Pool));
     app.last_drag_pos = Some(full_bottom_pool_center);
     let _ = ctx.run(egui::RawInput::default(), |ctx| {
         app.render_ui(ctx);
