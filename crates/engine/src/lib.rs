@@ -521,15 +521,15 @@ impl Session {
     /// whenever `paper_size_key` or `printer_queue` changes, so non-builtin PPD formats (e.g. Gutenprint
     /// `Tabloid`, `TabloidExtra`, `w864h1296`, `B4`) always render at their true physical dimensions.
     fn sync_paper_size_from_active_printer(&mut self) {
+        let key = self.doc.printer.paper_size_key.clone();
+        self.doc.printer.ppd_paper_size_mm = self
+            .active_system_printer()
+            .and_then(|sp| sp.capabilities.ppd_page_dimension_mm(&key))
+            .map(|sz| (key.clone(), sz));
         if let Some(sz) = self
             .active_system_printer()
-            .and_then(|sp| {
-                sp.capabilities
-                    .resolve_page_size_mm(&self.doc.printer.paper_size_key)
-            })
-            .or_else(|| {
-                lumaprint_cups::parse_dynamic_page_size_code(&self.doc.printer.paper_size_key)
-            })
+            .and_then(|sp| sp.capabilities.resolve_page_size_mm(&key))
+            .or_else(|| lumaprint_cups::parse_dynamic_page_size_code(&key))
         {
             self.doc.printer.custom_paper_size_mm = sz;
         }
@@ -3033,6 +3033,10 @@ impl Session {
             }
         }
 
+        let borderless_option_key = self
+            .active_system_printer()
+            .and_then(|sp| sp.capabilities.borderless_option_key.clone());
+
         CupsSpoolRequest {
             queue_name: self.doc.printer.printer_queue.clone(),
             job_title: String::from("LumaPrint FineArt Sheet"),
@@ -3043,6 +3047,7 @@ impl Session {
             resolution: effective_resolution,
             resolution_option_key,
             borderless: self.doc.printer.borderless,
+            borderless_option_key,
             app_manages_color,
             driver_color_control,
             user_media_id,
@@ -3167,10 +3172,11 @@ impl Session {
                 })
             });
             if req.borderless && !ppd_has_borderless_page_size {
-                // Standard PPDs have an 8.40 pt ImageableArea margin; passing `ppi=720` with a full-bleed
-                // image causes `cfFilterImageToRaster` to see `img > ImageableArea` and split the page 2x2.
+                // Without a `.Borderless`/`.FB` PageSize variant, `ppi` with a full-bleed image makes
+                // `cfFilterImageToRaster` split the page 2x2 whenever the PPD's ImageableArea has
+                // non-zero margins; `print-scaling=fill` fills the whole ImageableArea instead.
                 req.extra_options
-                    .insert(String::from("scaling"), String::from("100"));
+                    .insert(String::from("print-scaling"), String::from("fill"));
             } else {
                 if req.borderless && ppd_has_borderless_page_size {
                     let bl_code = format!("{}.Borderless", req.page_size);

@@ -255,6 +255,9 @@ pub struct PrinterCapabilities {
     pub page_dimensions_mm: HashMap<String, SizeMm>,
     /// Auto-detected driver color-management option family (`EpsonColorMode`, `StpColorCorrection`, etc.).
     pub driver_color_control: DriverColorControl,
+    /// Exact PPD option keyword for borderless / full-bleed printing (e.g. `"StpFullBleed"`, `"Borderless"`).
+    #[serde(default)]
+    pub borderless_option_key: Option<String>,
     /// Mapping from `MediaType` code (e.g. `"PhotoPaperGlossy"`, `"VelvetFineArt"`) to the ICC profile path
     /// advertised via `*cupsICCProfile RGB.<MediaType>...: "/path/to/profile.icc"` in the printer's PPD.
     pub media_icc_profiles: HashMap<String, String>,
@@ -408,6 +411,7 @@ impl PrinterCapabilities {
             driver_color_control: DriverColorControl::EpsonEscpr {
                 supports_advanced_bw: true,
             },
+            borderless_option_key: Some(String::from("Borderless")),
             media_icc_profiles: HashMap::new(),
         }
     }
@@ -448,16 +452,21 @@ impl PrinterCapabilities {
             .unwrap_or_else(|| String::from("1440x1440dpi"))
     }
 
-    /// Resolves the physical sheet dimensions in `mm` for `page_size_code`.
-    pub fn resolve_page_size_mm(&self, page_size_code: &str) -> Option<SizeMm> {
+    /// Returns the exact physical sheet dimensions in `mm` from the PPD's `*PaperDimension` table
+    /// (without falling back to built-in approximations).
+    pub fn ppd_page_dimension_mm(&self, page_size_code: &str) -> Option<SizeMm> {
         if let Some(&sz) = self.page_dimensions_mm.get(page_size_code) {
             return Some(sz);
         }
-        if let Some((_, &sz)) = self
-            .page_dimensions_mm
+        self.page_dimensions_mm
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case(page_size_code))
-        {
+            .map(|(_, &sz)| sz)
+    }
+
+    /// Resolves the physical sheet dimensions in `mm` for `page_size_code`.
+    pub fn resolve_page_size_mm(&self, page_size_code: &str) -> Option<SizeMm> {
+        if let Some(sz) = self.ppd_page_dimension_mm(page_size_code) {
             return Some(sz);
         }
         if let Some(sz) = parse_dynamic_page_size_code(page_size_code) {
@@ -526,6 +535,8 @@ pub struct CupsSpoolRequest {
     /// Exact PPD option keyword for resolution/quality (e.g. `"PrintQuality"` or `"Resolution"`).
     pub resolution_option_key: String,
     pub borderless: bool,
+    /// Exact PPD option keyword for borderless / full-bleed printing (e.g. `"StpFullBleed"`, `"Borderless"`).
+    pub borderless_option_key: Option<String>,
     /// `true` when LumaPrint already applied an ICC profile or ABW toning to the 16-bit raster,
     /// instructing the printer driver not to apply a second color profile.
     pub app_manages_color: bool,
@@ -802,6 +813,7 @@ fn merge_or_replace_with_ppd_choices(
 pub fn parse_lpoptions_and_ppd(lpoptions_l: &str, ppd_text: Option<&str>) -> PrinterCapabilities {
     let mut caps = PrinterCapabilities::standard_fine_art_defaults();
     caps.driver_color_control = DriverColorControl::GenericCups;
+    caps.borderless_option_key = None;
 
     let mut parsed_sizes = Vec::new();
     let mut parsed_media = Vec::new();
@@ -830,6 +842,14 @@ pub fn parse_lpoptions_and_ppd(lpoptions_l: &str, ppd_text: Option<&str>) -> Pri
                 }
             }
             "colormodel" => parsed_colors = choices,
+            "stpfullbleed" => {
+                caps.borderless_option_key = Some(raw_key.to_string());
+            }
+            "borderless" | "fullbleed" => {
+                if caps.borderless_option_key.is_none() {
+                    caps.borderless_option_key = Some(raw_key.to_string());
+                }
+            }
             "epsoncolormode" => {
                 let has_abw = choices
                     .iter()
@@ -856,6 +876,9 @@ pub fn parse_lpoptions_and_ppd(lpoptions_l: &str, ppd_text: Option<&str>) -> Pri
         caps.media_icc_profiles = parse_ppd_cups_icc_profiles(ppd);
         if let Some(ctrl) = detect_driver_color_control_from_ppd(ppd) {
             caps.driver_color_control = ctrl;
+        }
+        if let Some(bl_key) = detect_borderless_option_from_ppd(ppd) {
+            caps.borderless_option_key = Some(bl_key);
         }
         let ppd_media = parse_ppd_option_choices(ppd, "*MediaType", "*DefaultMediaType:");
         merge_or_replace_with_ppd_choices(&mut parsed_media, ppd_media);
@@ -1033,6 +1056,27 @@ pub fn detect_driver_color_control_from_ppd(ppd_text: &str) -> Option<DriverColo
     } else {
         None
     }
+}
+
+/// Detects the PPD's borderless / full-bleed option keyword (`StpFullBleed`, `Borderless`, `FullBleed`).
+pub fn detect_borderless_option_from_ppd(ppd_text: &str) -> Option<String> {
+    let mut fallback: Option<String> = None;
+    for line in ppd_text.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("*OpenUI *StpFullBleed") || trimmed.starts_with("*StpFullBleed ") {
+            return Some(String::from("StpFullBleed"));
+        }
+        if fallback.is_none() {
+            if trimmed.starts_with("*OpenUI *Borderless") || trimmed.starts_with("*Borderless ") {
+                fallback = Some(String::from("Borderless"));
+            } else if trimmed.starts_with("*OpenUI *FullBleed")
+                || trimmed.starts_with("*FullBleed ")
+            {
+                fallback = Some(String::from("FullBleed"));
+            }
+        }
+    }
+    fallback
 }
 
 /// Parses `*cupsICCProfile <ColorModel>.<MediaType>.[<Resolution>]/<Label>: "<path>"` lines from a CUPS PPD file.
@@ -1256,8 +1300,20 @@ pub fn build_lp_command_args(req: &CupsSpoolRequest, file_path: &Path) -> Vec<St
     }
 
     if req.borderless {
-        args.push(String::from("-o"));
-        args.push(String::from("Borderless=True"));
+        if let Some(key) = req
+            .borderless_option_key
+            .as_deref()
+            .filter(|k| !k.is_empty())
+        {
+            args.push(String::from("-o"));
+            args.push(format!("{key}=True"));
+        } else if matches!(req.driver_color_control, DriverColorControl::Gutenprint) {
+            args.push(String::from("-o"));
+            args.push(String::from("StpFullBleed=True"));
+        } else {
+            args.push(String::from("-o"));
+            args.push(String::from("Borderless=True"));
+        }
     }
 
     if req.app_manages_color {
@@ -1663,6 +1719,7 @@ ColorModel/Color Model: *RGB Gray
             resolution: "Max".into(),
             resolution_option_key: "PrintQuality".into(),
             borderless: true,
+            borderless_option_key: Some(String::from("Borderless")),
             app_manages_color: true,
             driver_color_control: DriverColorControl::EpsonEscpr {
                 supports_advanced_bw: true,
@@ -1679,6 +1736,13 @@ ColorModel/Color Model: *RGB Gray
         assert!(args.contains(&String::from("PageSize=A3Plus")));
         assert!(args.contains(&String::from("MediaType=Baryta")));
         assert!(args.contains(&String::from("Borderless=True")));
+
+        let mut gp_req = req;
+        gp_req.borderless_option_key = Some(String::from("StpFullBleed"));
+        gp_req.driver_color_control = DriverColorControl::Gutenprint;
+        let gp_args = build_lp_command_args(&gp_req, Path::new("/tmp/job16.tif"));
+        assert!(gp_args.contains(&String::from("StpFullBleed=True")));
+        assert!(!gp_args.contains(&String::from("Borderless=True")));
         assert!(args.contains(&String::from("EpsonColorMode=NoColorAdjustment")));
         assert!(args.contains(&String::from("cm-calibration=true")));
         assert!(args.contains(&String::from("UserMediaID=1901")));
@@ -1759,6 +1823,50 @@ ColorModel/Color Model: *RGB Gray
         assert_eq!(parsed[0].user_media_id, 1901);
         assert_eq!(parsed[0].print_duty, -5);
         assert_eq!(parsed[0].drying_time, 2);
+    }
+
+    #[test]
+    fn gutenprint_r3000_superb_borderless_uses_stpfullbleed_and_exact_ppd_size() {
+        // Output reported in issue #7 (Epson Stylus Photo R3000, CUPS + Gutenprint).
+        let lpoptions =
+            "PageSize/Media Size: Letter A3 A4 *TabloidExtra SuperB A3plus Custom.WIDTHxHEIGHT
+StpiShrinkOutput/Shrink Page If Necessary to Fit Borders: *Shrink Crop Expand
+StpFullBleed/Borderless: *False True
+";
+        let ppd = "*ImageableArea SuperB/Super B 13x19:\t\"0.000 0.000 936.000 1368.000\"
+*PaperDimension SuperB/Super B 13x19:\t\"936.000 1368.000\"
+";
+        let caps = parse_lpoptions_and_ppd(lpoptions, Some(ppd));
+        assert_eq!(caps.borderless_option_key.as_deref(), Some("StpFullBleed"));
+        let sz = caps.ppd_page_dimension_mm("SuperB").unwrap();
+        assert!((sz.width_mm - 330.2).abs() < 0.05);
+        assert!((sz.height_mm - 482.6).abs() < 0.05);
+
+        let req = CupsSpoolRequest {
+            queue_name: "R3000".into(),
+            job_title: "LumaPrint FineArt Sheet".into(),
+            copies: 1,
+            page_size: "SuperB".into(),
+            media_type: String::new(),
+            input_slot: String::new(),
+            resolution: String::new(),
+            resolution_option_key: String::new(),
+            borderless: true,
+            borderless_option_key: caps.borderless_option_key.clone(),
+            app_manages_color: true,
+            driver_color_control: DriverColorControl::Gutenprint,
+            user_media_id: None,
+            print_duty: None,
+            drying_time: None,
+            bottom_edge_priority: None,
+            rubbing_reduction: None,
+            overcoat: None,
+            extra_options: BTreeMap::new(),
+        };
+        let args = build_lp_command_args(&req, Path::new("/tmp/sheet.png"));
+        assert!(args.contains(&String::from("StpFullBleed=True")));
+        assert!(!args.contains(&String::from("Borderless=True")));
+        assert!(args.contains(&String::from("PageSize=SuperB")));
     }
 
     #[test]
