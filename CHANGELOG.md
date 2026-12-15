@@ -8,6 +8,7 @@
 - **Theme-aware canvas icons:** The image action icons above the canvas, the rulers and the template studio cards now use the theme colors instead of fixed light-gray values, so they stay readable in light themes.
 - **Image pool:** The context menu of a pool image also offers *Rotate 90° left*, and an empty pool shows a hint to drag images in or click *Add*.
 - **Pool drop highlight:** Dragging a placed photo back over the image pool now shows the orange drop frame again (it checked the pool area before it was known in the current frame).
+- **Resizable sheet list:** The sheet list docked at the bottom can be resized (120–320 px); the sheet cards grow and shrink with it.
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal

@@ -264,26 +264,25 @@ impl LumaPrintApp {
     pub(crate) fn draw_page_navigator_strip(&mut self, ui: &mut Ui, vertical: bool) {
         let mut pending_cmd: Option<EngineCommand> = None;
 
+        // Thumbnail aspect of the cards in the bottom dock (as before: 98 × 76 px at 76 px).
+        let card_size = page_card_size(ui.available_size(), !vertical, 1.6);
         if vertical {
-            let card_w = (ui.available_width() - 10.0).clamp(110.0, 210.0);
-            let card_size = Vec2::new(card_w, 96.0);
             egui::ScrollArea::vertical()
                 .drag_to_scroll(false)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.vertical_centered(|ui| {
-                        ui.spacing_mut().item_spacing.y = 8.0;
+                        ui.spacing_mut().item_spacing.y = PAGE_CARD_SPACING - 2.0;
                         self.paint_and_interact_page_cards(ui, card_size, &mut pending_cmd);
                     });
                 });
         } else {
-            let card_size = Vec2::new(98.0, 76.0);
             egui::ScrollArea::horizontal()
                 .drag_to_scroll(false)
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 10.0;
+                        ui.spacing_mut().item_spacing.x = PAGE_CARD_SPACING;
                         self.paint_and_interact_page_cards(ui, card_size, &mut pending_cmd);
                     });
                 });
@@ -309,47 +308,6 @@ impl LumaPrintApp {
             let (card_rect, card_resp) = ui.allocate_exact_size(card_size, Sense::click_and_drag());
             self.last_nav_card_rects.push((pi, card_rect));
 
-            let p = ui.painter();
-            let bg = if is_active {
-                t.accent.gamma_multiply(0.22)
-            } else if card_resp.hovered() {
-                t.hover
-            } else {
-                t.field
-            };
-            p.rect_filled(card_rect, CornerRadius::same(4), bg);
-            let border = if is_active {
-                Stroke::new(2.0_f32, t.accent)
-            } else {
-                Stroke::new(1.0_f32, t.field_border)
-            };
-            p.rect_stroke(card_rect, CornerRadius::same(4), border, StrokeKind::Middle);
-
-            // Miniature rendered page thumbnail inside navigator card
-            let thumb_box = Rect::from_min_max(
-                Pos2::new(card_rect.min.x + 8.0, card_rect.min.y + 5.0),
-                Pos2::new(card_rect.max.x - 8.0, card_rect.max.y - 20.0),
-            );
-            if let Some(tex) = self.page_thumb_textures.get(&pi) {
-                let sz = tex.size_vec2().max(Vec2::splat(1.0));
-                let sc = (thumb_box.width() / sz.x).min(thumb_box.height() / sz.y);
-                let r = Rect::from_center_size(thumb_box.center(), sz * sc);
-                p.image(
-                    tex.id(),
-                    r,
-                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                    Color32::WHITE,
-                );
-                p.rect_stroke(
-                    r,
-                    CornerRadius::ZERO,
-                    Stroke::new(1.0_f32, t.field_border),
-                    StrokeKind::Middle,
-                );
-            } else {
-                p.rect_filled(thumb_box, CornerRadius::ZERO, Color32::WHITE);
-            }
-
             let assigned_cnt = self
                 .session
                 .doc
@@ -358,17 +316,28 @@ impl LumaPrintApp {
                 .filter(|s| s.is_some())
                 .count();
             let total_slots = self.session.doc.page_slots(pi).len().max(1);
-            p.text(
-                Pos2::new(card_rect.center().x, card_rect.max.y - 9.0),
-                egui::Align2::CENTER_CENTER,
-                tr!(
-                    "Sheet {page} ({assigned}/{total})",
-                    page = pi + 1,
-                    assigned = assigned_cnt,
-                    total = total_slots
-                ),
-                FontId::proportional(10.5),
-                if is_active { t.accent } else { t.text },
+            let caption = tr!(
+                "Sheet {page} ({assigned}/{total})",
+                page = pi + 1,
+                assigned = assigned_cnt,
+                total = total_slots
+            );
+            let thumb = self
+                .page_thumb_textures
+                .get(&pi)
+                .map(|tex| (tex.id(), tex.size_vec2()));
+            paint_page_card(
+                ui.painter(),
+                &t,
+                card_rect,
+                &PageCard {
+                    thumb,
+                    caption: &caption,
+                    active: is_active,
+                    hovered: card_resp.hovered(),
+                    marked: None,
+                    fold_line: false,
+                },
             );
 
             if card_resp.clicked() {
@@ -420,22 +389,7 @@ impl LumaPrintApp {
         // "+ Neuer Bogen" tile at the end of the strip
         let (add_rect, add_resp) = ui.allocate_exact_size(card_size, Sense::click());
         self.last_nav_add_rect = Some(add_rect);
-        let p = ui.painter();
-        p.rect_filled(add_rect, CornerRadius::same(4), t.field.gamma_multiply(0.6));
-        draw_dashed_rect(
-            p,
-            add_rect.shrink(3.0),
-            Stroke::new(1.2_f32, t.field_border),
-            6.0,
-            4.0,
-        );
-        p.text(
-            add_rect.center(),
-            egui::Align2::CENTER_CENTER,
-            tr!("+ New\nsheet"),
-            FontId::proportional(11.5),
-            t.text_dim,
-        );
+        paint_add_card(ui.painter(), &t, add_rect, tr!("+ New\nsheet"));
         if add_resp
             .on_hover_text(tr!(
                 "Add an empty sheet (or drag an image from the pool here)"

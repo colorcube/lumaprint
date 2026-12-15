@@ -846,7 +846,12 @@ pub fn bottom_dock(
             .max_height(300.0)
             .resizable(true)
     } else {
-        panel.exact_height(130.0).resizable(false)
+        // The sheet cards grow and shrink with the dock height.
+        panel
+            .default_height(130.0)
+            .min_height(120.0)
+            .max_height(320.0)
+            .resizable(true)
     };
 
     let mut shown = DockPanel::PageList;
