@@ -99,7 +99,7 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Undo (Ctrl+Z)", "Rückgängig (Ctrl+Z)"),
     ("Redo (Ctrl+Y)", "Wiederholen (Ctrl+Y)"),
     ("Settings", "Einstellungen"),
-    ("Appearance", "Darstellung"),
+    ("Appearance", "Erscheinungsbild"),
     ("UI theme", "Oberflächen-Theme"),
     (
         "Font & scaling (KDE: {font} {size} pt)",
