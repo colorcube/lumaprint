@@ -1,4 +1,6 @@
 use super::*;
+use crate::canvas::slots::compute_shift_crop_drag;
+use crate::menu::{ONLINE_MANUAL_URL_DE, ONLINE_MANUAL_URL_EN, resolve_user_guide_target_in_roots};
 
 #[test]
 fn empty_startup_and_menu_demo_images_load_into_pool_only() {
