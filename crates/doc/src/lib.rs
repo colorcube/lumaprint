@@ -471,6 +471,11 @@ pub struct PrinterSettings {
     pub resolution_key: String,
     /// Custom paper dimensions if `paper_size_key == "Custom"`.
     pub custom_paper_size_mm: SizeMm,
+    /// Exact `(paper_size_key, SizeMm)` read from the active printer PPD's `*PaperDimension`
+    /// so driver-specific sizes (e.g. Gutenprint `SuperB` = 13×19 in = 330.2×482.6 mm) are not
+    /// overridden by built-in approximations.
+    #[serde(default)]
+    pub ppd_paper_size_mm: Option<(String, SizeMm)>,
     /// Roll paper width in `mm` (`431.8` = 17 in, `329.0` = 13 in).
     pub roll_width_mm: f64,
     pub paper_source: PaperSource,
@@ -492,6 +497,7 @@ impl Default for PrinterSettings {
                 width_mm: 210.0,
                 height_mm: 297.0,
             },
+            ppd_paper_size_mm: None,
             roll_width_mm: 431.8,
             paper_source: PaperSource::RearFeed,
             borderless: false,

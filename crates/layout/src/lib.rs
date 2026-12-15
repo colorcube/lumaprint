@@ -192,7 +192,11 @@ pub fn resolve_paper_and_printable_area(
     warnings: &mut Vec<String>,
 ) -> (SizeMm, RectMm) {
     let paper_spec = find_paper_size(&doc.printer.paper_size_key);
-    let base_size = if let Some(spec) = paper_spec {
+    let base_size = if let Some((ref ppd_key, ppd_sz)) = doc.printer.ppd_paper_size_mm
+        && ppd_key.eq_ignore_ascii_case(&doc.printer.paper_size_key)
+    {
+        ppd_sz
+    } else if let Some(spec) = paper_spec {
         spec.size_mm()
     } else {
         doc.printer.custom_paper_size_mm
@@ -1406,5 +1410,22 @@ mod tests {
         assert!((fill.uv_rect[2] - (2.0 / 3.0)).abs() < 1e-3);
         assert!((fill.uv_rect[3] - 1.0).abs() < 1e-4);
         assert!((fill.uv_rect[0] - (1.0 / 3.0)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn ppd_paper_dimension_takes_precedence_over_builtin_alias() {
+        let mut doc = PrintJobDocument::default();
+        doc.printer.paper_size_key = "SuperB".into();
+        // Gutenprint SuperB is exact 13x19 in = 330.2 x 482.6 mm, whereas built-in A3Plus is 329.0 x 483.0 mm.
+        doc.printer.ppd_paper_size_mm = Some((
+            "SuperB".into(),
+            SizeMm {
+                width_mm: 330.2,
+                height_mm: 482.6,
+            },
+        ));
+        let solved = solve_page_layout(&doc);
+        assert!((solved.paper_size_mm.width_mm - 330.2).abs() < 1e-6);
+        assert!((solved.paper_size_mm.height_mm - 482.6).abs() < 1e-6);
     }
 }
