@@ -76,17 +76,20 @@ pub fn app_icon_data() -> egui::IconData {
     egui::IconData::default()
 }
 
-/// `DragValue` with German decimal comma: shows `12,5` and accepts both `12,5` and `12.5`.
-fn de_drag<Num: egui::emath::Numeric>(value: &mut Num) -> egui::DragValue<'_> {
+/// Locale-aware `DragValue`: displays numbers with the system's decimal separator
+/// (e.g. `8.5` for `en_US`, `8,5` for `de_DE`) and accepts both `.` and `,` on input.
+fn locale_drag<Num: egui::emath::Numeric>(value: &mut Num) -> egui::DragValue<'_> {
     egui::DragValue::new(value)
         .custom_formatter(|n, decimals| {
-            egui::emath::format_with_decimals_in_range(n, decimals).replace('.', ",")
+            lumaprint_i18n::localize_decimal(egui::emath::format_with_decimals_in_range(
+                n, decimals,
+            ))
         })
-        .custom_parser(parse_decimal_de)
+        .custom_parser(parse_decimal)
 }
 
 /// Parses a number typed with decimal comma or point (whitespace and U+2212 minus tolerated).
-fn parse_decimal_de(text: &str) -> Option<f64> {
+fn parse_decimal(text: &str) -> Option<f64> {
     let normalized: String = text
         .chars()
         .filter(|c| !c.is_whitespace())
@@ -107,10 +110,11 @@ fn unit_suffix(unit: DisplayUnit) -> &'static str {
 }
 
 fn format_size_in_unit(w_mm: f64, h_mm: f64, unit: DisplayUnit) -> String {
-    match unit {
+    let raw = match unit {
         DisplayUnit::Mm => format!("{w_mm:.1} × {h_mm:.1} mm"),
         DisplayUnit::Inch => format!("{:.2} × {:.2} in", unit.from_mm(w_mm), unit.from_mm(h_mm)),
-    }
+    };
+    lumaprint_i18n::localize_decimal(raw)
 }
 
 fn add_length_drag_enabled(
@@ -129,7 +133,7 @@ fn add_length_drag_enabled(
         DisplayUnit::Mm => (speed_mm, 1),
         DisplayUnit::Inch => ((speed_mm / 25.4).max(0.01), 2),
     };
-    let mut dv = de_drag(&mut display_val)
+    let mut dv = locale_drag(&mut display_val)
         .range(min_u..=max_u)
         .speed(speed_u)
         .max_decimals(max_dec)
@@ -304,9 +308,9 @@ const PHOTO_SIZE_PRESETS_MM: &[(&str, SizeMm)] = &[
     ),
 ];
 
-/// Millimetres with one decimal and a decimal comma (`112,9`).
-fn fmt_mm_de(mm: f64) -> String {
-    format!("{mm:.1}").replace('.', ",")
+/// Millimetres with one decimal using the locale's decimal separator (`112.9` / `112,9`).
+fn fmt_mm(mm: f64) -> String {
+    lumaprint_i18n::localize_decimal(format!("{mm:.1}"))
 }
 
 fn matches_photo_size_preset(a: SizeMm, b: SizeMm) -> bool {
@@ -4876,8 +4880,8 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                     ui.separator();
                                     let label = tr!(
                                         "Original size ({width} × {height} mm, {dpi} dpi)",
-                                        width = fmt_mm_de(orig.width_mm),
-                                        height = fmt_mm_de(orig.height_mm),
+                                        width = fmt_mm(orig.width_mm),
+                                        height = fmt_mm(orig.height_mm),
                                         dpi = format!("{dpi:.0}")
                                     );
                                     if ui
@@ -5783,7 +5787,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                     let mut copies = self.session.doc.printer.copies;
                     if ui
-                        .add(de_drag(&mut copies).range(1..=99).prefix(tr!("Copies: ")))
+                        .add(locale_drag(&mut copies).range(1..=99).prefix(tr!("Copies: ")))
                         .changed()
                     {
                         self.exec(EngineCommand::SetCopies(copies));
@@ -6800,8 +6804,8 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                     .button("Original")
                                     .on_hover_text(tr!(
                                         "Original size from the image file: {width} × {height} mm at {dpi} dpi",
-                                        width = fmt_mm_de(orig.width_mm),
-                                        height = fmt_mm_de(orig.height_mm),
+                                        width = fmt_mm(orig.width_mm),
+                                        height = fmt_mm(orig.height_mm),
                                         dpi = format!("{dpi:.0}")
                                     ))
                                     .clicked()
@@ -8204,7 +8208,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ui.label("H:");
                         if ui
                             .add(
-                                de_drag(&mut abw.circle_x)
+                                locale_drag(&mut abw.circle_x)
                                     .range(-ABW_WHEEL_RANGE..=ABW_WHEEL_RANGE),
                             )
                             .changed()
@@ -8215,7 +8219,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ui.label("V:");
                         if ui
                             .add(
-                                de_drag(&mut abw.circle_y)
+                                locale_drag(&mut abw.circle_y)
                                     .range(-ABW_WHEEL_RANGE..=ABW_WHEEL_RANGE),
                             )
                             .changed()
@@ -8915,7 +8919,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     ui.horizontal(|ui| {
                         grid_changed |= ui
                             .add(
-                                de_drag(&mut self.template_studio.rows)
+                                locale_drag(&mut self.template_studio.rows)
                                     .range(1..=10)
                                     .prefix("Z: "),
                             )
@@ -8923,7 +8927,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ui.label("×");
                         grid_changed |= ui
                             .add(
-                                de_drag(&mut self.template_studio.cols)
+                                locale_drag(&mut self.template_studio.cols)
                                     .range(1..=10)
                                     .prefix("S: "),
                             )
@@ -12163,12 +12167,12 @@ mod tests {
 
     #[test]
     fn decimal_input_accepts_comma_and_point() {
-        assert_eq!(parse_decimal_de("112,9"), Some(112.9));
-        assert_eq!(parse_decimal_de(" 112.9 "), Some(112.9));
-        assert_eq!(parse_decimal_de("−3,5"), Some(-3.5));
-        assert_eq!(parse_decimal_de("12"), Some(12.0));
-        assert_eq!(parse_decimal_de("1,2,3"), None);
-        assert_eq!(parse_decimal_de("abc"), None);
+        assert_eq!(parse_decimal("112,9"), Some(112.9));
+        assert_eq!(parse_decimal(" 112.9 "), Some(112.9));
+        assert_eq!(parse_decimal("−3,5"), Some(-3.5));
+        assert_eq!(parse_decimal("12"), Some(12.0));
+        assert_eq!(parse_decimal("1,2,3"), None);
+        assert_eq!(parse_decimal("abc"), None);
     }
 
     #[test]

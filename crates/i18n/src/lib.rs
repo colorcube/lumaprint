@@ -103,6 +103,162 @@ pub fn fill(template: &str, args: &[(&str, String)]) -> String {
     out
 }
 
+/// Decimal separator for formatting numbers according to the user's numeric locale.
+///
+/// Queries `locale decimal_point` once and falls back to parsing `LC_ALL` / `LC_NUMERIC` / `LANG`.
+#[must_use]
+pub fn decimal_separator() -> char {
+    static SEP: OnceLock<char> = OnceLock::new();
+    *SEP.get_or_init(detect_decimal_separator)
+}
+
+/// Formats a decimal string that uses ASCII `.` (e.g. from `format!("{v:.1}")`)
+/// with the active locale's [`decimal_separator`].
+#[must_use]
+pub fn localize_decimal(text: String) -> String {
+    match decimal_separator() {
+        '.' => text,
+        sep => {
+            let mut buf = [0_u8; 4];
+            text.replace('.', sep.encode_utf8(&mut buf))
+        }
+    }
+}
+
+fn detect_decimal_separator() -> char {
+    if let Ok(output) = std::process::Command::new("locale")
+        .arg("decimal_point")
+        .output()
+        && output.status.success()
+        && let Ok(text) = std::str::from_utf8(&output.stdout)
+    {
+        let trimmed = text.trim_end_matches(['\r', '\n']);
+        let mut chars = trimmed.chars();
+        if let (Some(ch), None) = (chars.next(), chars.next())
+            && !ch.is_whitespace()
+        {
+            return ch;
+        }
+    }
+
+    for var in ["LC_ALL", "LC_NUMERIC", "LANG"] {
+        if let Ok(value) = std::env::var(var)
+            && !value.is_empty()
+        {
+            return decimal_separator_from_locale(&value);
+        }
+    }
+
+    match Language::from_env() {
+        Language::German => ',',
+        Language::English => '.',
+    }
+}
+
+/// Infers the decimal separator (`.` or `,`) from a POSIX locale string such as
+/// `en_US.UTF-8`, `de_DE.UTF-8`, `de_CH.UTF-8`, or `C`.
+#[must_use]
+pub fn decimal_separator_from_locale(locale: &str) -> char {
+    let base = locale
+        .trim()
+        .split(['.', '@'])
+        .next()
+        .unwrap_or_default();
+    if base.is_empty() || base.eq_ignore_ascii_case("C") || base.eq_ignore_ascii_case("POSIX") {
+        return '.';
+    }
+
+    let (lang_raw, region_raw) = base
+        .split_once(['_', '-'])
+        .map_or((base, None), |(l, r)| (l, Some(r)));
+    let lang = lang_raw.to_ascii_lowercase();
+    let region = region_raw.map(str::to_ascii_uppercase);
+
+    if let Some(reg) = region.as_deref() {
+        // Regions that use '.' despite a comma-default language (e.g. de_CH, es_MX).
+        if reg == "CH"
+            || (lang == "es"
+                && matches!(
+                    reg,
+                    "DO" | "GT" | "HN" | "MX" | "NI" | "PA" | "PR" | "SV" | "US"
+                ))
+        {
+            return '.';
+        }
+        // English locales in comma-decimal regions (e.g. en_DE, en_DK).
+        if lang == "en"
+            && matches!(
+                reg,
+                "AT" | "BE"
+                    | "DE"
+                    | "DK"
+                    | "ES"
+                    | "FI"
+                    | "FR"
+                    | "IT"
+                    | "NL"
+                    | "NO"
+                    | "PL"
+                    | "PT"
+                    | "SE"
+                    | "ZA"
+            )
+        {
+            return ',';
+        }
+    }
+
+    if matches!(
+        lang.as_str(),
+        "af" | "az"
+            | "be"
+            | "bg"
+            | "bs"
+            | "ca"
+            | "cs"
+            | "da"
+            | "de"
+            | "el"
+            | "es"
+            | "et"
+            | "eu"
+            | "fi"
+            | "fo"
+            | "fr"
+            | "gl"
+            | "hr"
+            | "hu"
+            | "id"
+            | "is"
+            | "it"
+            | "ka"
+            | "kk"
+            | "lt"
+            | "lv"
+            | "mk"
+            | "nb"
+            | "nl"
+            | "nn"
+            | "no"
+            | "pl"
+            | "pt"
+            | "ro"
+            | "ru"
+            | "sk"
+            | "sl"
+            | "sq"
+            | "sr"
+            | "sv"
+            | "tr"
+            | "uk"
+            | "vi"
+    ) {
+        ','
+    } else {
+        '.'
+    }
+}
+
 #[macro_export]
 macro_rules! tr {
     ($en:literal) => {
@@ -248,5 +404,23 @@ mod tests {
             tr_texts("tr!(\n    \"a {n}\",\n    n = 1\n)"),
             vec!["a {n}".to_string()]
         );
+    }
+
+    #[test]
+    fn decimal_separator_respects_locale_conventions() {
+        assert_eq!(decimal_separator_from_locale("en_US.UTF-8"), '.');
+        assert_eq!(decimal_separator_from_locale("en_GB.UTF-8"), '.');
+        assert_eq!(decimal_separator_from_locale("C"), '.');
+        assert_eq!(decimal_separator_from_locale("POSIX"), '.');
+        assert_eq!(decimal_separator_from_locale("de_CH.UTF-8"), '.');
+        assert_eq!(decimal_separator_from_locale("es_MX.UTF-8"), '.');
+        assert_eq!(decimal_separator_from_locale("ja_JP.UTF-8"), '.');
+
+        assert_eq!(decimal_separator_from_locale("de_DE.UTF-8"), ',');
+        assert_eq!(decimal_separator_from_locale("de_AT.UTF-8"), ',');
+        assert_eq!(decimal_separator_from_locale("fr_FR.UTF-8"), ',');
+        assert_eq!(decimal_separator_from_locale("en_DE.UTF-8"), ',');
+        assert_eq!(decimal_separator_from_locale("en_DK.UTF-8"), ',');
+        assert_eq!(decimal_separator_from_locale("nl_NL@euro"), ',');
     }
 }
