@@ -4,6 +4,7 @@
 
 ### Fixes & Improvements
 - **Color-managed layout colors:** Margin color (Standard), background color (Template), frame lines, the Gallery Wrap *Color* side fill, cut marks and captions now pass through the same color management as the photos: through the paper ICC profile (or into the driver's color space) when printing, and into the monitor color space (with softproof) in the preview. Previously they were drawn as raw sRGB values, so colored margins printed slightly shifted and looked oversaturated on wide-gamut monitors. Cut marks and captions now print as neutral gray.
+- **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal
 - New `lumaprint-ui-kit` crate with the UI building blocks shared with LumaZine: themes and KDE typography, locale-aware number/length inputs (`locale_drag`, `locale_slider`, `add_length_drag`, `add_length_slider`), menu entries with shortcuts, Wayland display color space sync and monitor-space thumbnails. The *Roll width* slider (Panorama) now also uses the locale's decimal separator.

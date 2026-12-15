@@ -46,8 +46,9 @@ pub use lumaprint_ui_kit::{
 };
 use lumaprint_ui_kit::{
     ResizeHandle, add_length_drag, add_length_drag_enabled, build_thumbnail_color_image,
-    draw_resize_handles, fmt_mm, format_size_in_unit, locale_drag, locale_slider,
-    menu_checkbox_with_shortcut, menu_radio_with_shortcut, sync_wayland_display_space, unit_suffix,
+    draw_resize_handles, draw_selection_frame, fmt_mm, format_size_in_unit, locale_drag,
+    locale_slider, menu_checkbox_with_shortcut, menu_radio_with_shortcut,
+    sync_wayland_display_space, unit_suffix,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -4334,16 +4335,10 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                 let show_handles =
                     std_can_resize || (shift_held && can_shift_crop) || shift_crop_active_here;
                 if is_active_slot && self.slot_selected {
-                    let accent_col = Color32::from_rgb(0, 145, 255);
-                    ui.painter().rect_stroke(
-                        img_r,
-                        CornerRadius::ZERO,
-                        Stroke::new(if show_handles { 1.8_f32 } else { 1.5_f32 }, accent_col),
-                        StrokeKind::Middle,
-                    );
+                    draw_selection_frame(ui.painter(), img_r);
                     if show_handles {
                         let hover_pos = ui.ctx().input(|i| i.pointer.hover_pos());
-                        draw_resize_handles(ui.painter(), img_r, hover_pos, accent_col);
+                        draw_resize_handles(ui.painter(), img_r, hover_pos);
                     }
                 }
 

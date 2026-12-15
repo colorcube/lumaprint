@@ -1,6 +1,15 @@
-//! The 8 resize handles of a selected frame: drawing, hit-testing and cursors.
+//! Selected frames on the sheet: selection outline and the 8 resize handles (drawing,
+//! hit-testing, cursors).
+//!
+//! The selection uses one fixed blue in every theme and both apps (it sits on paper white
+//! and photo content, not on the theme's panels).
 
 use egui::{Color32, CornerRadius, Painter, Pos2, Rect, Stroke, StrokeKind, Vec2};
+
+/// Selection blue (`#007AFF`, the macOS/iOS system blue): outline, handle rims, hover fill.
+pub const SELECTION_COLOR: Color32 = Color32::from_rgb(0, 122, 255);
+/// Handle fill (and hover rim).
+pub const SELECTION_HANDLE_FILL: Color32 = Color32::WHITE;
 
 /// Catch radius around each handle in screen pixels.
 pub const HANDLE_HIT_RADIUS: f32 = 14.0;
@@ -94,22 +103,34 @@ pub fn hit_test_resize_handles(r: Rect, pos: Pos2) -> Option<ResizeHandle> {
     }
 }
 
-/// Draws the 8 handles of frame `r`; the one under `hover_pos` is enlarged and filled.
-pub fn draw_resize_handles(p: &Painter, r: Rect, hover_pos: Option<Pos2>, accent: Color32) {
+/// Draws the selection outline of frame `r` (1.5 px, centered on the frame border).
+pub fn draw_selection_frame(p: &Painter, r: Rect) {
+    p.rect_stroke(
+        r,
+        CornerRadius::ZERO,
+        Stroke::new(1.5_f32, SELECTION_COLOR),
+        StrokeKind::Middle,
+    );
+}
+
+/// Draws the 8 handles of frame `r`: white with a blue rim; the one under `hover_pos` is
+/// enlarged and inverted (blue with a white rim).
+pub fn draw_resize_handles(p: &Painter, r: Rect, hover_pos: Option<Pos2>) {
     for handle in ResizeHandle::ALL {
         let hp = handle.position(r);
         let is_hovered = hover_pos.is_some_and(|h| h.distance(hp) <= HANDLE_HIT_RADIUS);
         let sz = if is_hovered { 11.0 } else { 9.0 };
+        let (fill, rim) = if is_hovered {
+            (SELECTION_COLOR, SELECTION_HANDLE_FILL)
+        } else {
+            (SELECTION_HANDLE_FILL, SELECTION_COLOR)
+        };
         let hr = Rect::from_center_size(hp, Vec2::splat(sz));
-        p.rect_filled(
-            hr,
-            CornerRadius::same(2),
-            if is_hovered { accent } else { Color32::WHITE },
-        );
+        p.rect_filled(hr, CornerRadius::same(2), fill);
         p.rect_stroke(
             hr,
             CornerRadius::same(2),
-            Stroke::new(1.8_f32, if is_hovered { Color32::WHITE } else { accent }),
+            Stroke::new(1.8_f32, rim),
             StrokeKind::Middle,
         );
     }
