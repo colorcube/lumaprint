@@ -4,6 +4,7 @@
 
 ### Fixes & Improvements
 - **Color-managed layout colors:** Margin color (Standard), background color (Template), frame lines, the Gallery Wrap *Color* side fill, cut marks and captions now pass through the same color management as the photos: through the paper ICC profile (or into the driver's color space) when printing, and into the monitor color space (with softproof) in the preview. Previously they were drawn as raw sRGB values, so colored margins printed slightly shifted and looked oversaturated on wide-gamut monitors. Cut marks and captions now print as neutral gray.
+- **Slot guides under the photo:** Dashed slot guides are no longer drawn across photos: edges covered by the image are left out, so a photo that fills its slot shows no guide and a fitted photo shows it only along the free sides.
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal

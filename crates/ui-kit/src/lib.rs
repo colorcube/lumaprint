@@ -16,11 +16,13 @@
 )]
 
 pub mod display;
+pub mod guides;
 pub mod handles;
 pub mod theme;
 pub mod widgets;
 
 pub use display::{build_thumbnail_color_image, sync_wayland_display_space};
+pub use guides::{draw_dashed_line, draw_dashed_rect, draw_frame_guide};
 pub use handles::{
     ResizeHandle, SELECTION_COLOR, SELECTION_HANDLE_FILL, draw_resize_handles,
     draw_selection_frame, hit_test_resize_handles,

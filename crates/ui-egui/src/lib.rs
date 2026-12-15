@@ -46,9 +46,9 @@ pub use lumaprint_ui_kit::{
 };
 use lumaprint_ui_kit::{
     ResizeHandle, add_length_drag, add_length_drag_enabled, build_thumbnail_color_image,
-    draw_resize_handles, draw_selection_frame, fmt_mm, format_size_in_unit, locale_drag,
-    locale_slider, menu_checkbox_with_shortcut, menu_radio_with_shortcut,
-    sync_wayland_display_space, unit_suffix,
+    draw_dashed_rect, draw_frame_guide, draw_resize_handles, draw_selection_frame, fmt_mm,
+    format_size_in_unit, locale_drag, locale_slider, menu_checkbox_with_shortcut,
+    menu_radio_with_shortcut, sync_wayland_display_space, unit_suffix,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -4238,9 +4238,11 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     } else {
                         Color32::from_rgb(180, 185, 192)
                     };
-                draw_dashed_rect(
+                // The guide lies under the photo: edges covered by the image are left out.
+                draw_frame_guide(
                     ui.painter(),
                     slot_r.shrink(1.0),
+                    slot.assigned_image_id.map(|_| img_r),
                     Stroke::new(1.1_f32, guide_col),
                     6.0,
                     4.0,
@@ -11998,36 +12000,6 @@ fn draw_export_button(
     );
 
     resp
-}
-
-fn draw_dashed_rect(
-    painter: &egui::Painter,
-    rect: Rect,
-    stroke: Stroke,
-    dash_len: f32,
-    gap_len: f32,
-) {
-    let corners = [
-        (rect.left_top(), rect.right_top()),
-        (rect.right_top(), rect.right_bottom()),
-        (rect.right_bottom(), rect.left_bottom()),
-        (rect.left_bottom(), rect.left_top()),
-    ];
-    let step = (dash_len + gap_len).max(2.0);
-    for (start, end) in corners {
-        let vec = end - start;
-        let total = vec.length();
-        if total <= 0.5 {
-            continue;
-        }
-        let dir = vec / total;
-        let mut dist = 0.0_f32;
-        while dist < total {
-            let d_end = (dist + dash_len).min(total);
-            painter.line_segment([start + dir * dist, start + dir * d_end], stroke);
-            dist += step;
-        }
-    }
 }
 
 fn mm_rect_to_screen(r: lumaprint_geom::RectMm, sheet_origin: Pos2, scale: f32) -> Rect {
