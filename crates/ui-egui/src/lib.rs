@@ -157,6 +157,44 @@ fn add_length_drag(
     add_length_drag_enabled(ui, true, val_mm, range_mm, speed_mm, prefix, unit)
 }
 
+fn menu_radio_with_shortcut(
+    ui: &mut Ui,
+    checked: bool,
+    label: impl Into<egui::WidgetText>,
+    shortcut: &str,
+) -> egui::Response {
+    ui.horizontal(|ui| {
+        let resp = ui.radio(checked, label);
+        ui.add_space(16.0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(RichText::new(shortcut).color(ui.visuals().weak_text_color()));
+        });
+        resp
+    })
+    .inner
+}
+
+fn menu_checkbox_with_shortcut(
+    ui: &mut Ui,
+    enabled: bool,
+    checked: &mut bool,
+    label: impl Into<egui::WidgetText>,
+    shortcut: &str,
+) -> egui::Response {
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.horizontal(|ui| {
+            let resp = ui.checkbox(checked, label);
+            ui.add_space(16.0);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(RichText::new(shortcut).color(ui.visuals().weak_text_color()));
+            });
+            resp
+        })
+        .inner
+    })
+    .inner
+}
+
 /// Standard photo & Fine-Art print size presets (`mm`) selectable per image in `"Sammel"` and `"Standard"` modes.
 const PHOTO_SIZE_PRESETS_MM: &[(&str, SizeMm)] = &[
     (
@@ -2486,22 +2524,24 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
                         let view_mode = self.session.doc.canvas_view_mode;
                         let page_cnt = self.session.doc.page_count();
-                        if ui
-                            .radio(
-                                view_mode == CanvasViewMode::SinglePage,
-                                tr!("▢ Single sheet  (Ctrl+1)"),
-                            )
-                            .clicked()
+                        if menu_radio_with_shortcut(
+                            ui,
+                            view_mode == CanvasViewMode::SinglePage,
+                            tr!("▢ Single sheet"),
+                            "Ctrl+1",
+                        )
+                        .clicked()
                         {
                             self.exec(EngineCommand::SetCanvasViewMode(CanvasViewMode::SinglePage));
                             ui.close_menu();
                         }
-                        if ui
-                            .radio(
-                                view_mode == CanvasViewMode::AllPagesOverview,
-                                tr!("⊞ All sheets ({count})  (Ctrl+2)", count = page_cnt),
-                            )
-                            .clicked()
+                        if menu_radio_with_shortcut(
+                            ui,
+                            view_mode == CanvasViewMode::AllPagesOverview,
+                            tr!("⊞ All sheets ({count})", count = page_cnt),
+                            "Ctrl+2",
+                        )
+                        .clicked()
                         {
                             self.exec(EngineCommand::SetCanvasViewMode(
                                 CanvasViewMode::AllPagesOverview,
@@ -2515,9 +2555,14 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         }
                         let mut show_left = !self.session.doc.left_dock_collapsed
                             && self.session.doc.filmstrip_position != FilmstripPosition::Hidden;
-                        if ui
-                            .checkbox(&mut show_left, tr!("Image pool  (F9)"))
-                            .changed()
+                        if menu_checkbox_with_shortcut(
+                            ui,
+                            true,
+                            &mut show_left,
+                            tr!("Image pool"),
+                            "F9",
+                        )
+                        .changed()
                         {
                             if show_left {
                                 if self.session.doc.filmstrip_position == FilmstripPosition::Hidden
@@ -2532,17 +2577,27 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         }
                         let mut show_right = self.session.doc.show_settings_panel
                             && !self.session.doc.right_dock_collapsed;
-                        if ui
-                            .checkbox(&mut show_right, tr!("Print settings  (F10)"))
-                            .changed()
+                        if menu_checkbox_with_shortcut(
+                            ui,
+                            true,
+                            &mut show_right,
+                            tr!("Print settings"),
+                            "F10",
+                        )
+                        .changed()
                         {
                             self.session.doc.show_settings_panel = show_right;
                             self.session.doc.right_dock_collapsed = !show_right;
                         }
                         let mut show_bottom = !self.session.doc.bottom_dock_collapsed;
-                        if ui
-                            .checkbox(&mut show_bottom, tr!("Sheet list  (F8)"))
-                            .changed()
+                        if menu_checkbox_with_shortcut(
+                            ui,
+                            true,
+                            &mut show_bottom,
+                            tr!("Sheet list"),
+                            "F8",
+                        )
+                        .changed()
                         {
                             self.session.doc.bottom_dock_collapsed = !show_bottom;
                         }
@@ -2552,40 +2607,54 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         });
 
                         ui.separator();
-                        let _ = ui.checkbox(
+                        let _ = menu_checkbox_with_shortcut(
+                            ui,
+                            true,
                             &mut self.session.doc.show_slot_guides,
-                            tr!("Slot frames  (Ctrl+G)"),
+                            tr!("Slot frames"),
+                            "Ctrl+G",
                         );
-                        let _ =
-                            ui.checkbox(&mut self.session.doc.show_rulers, tr!("Rulers  (Ctrl+R)"));
+                        let _ = menu_checkbox_with_shortcut(
+                            ui,
+                            true,
+                            &mut self.session.doc.show_rulers,
+                            tr!("Rulers"),
+                            "Ctrl+R",
+                        );
 
                         ui.separator();
                         let mut sp = self.session.doc.color.softproof;
                         let mut sp_changed = false;
-                        if ui
-                            .checkbox(&mut sp.enabled, tr!("👁 Soft proof  (Ctrl+Shift+S)"))
-                            .changed()
+                        if menu_checkbox_with_shortcut(
+                            ui,
+                            true,
+                            &mut sp.enabled,
+                            tr!("👁 Soft proof"),
+                            "Ctrl+Shift+S",
+                        )
+                        .changed()
                         {
                             sp_changed = true;
                         }
-                        if ui
-                            .add_enabled(
-                                sp.enabled,
-                                egui::Checkbox::new(
-                                    &mut sp.simulate_paper_white,
-                                    tr!("Simulate paper white  (Ctrl+Shift+W)"),
-                                ),
-                            )
-                            .changed()
+                        if menu_checkbox_with_shortcut(
+                            ui,
+                            sp.enabled,
+                            &mut sp.simulate_paper_white,
+                            tr!("Simulate paper white"),
+                            "Ctrl+Shift+W",
+                        )
+                        .changed()
                         {
                             sp_changed = true;
                         }
-                        if ui
-                            .checkbox(
-                                &mut sp.gamut_warning,
-                                tr!("⚠ Gamut warning  (Ctrl+Shift+G)"),
-                            )
-                            .changed()
+                        if menu_checkbox_with_shortcut(
+                            ui,
+                            true,
+                            &mut sp.gamut_warning,
+                            tr!("⚠ Gamut warning"),
+                            "Ctrl+Shift+G",
+                        )
+                        .changed()
                         {
                             sp_changed = true;
                         }
@@ -2594,15 +2663,24 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         }
 
                         ui.separator();
-                        if ui.button(tr!("🔍+ Zoom in  (Ctrl++)")).clicked() {
+                        if ui
+                            .add(egui::Button::new(tr!("🔍+ Zoom in")).shortcut_text("Ctrl++"))
+                            .clicked()
+                        {
                             self.zoom = (self.zoom + 0.15).min(2.5);
                             ui.close_menu();
                         }
-                        if ui.button(tr!("🔍− Zoom out  (Ctrl+-)")).clicked() {
+                        if ui
+                            .add(egui::Button::new(tr!("🔍− Zoom out")).shortcut_text("Ctrl+-"))
+                            .clicked()
+                        {
                             self.zoom = (self.zoom - 0.15).max(0.4);
                             ui.close_menu();
                         }
-                        if ui.button(tr!("🔍 Reset zoom  (Ctrl+0)")).clicked() {
+                        if ui
+                            .add(egui::Button::new(tr!("🔍 Reset zoom")).shortcut_text("Ctrl+0"))
+                            .clicked()
+                        {
                             self.zoom = 1.0;
                             ui.close_menu();
                         }
@@ -2613,7 +2691,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         if ui
                             .add_enabled(
                                 self.session.can_undo(),
-                                egui::Button::new(tr!("Undo (Ctrl+Z)")),
+                                egui::Button::new(tr!("Undo")).shortcut_text("Ctrl+Z"),
                             )
                             .clicked()
                         {
@@ -2623,7 +2701,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         if ui
                             .add_enabled(
                                 self.session.can_redo(),
-                                egui::Button::new(tr!("Redo (Ctrl+Y)")),
+                                egui::Button::new(tr!("Redo")).shortcut_text("Ctrl+Y"),
                             )
                             .clicked()
                         {
@@ -2790,7 +2868,10 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
 
                     ui.menu_button(tr!("Help"), |ui| {
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                        if ui.button(tr!("📖 User guide  (F1)")).clicked() {
+                        if ui
+                            .add(egui::Button::new(tr!("📖 User guide")).shortcut_text("F1"))
+                            .clicked()
+                        {
                             self.open_user_guide();
                             ui.close_menu();
                         }
