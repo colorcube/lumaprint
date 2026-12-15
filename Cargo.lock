@@ -1428,10 +1428,21 @@ dependencies = [
  "lumaprint-i18n",
  "lumaprint-layout",
  "lumaprint-render",
+ "lumaprint-ui-kit",
  "png",
  "serde",
  "tempfile",
  "winit",
+]
+
+[[package]]
+name = "lumaprint-ui-kit"
+version = "0.1.4"
+dependencies = [
+ "egui",
+ "lumaprint-geom",
+ "lumaprint-i18n",
+ "serde",
 ]
 
 [[package]]

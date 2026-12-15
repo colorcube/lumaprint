@@ -1,0 +1,17 @@
+[package]
+name = "lumaprint-ui-kit"
+description = "Shared egui building blocks for LumaPrint and LumaZine: themes, KDE typography, locale-aware number and length inputs, menu helpers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+lumaprint-geom = { workspace = true }
+lumaprint-i18n = { workspace = true }
+egui = { workspace = true }
+serde = { workspace = true }

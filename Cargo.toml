@@ -12,6 +12,7 @@ members = [
     "crates/cups",
     "crates/ipp",
     "crates/engine",
+    "crates/ui-kit",
     "crates/ui-egui",
     "apps/lumaprint",
     "apps/lumaprint-cli",
@@ -28,6 +29,7 @@ default-members = [
     "crates/cups",
     "crates/ipp",
     "crates/engine",
+    "crates/ui-kit",
     "crates/ui-egui",
     "apps/lumaprint",
     "apps/lumaprint-cli",
@@ -53,6 +55,7 @@ lumaprint-render = { path = "crates/render" }
 lumaprint-cups = { path = "crates/cups" }
 lumaprint-ipp = { path = "crates/ipp" }
 lumaprint-engine = { path = "crates/engine" }
+lumaprint-ui-kit = { path = "crates/ui-kit" }
 lumaprint-ui-egui = { path = "crates/ui-egui" }
 
 # External crates (matching local cache & PhotoCraft standards)

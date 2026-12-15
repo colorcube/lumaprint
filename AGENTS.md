@@ -12,6 +12,7 @@ crates/
   render                     L3 multithreaded (rayon) 16-bit band/tile renderer, Lanczos3 scaling, output sharpening, test strip
   cups ipp                   L4 generic system printer & CUPS integration (lpstat/lpoptions/PPD discovery, 8-bit PNG spooling via lp, generic IPP marker-levels)
   engine                     L5 Session + Command Registry (every action is a command with Undo/Redo & constraints)
+  ui-kit                     L6 shared egui building blocks (themes, KDE typography, locale-aware number/length inputs, menu helpers); also used by LumaZine
   ui-egui                    L6 dark fine-art egui/eframe shell (thin: dispatches all actions through lumaprint-engine)
 apps/
   lumaprint                  desktop GUI application

@@ -1,0 +1,29 @@
+//! Shared egui building blocks for the LumaPrint family (LumaPrint, LumaZine).
+//!
+//! Only stateless helpers live here: functions that take `&mut egui::Ui` (or a value) plus
+//! plain parameters. No app state, no traits. A helper moves here once both apps need it.
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::unimplemented,
+        clippy::todo,
+        clippy::unreachable
+    )
+)]
+
+pub mod theme;
+pub mod widgets;
+
+pub use theme::{
+    KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
+    parse_kde_globals_tokens,
+};
+pub use widgets::{
+    add_length_drag, add_length_drag_enabled, add_length_slider, fmt_mm, format_size_in_unit,
+    locale_drag, locale_slider, menu_checkbox_with_shortcut, menu_radio_with_shortcut,
+    parse_decimal, unit_suffix,
+};

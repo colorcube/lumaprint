@@ -10,7 +10,7 @@
     clippy::unreachable
 )]
 
-pub mod theme;
+pub use lumaprint_ui_kit::theme;
 
 use egui::{
     Color32, ColorImage, Context, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke,
@@ -43,9 +43,13 @@ use lumaprint_layout::{
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-pub use theme::{
+pub use lumaprint_ui_kit::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
     parse_kde_globals_tokens,
+};
+use lumaprint_ui_kit::{
+    add_length_drag, add_length_drag_enabled, fmt_mm, format_size_in_unit, locale_drag,
+    locale_slider, menu_checkbox_with_shortcut, menu_radio_with_shortcut, unit_suffix,
 };
 #[cfg(target_os = "linux")]
 use winit::platform::wayland::{
@@ -74,129 +78,6 @@ pub fn app_icon_data() -> egui::IconData {
         }
     }
     egui::IconData::default()
-}
-
-/// Locale-aware `DragValue`: displays numbers with the system's decimal separator
-/// (e.g. `8.5` for `en_US`, `8,5` for `de_DE`) and accepts both `.` and `,` on input.
-fn locale_drag<Num: egui::emath::Numeric>(value: &mut Num) -> egui::DragValue<'_> {
-    egui::DragValue::new(value)
-        .custom_formatter(|n, decimals| {
-            lumaprint_i18n::localize_decimal(egui::emath::format_with_decimals_in_range(
-                n, decimals,
-            ))
-        })
-        .custom_parser(parse_decimal)
-}
-
-/// Parses a number typed with decimal comma or point (whitespace and U+2212 minus tolerated).
-fn parse_decimal(text: &str) -> Option<f64> {
-    let normalized: String = text
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .map(|c| match c {
-            ',' => '.',
-            '−' => '-',
-            other => other,
-        })
-        .collect();
-    normalized.parse().ok()
-}
-
-fn unit_suffix(unit: DisplayUnit) -> &'static str {
-    match unit {
-        DisplayUnit::Mm => " mm",
-        DisplayUnit::Inch => " in",
-    }
-}
-
-fn format_size_in_unit(w_mm: f64, h_mm: f64, unit: DisplayUnit) -> String {
-    let raw = match unit {
-        DisplayUnit::Mm => format!("{w_mm:.1} × {h_mm:.1} mm"),
-        DisplayUnit::Inch => format!("{:.2} × {:.2} in", unit.from_mm(w_mm), unit.from_mm(h_mm)),
-    };
-    lumaprint_i18n::localize_decimal(raw)
-}
-
-fn add_length_drag_enabled(
-    ui: &mut Ui,
-    enabled: bool,
-    val_mm: &mut f64,
-    range_mm: std::ops::RangeInclusive<f64>,
-    speed_mm: f64,
-    prefix: &str,
-    unit: DisplayUnit,
-) -> egui::Response {
-    let mut display_val = unit.from_mm(*val_mm);
-    let min_u = unit.from_mm(*range_mm.start());
-    let max_u = unit.from_mm(*range_mm.end());
-    let (speed_u, max_dec) = match unit {
-        DisplayUnit::Mm => (speed_mm, 1),
-        DisplayUnit::Inch => ((speed_mm / 25.4).max(0.01), 2),
-    };
-    let mut dv = locale_drag(&mut display_val)
-        .range(min_u..=max_u)
-        .speed(speed_u)
-        .max_decimals(max_dec)
-        .suffix(unit_suffix(unit));
-    if !prefix.is_empty() {
-        dv = dv.prefix(prefix);
-    }
-    let resp = ui.add_enabled(enabled, dv);
-    if resp.changed() {
-        *val_mm = unit
-            .to_mm(display_val)
-            .clamp(*range_mm.start(), *range_mm.end());
-    }
-    resp
-}
-
-fn add_length_drag(
-    ui: &mut Ui,
-    val_mm: &mut f64,
-    range_mm: std::ops::RangeInclusive<f64>,
-    speed_mm: f64,
-    prefix: &str,
-    unit: DisplayUnit,
-) -> egui::Response {
-    add_length_drag_enabled(ui, true, val_mm, range_mm, speed_mm, prefix, unit)
-}
-
-fn menu_radio_with_shortcut(
-    ui: &mut Ui,
-    checked: bool,
-    label: impl Into<egui::WidgetText>,
-    shortcut: &str,
-) -> egui::Response {
-    ui.horizontal(|ui| {
-        let resp = ui.radio(checked, label);
-        ui.add_space(16.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new(shortcut).color(ui.visuals().weak_text_color()));
-        });
-        resp
-    })
-    .inner
-}
-
-fn menu_checkbox_with_shortcut(
-    ui: &mut Ui,
-    enabled: bool,
-    checked: &mut bool,
-    label: impl Into<egui::WidgetText>,
-    shortcut: &str,
-) -> egui::Response {
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.horizontal(|ui| {
-            let resp = ui.checkbox(checked, label);
-            ui.add_space(16.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(shortcut).color(ui.visuals().weak_text_color()));
-            });
-            resp
-        })
-        .inner
-    })
-    .inner
 }
 
 /// Standard photo & Fine-Art print size presets (`mm`) selectable per image in `"Sammel"` and `"Standard"` modes.
@@ -401,11 +282,6 @@ fn photo_size_preset_groups(unit: DisplayUnit) -> [&'static [(&'static str, Size
         DisplayUnit::Mm => [PHOTO_SIZE_PRESETS_MM, PHOTO_SIZE_PRESETS_IN],
         DisplayUnit::Inch => [PHOTO_SIZE_PRESETS_IN, PHOTO_SIZE_PRESETS_MM],
     }
-}
-
-/// Millimetres with one decimal using the locale's decimal separator (`112.9` / `112,9`).
-fn fmt_mm(mm: f64) -> String {
-    lumaprint_i18n::localize_decimal(format!("{mm:.1}"))
 }
 
 fn matches_photo_size_preset(a: SizeMm, b: SizeMm) -> bool {
@@ -7521,7 +7397,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         let max_w = unit.from_mm(431.8);
                         if ui
                             .add(
-                                egui::Slider::new(&mut display_w, min_w..=max_w)
+                                locale_slider(&mut display_w, min_w..=max_w)
                                     .suffix(unit_suffix(unit)),
                             )
                             .changed()
@@ -12407,15 +12283,6 @@ fn percent_decode_path(input: &str) -> String {
 mod tests {
     use super::*;
 
-    #[test]
-    fn decimal_input_accepts_comma_and_point() {
-        assert_eq!(parse_decimal("112,9"), Some(112.9));
-        assert_eq!(parse_decimal(" 112.9 "), Some(112.9));
-        assert_eq!(parse_decimal("−3,5"), Some(-3.5));
-        assert_eq!(parse_decimal("12"), Some(12.0));
-        assert_eq!(parse_decimal("1,2,3"), None);
-        assert_eq!(parse_decimal("abc"), None);
-    }
 
     #[test]
     fn empty_startup_and_menu_demo_images_load_into_pool_only() {
