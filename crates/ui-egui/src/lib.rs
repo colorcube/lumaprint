@@ -308,6 +308,101 @@ const PHOTO_SIZE_PRESETS_MM: &[(&str, SizeMm)] = &[
     ),
 ];
 
+/// Standard US / imperial photo & Fine-Art print size presets (`in` converted to exact `mm`).
+const PHOTO_SIZE_PRESETS_IN: &[(&str, SizeMm)] = &[
+    (
+        "4 × 6 in (102 × 152 mm)",
+        SizeMm {
+            width_mm: 101.6,
+            height_mm: 152.4,
+        },
+    ),
+    (
+        "5 × 7 in (127 × 178 mm)",
+        SizeMm {
+            width_mm: 127.0,
+            height_mm: 177.8,
+        },
+    ),
+    (
+        "6 × 8 in (152 × 203 mm)",
+        SizeMm {
+            width_mm: 152.4,
+            height_mm: 203.2,
+        },
+    ),
+    (
+        "8 × 10 in (203 × 254 mm)",
+        SizeMm {
+            width_mm: 203.2,
+            height_mm: 254.0,
+        },
+    ),
+    (
+        "8 × 12 in (203 × 305 mm)",
+        SizeMm {
+            width_mm: 203.2,
+            height_mm: 304.8,
+        },
+    ),
+    (
+        "8.5 × 11 in (US Letter)",
+        SizeMm {
+            width_mm: 215.9,
+            height_mm: 279.4,
+        },
+    ),
+    (
+        "11 × 14 in (279 × 356 mm)",
+        SizeMm {
+            width_mm: 279.4,
+            height_mm: 355.6,
+        },
+    ),
+    (
+        "12 × 18 in (305 × 457 mm)",
+        SizeMm {
+            width_mm: 304.8,
+            height_mm: 457.2,
+        },
+    ),
+    (
+        "13 × 19 in (Super B)",
+        SizeMm {
+            width_mm: 330.2,
+            height_mm: 482.6,
+        },
+    ),
+    (
+        "16 × 20 in (406 × 508 mm)",
+        SizeMm {
+            width_mm: 406.4,
+            height_mm: 508.0,
+        },
+    ),
+    (
+        "Square 8 × 8 in",
+        SizeMm {
+            width_mm: 203.2,
+            height_mm: 203.2,
+        },
+    ),
+    (
+        "Square 12 × 12 in",
+        SizeMm {
+            width_mm: 304.8,
+            height_mm: 304.8,
+        },
+    ),
+];
+
+fn photo_size_preset_groups(unit: DisplayUnit) -> [&'static [(&'static str, SizeMm)]; 2] {
+    match unit {
+        DisplayUnit::Mm => [PHOTO_SIZE_PRESETS_MM, PHOTO_SIZE_PRESETS_IN],
+        DisplayUnit::Inch => [PHOTO_SIZE_PRESETS_IN, PHOTO_SIZE_PRESETS_MM],
+    }
+}
+
 /// Millimetres with one decimal using the locale's decimal separator (`112.9` / `112,9`).
 fn fmt_mm(mm: f64) -> String {
     lumaprint_i18n::localize_decimal(format!("{mm:.1}"))
@@ -321,9 +416,11 @@ fn matches_photo_size_preset(a: SizeMm, b: SizeMm) -> bool {
     (a_min - b_min).abs() < 1.2 && (a_max - b_max).abs() < 1.2
 }
 
-fn match_photo_size_preset_label(size: SizeMm) -> Option<&'static str> {
-    PHOTO_SIZE_PRESETS_MM
+fn match_photo_size_preset_label(size: SizeMm, unit: DisplayUnit) -> Option<&'static str> {
+    let [primary, secondary] = photo_size_preset_groups(unit);
+    primary
         .iter()
+        .chain(secondary.iter())
         .find(|(_, p)| matches_photo_size_preset(size, *p))
         .map(|(lbl, _)| *lbl)
 }
@@ -4656,7 +4753,8 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                             dy,
                                             pw,
                                             ph,
-                                            std_spec.keep_aspect_ratio,
+                                            std_spec.keep_aspect_ratio
+                                                && std_spec.criterion != SizingCriterion::Frame,
                                             std_spec.centering,
                                         );
 
@@ -4909,16 +5007,25 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                     .small()
                                     .color(self.tokens.text_dim),
                                 );
-                                for &(lbl, preset_sz) in PHOTO_SIZE_PRESETS_MM {
-                                    let is_match = matches_photo_size_preset(cur_size, preset_sz);
-                                    if ui.selectable_label(is_match, tr(lbl)).clicked() {
-                                        pending_cmd = Some(EngineCommand::SetComposerSlotSize {
-                                            page_index,
-                                            slot_index: Some(slot.slot_index),
-                                            size_mm: preset_sz,
-                                            orient_to_image: true,
-                                        });
-                                        ui.close_menu();
+                                let unit = self.session.doc.display_unit;
+                                let matched_lbl = match_photo_size_preset_label(cur_size, unit);
+                                for (group_idx, group) in
+                                    photo_size_preset_groups(unit).into_iter().enumerate()
+                                {
+                                    if group_idx > 0 {
+                                        ui.separator();
+                                    }
+                                    for &(lbl, preset_sz) in group {
+                                        let is_match = matched_lbl == Some(lbl);
+                                        if ui.selectable_label(is_match, tr(lbl)).clicked() {
+                                            pending_cmd = Some(EngineCommand::SetComposerSlotSize {
+                                                page_index,
+                                                slot_index: Some(slot.slot_index),
+                                                size_mm: preset_sz,
+                                                orient_to_image: true,
+                                            });
+                                            ui.close_menu();
+                                        }
                                     }
                                 }
 
@@ -6753,7 +6860,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ui.label(RichText::new(tr!("Size:")).color(t.text_dim));
                         ui.horizontal(|ui| {
                             let prev_crit = std_spec.criterion;
-                            if ui
+                            let crit_changed = ui
                                 .selectable_value(
                                     &mut std_spec.criterion,
                                     SizingCriterion::Margin,
@@ -6767,14 +6874,27 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                         tr!("Image size"),
                                     )
                                     .changed()
-                            {
-                                // Seamless conversion between Ränder and Bildgröße so the image
-                                // never jumps when toggling between the two modes!
+                                || ui
+                                    .selectable_value(
+                                        &mut std_spec.criterion,
+                                        SizingCriterion::Frame,
+                                        tr!("Frame"),
+                                    )
+                                    .on_hover_text(tr!(
+                                        "Fixed frame size: the frame stays exact while the image fits or fills inside (Shift+drag to pan)"
+                                    ))
+                                    .changed();
+                            if crit_changed {
+                                // Seamless conversion between Margins and ImageSize/Frame so the
+                                // image never jumps when toggling between modes.
                                 if let Some(cur_r) = cur_draw_rect {
                                     let pw = paper_size_mm.width_mm;
                                     let ph = paper_size_mm.height_mm;
                                     if prev_crit == SizingCriterion::Margin
-                                        && std_spec.criterion == SizingCriterion::ImageSize
+                                        && matches!(
+                                            std_spec.criterion,
+                                            SizingCriterion::ImageSize | SizingCriterion::Frame
+                                        )
                                     {
                                         std_spec.manual_rect_mm = RectMm::new(
                                             (cur_r.x_mm * 10.0).round() / 10.0,
@@ -6782,8 +6902,10 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                             (cur_r.width_mm * 10.0).round() / 10.0,
                                             (cur_r.height_mm * 10.0).round() / 10.0,
                                         );
-                                    } else if prev_crit == SizingCriterion::ImageSize
-                                        && std_spec.criterion == SizingCriterion::Margin
+                                    } else if matches!(
+                                        prev_crit,
+                                        SizingCriterion::ImageSize | SizingCriterion::Frame
+                                    ) && std_spec.criterion == SizingCriterion::Margin
                                     {
                                         std_spec.margins_mm.left_mm =
                                             (cur_r.x_mm * 10.0).round() / 10.0;
@@ -6910,6 +7032,62 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                             });
                             ui.end_row();
                         } else {
+                            if std_spec.criterion == SizingCriterion::Frame {
+                                let frame_sz = SizeMm {
+                                    width_mm: std_spec.manual_rect_mm.width_mm,
+                                    height_mm: std_spec.manual_rect_mm.height_mm,
+                                };
+                                let matched_lbl = match_photo_size_preset_label(frame_sz, unit);
+                                let preset_text = matched_lbl
+                                    .map(|lbl| tr(lbl).to_string())
+                                    .unwrap_or_else(|| {
+                                        format_size_in_unit(
+                                            frame_sz.width_mm,
+                                            frame_sz.height_mm,
+                                            unit,
+                                        )
+                                    });
+                                ui.label(RichText::new(tr!("Format:")).color(t.text_dim));
+                                egui::ComboBox::from_id_salt("std_frame_preset_combo")
+                                    .selected_text(preset_text)
+                                    .width(220.0)
+                                    .truncate()
+                                    .show_ui(ui, |ui| {
+                                        for (group_idx, group) in
+                                            photo_size_preset_groups(unit).into_iter().enumerate()
+                                        {
+                                            if group_idx > 0 {
+                                                ui.separator();
+                                            }
+                                            for &(lbl, preset_sz) in group {
+                                                let is_match = matched_lbl == Some(lbl);
+                                                if ui
+                                                    .selectable_label(is_match, tr(lbl))
+                                                    .clicked()
+                                                {
+                                                    let is_landscape_frame = std_spec
+                                                        .manual_rect_mm
+                                                        .width_mm
+                                                        > std_spec.manual_rect_mm.height_mm;
+                                                    let (w, h) = if is_landscape_frame
+                                                        && preset_sz.height_mm > preset_sz.width_mm
+                                                    {
+                                                        (preset_sz.height_mm, preset_sz.width_mm)
+                                                    } else {
+                                                        (preset_sz.width_mm, preset_sz.height_mm)
+                                                    };
+                                                    std_spec.manual_rect_mm.width_mm = w;
+                                                    std_spec.manual_rect_mm.height_mm = h;
+                                                    changed = true;
+                                                }
+                                            }
+                                        }
+                                    });
+                                ui.end_row();
+                            }
+
+                            let link_aspect = std_spec.criterion == SizingCriterion::ImageSize
+                                && std_spec.keep_aspect_ratio;
                             ui.label(RichText::new(tr!("Width / height:")).color(t.text_dim));
                             ui.horizontal(|ui| {
                                 let w_changed = add_length_drag(
@@ -6932,9 +7110,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                 )
                                 .changed();
                                 if w_changed {
-                                    if std_spec.keep_aspect_ratio
-                                        && let Some(aspect) = active_aspect
-                                    {
+                                    if link_aspect && let Some(aspect) = active_aspect {
                                         std_spec.manual_rect_mm.height_mm =
                                             ((std_spec.manual_rect_mm.width_mm / aspect) * 10.0)
                                                 .round()
@@ -6942,9 +7118,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                     }
                                     changed = true;
                                 } else if h_changed {
-                                    if std_spec.keep_aspect_ratio
-                                        && let Some(aspect) = active_aspect
-                                    {
+                                    if link_aspect && let Some(aspect) = active_aspect {
                                         std_spec.manual_rect_mm.width_mm =
                                             ((std_spec.manual_rect_mm.height_mm * aspect) * 10.0)
                                                 .round()
@@ -7000,14 +7174,16 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                             }
                         }
 
-                        ui.label(RichText::new(tr!("Proportions:")).color(t.text_dim));
-                        if ui
-                            .checkbox(&mut std_spec.keep_aspect_ratio, tr!("Lock aspect ratio"))
-                            .changed()
-                        {
-                            changed = true;
+                        if std_spec.criterion != SizingCriterion::Frame {
+                            ui.label(RichText::new(tr!("Proportions:")).color(t.text_dim));
+                            if ui
+                                .checkbox(&mut std_spec.keep_aspect_ratio, tr!("Lock aspect ratio"))
+                                .changed()
+                            {
+                                changed = true;
+                            }
+                            ui.end_row();
                         }
-                        ui.end_row();
 
                         let (fl_changed, fl_cmd) = draw_frame_line_rows(
                             ui,
@@ -7401,7 +7577,8 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     .map(effective_cropped_aspect)
                     .unwrap_or(cur_size.width_mm / cur_size.height_mm.max(1.0))
                     .max(0.05);
-                let preset_lbl = match_photo_size_preset_label(cur_size)
+                let matched_preset_lbl = match_photo_size_preset_label(cur_size, unit);
+                let preset_lbl = matched_preset_lbl
                     .map(|lbl| tr(lbl).to_string())
                     .unwrap_or_else(|| {
                         tr!(
@@ -7526,20 +7703,27 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                             .width(245.0)
                             .truncate()
                             .show_ui(ui, |ui| {
-                                for &(lbl, preset_sz) in PHOTO_SIZE_PRESETS_MM {
-                                    let is_match =
-                                        matches_photo_size_preset(cur_size, preset_sz);
-                                    if ui.selectable_label(is_match, tr(lbl)).clicked() {
-                                        if let Some(si) = selected_slot_idx {
-                                            size_cmd = Some(EngineCommand::SetComposerSlotSize {
-                                                page_index: active_page,
-                                                slot_index: Some(si),
-                                                size_mm: preset_sz,
-                                                orient_to_image: true,
-                                            });
-                                        } else {
-                                            comp.default_size_mm = preset_sz;
-                                            changed = true;
+                                for (group_idx, group) in
+                                    photo_size_preset_groups(unit).into_iter().enumerate()
+                                {
+                                    if group_idx > 0 {
+                                        ui.separator();
+                                    }
+                                    for &(lbl, preset_sz) in group {
+                                        let is_match = matched_preset_lbl == Some(lbl);
+                                        if ui.selectable_label(is_match, tr(lbl)).clicked() {
+                                            if let Some(si) = selected_slot_idx {
+                                                size_cmd =
+                                                    Some(EngineCommand::SetComposerSlotSize {
+                                                        page_index: active_page,
+                                                        slot_index: Some(si),
+                                                        size_mm: preset_sz,
+                                                        orient_to_image: true,
+                                                    });
+                                            } else {
+                                                comp.default_size_mm = preset_sz;
+                                                changed = true;
+                                            }
                                         }
                                     }
                                 }

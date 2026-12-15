@@ -1625,12 +1625,13 @@ impl Session {
                             } else {
                                 clamped
                             };
-                            std_spec.criterion = SizingCriterion::ImageSize;
+                            std_spec.criterion = if orient_to_image {
+                                SizingCriterion::Frame
+                            } else {
+                                SizingCriterion::ImageSize
+                            };
                             std_spec.manual_rect_mm.width_mm = eff.width_mm;
                             std_spec.manual_rect_mm.height_mm = eff.height_mm;
-                            if orient_to_image {
-                                std_spec.keep_aspect_ratio = false;
-                            }
                             self.status_message = tr!(
                                 "Image size set to {width} × {height} mm.",
                                 width = format!("{:.1}", eff.width_mm),

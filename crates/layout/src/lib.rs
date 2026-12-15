@@ -314,6 +314,9 @@ pub fn solve_page_layout_at(doc: &PrintJobDocument, page_index: usize) -> Solved
                         }
                         apply_centering(r, paper_size_mm, std_spec.centering)
                     }
+                    SizingCriterion::Frame => {
+                        apply_centering(std_spec.manual_rect_mm, paper_size_mm, std_spec.centering)
+                    }
                 }
             };
 
@@ -321,11 +324,12 @@ pub fn solve_page_layout_at(doc: &PrintJobDocument, page_index: usize) -> Solved
                 active_img
             {
                 let force_fill = doc.printer.borderless && std_spec.fit_to_scale;
+                // Photos are never stretched/distorted; aspect differences are handled via Fit vs. Fill + Pan.
                 let (draw_r, uv, ppi) = solve_slot_draw_and_uv(
                     base_slot_rect_mm,
                     img,
                     force_fill,
-                    std_spec.keep_aspect_ratio,
+                    true,
                     std_spec.centering,
                     Some(paper_size_mm),
                 );
@@ -335,11 +339,14 @@ pub fn solve_page_layout_at(doc: &PrintJobDocument, page_index: usize) -> Solved
                         ppi = format!("{ppi:.0}")
                     ));
                 }
-                let eff_slot_r = if !force_fill && !img.crop.fill_slot && std_spec.keep_aspect_ratio
+                let eff_slot_r = if std_spec.criterion == SizingCriterion::Frame
+                    || force_fill
+                    || img.crop.fill_slot
+                    || !std_spec.keep_aspect_ratio
                 {
-                    draw_r
-                } else {
                     base_slot_rect_mm
+                } else {
+                    draw_r
                 };
                 (eff_slot_r, draw_r, uv, Some(ppi))
             } else {
@@ -1358,5 +1365,61 @@ mod tests {
         let solved = solve_page_layout(&doc);
         let slot = &solved.slots[0];
         assert_eq!(slot.slot_rect_mm, slot.image_draw_rect_mm);
+    }
+
+    #[test]
+    fn standard_frame_mode_keeps_exact_frame_and_never_distorts_image() {
+        let mut doc = PrintJobDocument::default();
+        doc.printer.paper_size_key = "A4".into();
+        doc.layout = LayoutMode::Standard(lumaprint_doc::StandardLayoutSpec {
+            criterion: SizingCriterion::Frame,
+            manual_rect_mm: RectMm::new(0.0, 0.0, 100.0, 100.0),
+            keep_aspect_ratio: true,
+            ..Default::default()
+        });
+        doc.images.push(SourceImageEntry {
+            id: 1,
+            path: "landscape.tif".into(),
+            display_name: "landscape.tif".into(),
+            meta: lumaprint_doc::ImageMetadata {
+                width: 3000,
+                height: 2000,
+                ..Default::default()
+            },
+            crop: CropSpec {
+                fill_slot: false,
+                ..Default::default()
+            },
+            composer_size_mm: SizeMm {
+                width_mm: 150.0,
+                height_mm: 100.0,
+            },
+            composer_pos_mm: (10.0, 10.0),
+        });
+        doc.slot_assignments[0] = Some(1);
+        doc.sync_active_page_to_list();
+
+        // Fit inside 100x100 mm frame: frame stays 100x100, image is 100x66.67 (undistorted)
+        let solved_fit = solve_page_layout(&doc);
+        let fit = &solved_fit.slots[0];
+        assert!((fit.slot_rect_mm.width_mm - 100.0).abs() < 1e-4);
+        assert!((fit.slot_rect_mm.height_mm - 100.0).abs() < 1e-4);
+        assert!((fit.image_draw_rect_mm.width_mm - 100.0).abs() < 1e-4);
+        assert!((fit.image_draw_rect_mm.height_mm - (200.0 / 3.0)).abs() < 1e-3);
+        assert!((fit.uv_rect[2] - 1.0).abs() < 1e-4);
+        assert!((fit.uv_rect[3] - 1.0).abs() < 1e-4);
+
+        // Fill inside 100x100 mm frame + pan right: frame & image fill 100x100, UV crops width to 2/3
+        doc.images[0].crop.fill_slot = true;
+        doc.images[0].crop.pan_x = 1.0;
+        let solved_fill = solve_page_layout(&doc);
+        let fill = &solved_fill.slots[0];
+        assert!((fill.slot_rect_mm.width_mm - 100.0).abs() < 1e-4);
+        assert!((fill.slot_rect_mm.height_mm - 100.0).abs() < 1e-4);
+        assert!((fill.image_draw_rect_mm.width_mm - 100.0).abs() < 1e-4);
+        assert!((fill.image_draw_rect_mm.height_mm - 100.0).abs() < 1e-4);
+        assert!((fill.uv_rect[2] - (2.0 / 3.0)).abs() < 1e-3);
+        assert!((fill.uv_rect[3] - 1.0).abs() < 1e-4);
+        assert!((fill.uv_rect[0] - (1.0 / 3.0)).abs() < 1e-3);
     }
 }

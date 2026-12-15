@@ -523,12 +523,15 @@ impl CenteringMode {
     }
 }
 
-/// Criterion for Standard layout (`Kriterium: Margin vs. Bildgröße`, EPL manual p. 25).
+/// Criterion for Standard layout (`Ränder` vs. `Bildgröße` vs. fester `Rahmen`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum SizingCriterion {
     #[default]
     Margin,
     ImageSize,
+    /// Fixed target frame (e.g. `8 × 10 in` or `10 × 10 cm`): frame dimensions stay fixed
+    /// regardless of the image's aspect ratio, and the image is placed inside via Fit / Fill + Pan.
+    Frame,
 }
 
 /// Border frame line around an image (`Rahmenlinie`, EPL manual p. 25).
