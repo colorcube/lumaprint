@@ -9,6 +9,7 @@
 - **Image pool:** The context menu of a pool image also offers *Rotate 90° left*, and an empty pool shows a hint to drag images in or click *Add*.
 - **Pool drop highlight:** Dragging a placed photo back over the image pool now shows the orange drop frame again (it checked the pool area before it was known in the current frame).
 - **Resizable sheet list:** The sheet list docked at the bottom can be resized (120–320 px); the sheet cards grow and shrink with it.
+- **Rotate icons:** The *Rotate 90° left/right* icons above the canvas are drawn as clean circular arrows again; the arc ran past the arrowhead and the arrowhead pointed against the direction of rotation.
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal
@@ -17,6 +18,7 @@
 - `crates/ui-egui/src/lib.rs` (12,800 lines) split into modules (`canvas`, `docks`, `files`, `input`, `menu`, `screenshot`, `settings_panel/`, `template_studio/`, `tests`). Toolbar buttons (undo/redo, guides, rulers), the canvas action icons, rulers, card frames and dock sections moved to `lumaprint-ui-kit` and are shared with LumaZine.
 - The image pool is a shared `lumaprint-ui-kit` widget (`image_pool`): it draws the pool and reports actions, which LumaPrint and LumaZine map to their own commands.
 - The dock system (pool and sheet list placement, dock tabs, collapsed strips, drop zones, *View* menu entries) moved to `lumaprint-ui-kit` (`DockLayout`, `left_dock`, `bottom_dock`, `right_dock_header`); LumaZine uses the same docks.
+- Image action strip above the canvas (icons, tooltips, dark background) moved into `lumaprint-ui-kit` (`image_action_strip`, `image_action_strip_frame`) and shared with LumaZine.
 
 ## 0.1.4 – 2026-12-15
 

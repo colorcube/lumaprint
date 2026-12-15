@@ -41,15 +41,15 @@ use lumaprint_layout::{
     resolve_paper_and_printable_area,
 };
 use lumaprint_ui_kit::{
-    CanvasActionIcon, DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel, DockSide,
-    PAGE_CARD_SPACING, PageCard, PoolAction, PoolConfig, PoolEntry, ResizeHandle, RightDockTab,
-    add_length_drag, add_length_drag_enabled, bottom_dock, build_thumbnail_color_image,
-    canvas_action_icon, card_frame, dock_section, draw_dashed_rect, draw_frame_guide,
+    DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel, DockSide, IMAGE_ACTION_STRIP_HEIGHT,
+    ImageAction, ImageActionState, PAGE_CARD_SPACING, PageCard, PoolAction, PoolConfig, PoolEntry,
+    ResizeHandle, RightDockTab, add_length_drag, add_length_drag_enabled, bottom_dock,
+    build_thumbnail_color_image, card_frame, dock_section, draw_dashed_rect, draw_frame_guide,
     draw_resize_handles, draw_selection_frame, draw_sheet_rulers, fmt_mm, format_size_in_unit,
-    image_pool, left_dock, locale_drag, locale_slider, measure_tab_width,
-    menu_checkbox_with_shortcut, menu_radio_with_shortcut, page_card_size, paint_add_card,
-    paint_page_card, right_dock_header, rulers_toggle, slot_guides_toggle,
-    sync_wayland_display_space, truncate_label, undo_redo_button, unit_suffix,
+    image_action_strip, image_action_strip_frame, image_pool, left_dock, locale_drag,
+    locale_slider, measure_tab_width, menu_checkbox_with_shortcut, menu_radio_with_shortcut,
+    page_card_size, paint_add_card, paint_page_card, right_dock_header, rulers_toggle,
+    slot_guides_toggle, sync_wayland_display_space, truncate_label, undo_redo_button, unit_suffix,
 };
 pub use lumaprint_ui_kit::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,

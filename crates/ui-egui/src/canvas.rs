@@ -123,14 +123,9 @@ impl LumaPrintApp {
                 // 2. Top Icon Action Strip above the Sheet (only icons without text, larger, no button frames)
                 egui::TopBottomPanel::top("canvas_top_icon_action_strip")
                     .resizable(false)
-                    .exact_height(42.0)
+                    .exact_height(IMAGE_ACTION_STRIP_HEIGHT)
                     .show_separator_line(false)
-                    .frame(
-                        egui::Frame::new()
-                            .fill(Color32::from_black_alpha(55))
-                            .inner_margin(egui::Margin::symmetric(16, 5))
-                            .stroke(Stroke::NONE),
-                    )
+                    .frame(image_action_strip_frame())
                     .show_inside(ui, |ui| {
                         self.draw_canvas_top_icon_strip(ui);
                     });
@@ -196,94 +191,38 @@ impl LumaPrintApp {
         let enabled = target_slot_and_img.is_some();
 
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-
-            let is_fit =
-                active_crop.is_some_and(|c| !c.fill_slot && (c.slot_zoom - 1.0).abs() < 0.01);
-            let is_fill = active_crop.is_some_and(|c| c.fill_slot);
-            let is_flip_h = active_crop.is_some_and(|c| c.flip_horizontal);
-            let is_flip_v = active_crop.is_some_and(|c| c.flip_vertical);
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::FitSlot, enabled, is_fit)
-                .on_hover_text(tr!("Fit image (entire image visible in the slot, default)"))
-                .clicked()
-            {
-                if let Some((_, img_id)) = target_slot_and_img {
-                    self.set_image_fit_mode(img_id, false);
-                }
-            }
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::FillSlot, enabled, is_fill)
-                .on_hover_text(tr!("Fill area (fill the slot completely)"))
-                .clicked()
-            {
-                if let Some((_, img_id)) = target_slot_and_img {
-                    self.set_image_fit_mode(img_id, true);
-                }
-            }
-
-            ui.separator();
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::Crop, enabled, false)
-                .on_hover_text(tr!("Crop image…"))
-                .clicked()
-            {
-                if let Some((_, img_id)) = target_slot_and_img {
-                    if let Some(idx) = self.session.doc.images.iter().position(|i| i.id == img_id) {
-                        self.exec(EngineCommand::SelectActiveImage { index: idx });
+            let state = ImageActionState {
+                enabled,
+                fit: active_crop.is_some_and(|c| !c.fill_slot && (c.slot_zoom - 1.0).abs() < 0.01),
+                fill: active_crop.is_some_and(|c| c.fill_slot),
+                flip_horizontal: active_crop.is_some_and(|c| c.flip_horizontal),
+                flip_vertical: active_crop.is_some_and(|c| c.flip_vertical),
+                crop: true,
+            };
+            let action = image_action_strip(ui, &t, state);
+            if let (Some(action), Some((slot_idx, img_id))) = (action, target_slot_and_img) {
+                match action {
+                    ImageAction::Fit => self.set_image_fit_mode(img_id, false),
+                    ImageAction::Fill => self.set_image_fit_mode(img_id, true),
+                    ImageAction::Crop => {
+                        if let Some(idx) =
+                            self.session.doc.images.iter().position(|i| i.id == img_id)
+                        {
+                            self.exec(EngineCommand::SelectActiveImage { index: idx });
+                        }
+                        self.show_crop_modal = true;
                     }
-                    self.show_crop_modal = true;
-                }
-            }
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::RotateLeft, enabled, false)
-                .on_hover_text(tr!("Rotate 90° left (-90°)"))
-                .clicked()
-            {
-                if let Some((_, img_id)) = target_slot_and_img {
-                    self.rotate_image_by(img_id, -90);
-                }
-            }
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::RotateRight, enabled, false)
-                .on_hover_text(tr!("Rotate 90° right (+90°)"))
-                .clicked()
-            {
-                if let Some((_, img_id)) = target_slot_and_img {
-                    self.rotate_image_by(img_id, 90);
-                }
-            }
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::FlipHorizontal, enabled, is_flip_h)
-                .on_hover_text(tr!("Flip horizontally"))
-                .clicked()
-            {
-                if let Some((_, img_id)) = target_slot_and_img {
-                    self.toggle_flip_horizontal(img_id);
-                }
-            }
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::FlipVertical, enabled, is_flip_v)
-                .on_hover_text(tr!("Flip vertically"))
-                .clicked()
-            {
-                if let Some((_, img_id)) = target_slot_and_img {
-                    self.toggle_flip_vertical(img_id);
-                }
-            }
-
-            ui.separator();
-
-            if canvas_action_icon(ui, &t, CanvasActionIcon::RemoveFromSlot, enabled, false)
-                .on_hover_text(tr!("Remove image from this slot (stays in the pool)"))
-                .clicked()
-            {
-                if let Some((slot_idx, _)) = target_slot_and_img {
-                    self.exec(EngineCommand::AssignImageToPageSlot {
-                        page_index: active_page,
-                        slot_index: slot_idx,
-                        image_id: None,
-                    });
+                    ImageAction::RotateLeft => self.rotate_image_by(img_id, -90),
+                    ImageAction::RotateRight => self.rotate_image_by(img_id, 90),
+                    ImageAction::FlipHorizontal => self.toggle_flip_horizontal(img_id),
+                    ImageAction::FlipVertical => self.toggle_flip_vertical(img_id),
+                    ImageAction::RemoveFromFrame => {
+                        self.exec(EngineCommand::AssignImageToPageSlot {
+                            page_index: active_page,
+                            slot_index: slot_idx,
+                            image_id: None,
+                        })
+                    }
                 }
             }
 

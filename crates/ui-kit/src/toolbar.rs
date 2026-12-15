@@ -264,44 +264,8 @@ pub fn canvas_action_icon(
                 stroke,
             );
         }
-        CanvasActionIcon::RotateLeft => {
-            let r = 7.8_f32;
-            let pts = [
-                Pos2::new(c.x + r * 0.86, c.y - r * 0.50),
-                Pos2::new(c.x + r * 1.00, c.y),
-                Pos2::new(c.x + r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x, c.y + r * 1.00),
-                Pos2::new(c.x - r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x - r * 1.00, c.y),
-                Pos2::new(c.x - r * 0.65, c.y - r * 0.75),
-                Pos2::new(c.x, c.y - r * 0.95),
-            ];
-            for seg in pts.windows(2) {
-                p.line_segment([seg[0], seg[1]], stroke);
-            }
-            let tip = Pos2::new(c.x - r * 0.65, c.y - r * 0.75);
-            p.line_segment([tip, Pos2::new(tip.x + 4.5, tip.y - 1.2)], stroke);
-            p.line_segment([tip, Pos2::new(tip.x + 0.8, tip.y + 4.5)], stroke);
-        }
-        CanvasActionIcon::RotateRight => {
-            let r = 7.8_f32;
-            let pts = [
-                Pos2::new(c.x - r * 0.86, c.y - r * 0.50),
-                Pos2::new(c.x - r * 1.00, c.y),
-                Pos2::new(c.x - r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x, c.y + r * 1.00),
-                Pos2::new(c.x + r * 0.71, c.y + r * 0.71),
-                Pos2::new(c.x + r * 1.00, c.y),
-                Pos2::new(c.x + r * 0.65, c.y - r * 0.75),
-                Pos2::new(c.x, c.y - r * 0.95),
-            ];
-            for seg in pts.windows(2) {
-                p.line_segment([seg[0], seg[1]], stroke);
-            }
-            let tip = Pos2::new(c.x + r * 0.65, c.y - r * 0.75);
-            p.line_segment([tip, Pos2::new(tip.x - 4.5, tip.y - 1.2)], stroke);
-            p.line_segment([tip, Pos2::new(tip.x - 0.8, tip.y + 4.5)], stroke);
-        }
+        CanvasActionIcon::RotateLeft => draw_rotate_arrow(p, c, stroke, false),
+        CanvasActionIcon::RotateRight => draw_rotate_arrow(p, c, stroke, true),
         CanvasActionIcon::FlipHorizontal => {
             // Vertical mirror axis + left/right triangles
             p.line_segment(
@@ -367,6 +331,149 @@ pub fn canvas_action_icon(
     }
 
     resp
+}
+
+/// Circular arrow of the rotate icons: an open circle (gap at the top right for clockwise,
+/// mirrored for counter-clockwise) ending in an arrowhead at the top.
+fn draw_rotate_arrow(p: &egui::Painter, c: Pos2, stroke: Stroke, clockwise: bool) {
+    let r = 7.0_f32;
+    let mirror = if clockwise { 1.0 } else { -1.0 };
+    // Screen angles (y down): increasing angle runs clockwise. The arc runs from the right
+    // (0°) clockwise over the bottom and the left to just before the top (255°).
+    let (start, end) = (0.0_f32.to_radians(), 255.0_f32.to_radians());
+    let at = |a: f32| Pos2::new(c.x + mirror * r * a.cos(), c.y + r * a.sin());
+    let steps = 24;
+    let points: Vec<Pos2> = (0..=steps)
+        .map(|i| at(start + (end - start) * i as f32 / steps as f32))
+        .collect();
+    p.add(egui::Shape::line(points, stroke));
+    // Arrowhead at the end, pointing along the direction of rotation.
+    let tip = at(end);
+    let dir = Vec2::new(-mirror * end.sin(), end.cos()).normalized();
+    let normal = Vec2::new(-dir.y, dir.x);
+    let tip = tip + dir * 2.0;
+    p.add(egui::Shape::line(
+        vec![
+            tip - dir * 4.5 + normal * 3.6,
+            tip,
+            tip - dir * 4.5 - normal * 3.6,
+        ],
+        stroke,
+    ));
+}
+
+/// State of the image in the selected frame, for [`image_action_strip`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ImageActionState {
+    /// A frame with an image is selected (otherwise all icons are disabled).
+    pub enabled: bool,
+    pub fit: bool,
+    pub fill: bool,
+    pub flip_horizontal: bool,
+    pub flip_vertical: bool,
+    /// Offer the crop icon.
+    pub crop: bool,
+}
+
+/// Action chosen in the image action strip.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageAction {
+    Fit,
+    Fill,
+    Crop,
+    RotateLeft,
+    RotateRight,
+    FlipHorizontal,
+    FlipVertical,
+    RemoveFromFrame,
+}
+
+/// Height of the image action strip above the canvas.
+pub const IMAGE_ACTION_STRIP_HEIGHT: f32 = 42.0;
+
+/// Darker background of the image action strip, setting it off from the canvas.
+pub fn image_action_strip_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(Color32::from_black_alpha(55))
+        .inner_margin(egui::Margin::symmetric(16, 5))
+        .stroke(Stroke::NONE)
+}
+
+/// Icon buttons for the image in the selected frame (fit, fill, crop, rotate, flip, remove).
+/// Call inside a horizontal layout; returns the clicked action.
+pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Option<ImageAction> {
+    use lumaprint_i18n::tr;
+    let mut action = None;
+    let mut icon = |ui: &mut Ui, icon, active, tip: &str, a: ImageAction| {
+        if canvas_action_icon(ui, t, icon, s.enabled, active)
+            .on_hover_text(tip)
+            .clicked()
+        {
+            action = Some(a);
+        }
+    };
+    ui.spacing_mut().item_spacing.x = 12.0;
+    icon(
+        ui,
+        CanvasActionIcon::FitSlot,
+        s.fit,
+        tr!("Fit image (entire image visible in the slot, default)"),
+        ImageAction::Fit,
+    );
+    icon(
+        ui,
+        CanvasActionIcon::FillSlot,
+        s.fill,
+        tr!("Fill area (fill the slot completely)"),
+        ImageAction::Fill,
+    );
+    ui.separator();
+    if s.crop {
+        icon(
+            ui,
+            CanvasActionIcon::Crop,
+            false,
+            tr!("Crop image…"),
+            ImageAction::Crop,
+        );
+    }
+    icon(
+        ui,
+        CanvasActionIcon::RotateLeft,
+        false,
+        tr!("Rotate 90° left (-90°)"),
+        ImageAction::RotateLeft,
+    );
+    icon(
+        ui,
+        CanvasActionIcon::RotateRight,
+        false,
+        tr!("Rotate 90° right (+90°)"),
+        ImageAction::RotateRight,
+    );
+    icon(
+        ui,
+        CanvasActionIcon::FlipHorizontal,
+        s.flip_horizontal,
+        tr!("Flip horizontally"),
+        ImageAction::FlipHorizontal,
+    );
+    icon(
+        ui,
+        CanvasActionIcon::FlipVertical,
+        s.flip_vertical,
+        tr!("Flip vertically"),
+        ImageAction::FlipVertical,
+    );
+    ui.separator();
+    icon(
+        ui,
+        CanvasActionIcon::RemoveFromSlot,
+        false,
+        tr!("Remove image from this slot (stays in the pool)"),
+        ImageAction::RemoveFromFrame,
+    );
+    action
 }
 
 /// Rulers along the top and left edge of a sheet drawn at `sheet_rect` (`size_mm` wide/high,

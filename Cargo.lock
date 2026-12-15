@@ -1442,6 +1442,7 @@ dependencies = [
  "egui",
  "lumaprint-cms",
  "lumaprint-color",
+ "lumaprint-doc",
  "lumaprint-geom",
  "lumaprint-i18n",
  "serde",
