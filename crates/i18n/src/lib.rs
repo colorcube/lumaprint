@@ -159,11 +159,7 @@ fn detect_decimal_separator() -> char {
 /// `en_US.UTF-8`, `de_DE.UTF-8`, `de_CH.UTF-8`, or `C`.
 #[must_use]
 pub fn decimal_separator_from_locale(locale: &str) -> char {
-    let base = locale
-        .trim()
-        .split(['.', '@'])
-        .next()
-        .unwrap_or_default();
+    let base = locale.trim().split(['.', '@']).next().unwrap_or_default();
     if base.is_empty() || base.eq_ignore_ascii_case("C") || base.eq_ignore_ascii_case("POSIX") {
         return '.';
     }

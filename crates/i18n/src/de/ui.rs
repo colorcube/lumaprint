@@ -9,7 +9,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Square 12 × 12 in", "Quadrat 12 × 12 in"),
     ("Frame", "Rahmen"),
     ("Format:", "Format:"),
-    ("Fixed frame size: the frame stays exact while the image fits or fills inside (Shift+drag to pan)", "Feste Rahmengröße: der Rahmen bleibt exakt, das Bild wird unverzerrt eingepasst oder ausgefüllt (Shift+Ziehen verschiebt den Ausschnitt)"),
+    (
+        "Fixed frame size: the frame stays exact while the image fits or fills inside (Shift+drag to pan)",
+        "Feste Rahmengröße: der Rahmen bleibt exakt, das Bild wird unverzerrt eingepasst oder ausgefüllt (Shift+Ziehen verschiebt den Ausschnitt)",
+    ),
     ("Black (0 %)", "Schwarz (0 %)"),
     ("Anthracite (20 %)", "Anthrazit (20 %)"),
     ("Dark gray (35 %)", "Dunkelgrau (35 %)"),

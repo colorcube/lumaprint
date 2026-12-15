@@ -538,10 +538,9 @@ mod tests {
         let samples = vec![32768u16; (width as usize) * (height as usize) * 3];
         let mut tiff_bytes = Vec::new();
         {
-            let img = image::ImageBuffer::<image::Rgb<u16>, Vec<u16>>::from_raw(
-                width, height, samples,
-            )
-            .unwrap();
+            let img =
+                image::ImageBuffer::<image::Rgb<u16>, Vec<u16>>::from_raw(width, height, samples)
+                    .unwrap();
             let dyn_img = DynamicImage::ImageRgb16(img);
             dyn_img
                 .write_to(&mut Cursor::new(&mut tiff_bytes), image::ImageFormat::Tiff)

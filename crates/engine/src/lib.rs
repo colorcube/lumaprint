@@ -518,7 +518,9 @@ impl Session {
                 sp.capabilities
                     .resolve_page_size_mm(&self.doc.printer.paper_size_key)
             })
-            .or_else(|| lumaprint_cups::parse_dynamic_page_size_code(&self.doc.printer.paper_size_key))
+            .or_else(|| {
+                lumaprint_cups::parse_dynamic_page_size_code(&self.doc.printer.paper_size_key)
+            })
         {
             self.doc.printer.custom_paper_size_mm = sz;
         }
