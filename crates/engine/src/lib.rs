@@ -441,6 +441,12 @@ pub struct Session {
     pub doc: PrintJobDocument,
     undo_stack: Vec<PrintJobDocument>,
     redo_stack: Vec<PrintJobDocument>,
+    /// The edit gesture in progress (see [`Session::set_undo_gesture`]).
+    undo_gesture: Option<u64>,
+    /// The current gesture already recorded its undo snapshot.
+    undo_group_recorded: bool,
+    /// The running command recorded an undo snapshot (to drop it again if it fails).
+    undo_recorded_now: bool,
     next_image_id: u64,
     pub image_buffers: HashMap<u64, (ImageBuffer16, WorkingColorSpace)>,
     pub icc_profiles: HashMap<String, IccProfile>,
@@ -492,6 +498,9 @@ impl Session {
             doc,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            undo_gesture: None,
+            undo_group_recorded: false,
+            undo_recorded_now: false,
             next_image_id: 1,
             image_buffers: HashMap::new(),
             icc_profiles: HashMap::new(),
@@ -761,13 +770,39 @@ impl Session {
         ];
     }
 
+    /// Groups all commands of one edit gesture (a slider or frame drag, a run of wheel steps)
+    /// into a single undo step: during gesture `Some(id)`, only the first command records a
+    /// snapshot; a new id starts a new step. The UI sets this once per frame.
+    pub fn set_undo_gesture(&mut self, gesture: Option<u64>) {
+        if gesture != self.undo_gesture {
+            self.undo_group_recorded = false;
+        }
+        self.undo_gesture = gesture;
+    }
+
     fn push_undo(&mut self) {
+        self.redo_stack.clear();
+        if self.undo_gesture.is_some() && self.undo_group_recorded {
+            self.undo_recorded_now = false;
+            self.prune_image_buffers();
+            return;
+        }
         if self.undo_stack.len() >= 50 {
             self.undo_stack.remove(0);
         }
         self.undo_stack.push(self.doc.clone());
-        self.redo_stack.clear();
+        self.undo_recorded_now = true;
+        self.undo_group_recorded = self.undo_gesture.is_some();
         self.prune_image_buffers();
+    }
+
+    /// Drops the undo snapshot of a command that failed (only if it recorded one).
+    fn discard_failed_undo(&mut self) {
+        if self.undo_recorded_now {
+            self.undo_stack.pop();
+            self.undo_recorded_now = false;
+            self.undo_group_recorded = false;
+        }
     }
 
     /// Frees decoded image buffers that neither the document nor any undo/redo snapshot references.
@@ -936,6 +971,8 @@ impl Session {
         self.doc.sync_active_page_to_list();
         match cmd {
             EngineCommand::Undo => {
+                // Changes after an undo within the same gesture start a new step.
+                self.undo_group_recorded = false;
                 if let Some(prev) = self.undo_stack.pop() {
                     self.redo_stack.push(self.doc.clone());
                     self.doc = prev;
@@ -944,6 +981,7 @@ impl Session {
                 return Ok(());
             }
             EngineCommand::Redo => {
+                self.undo_group_recorded = false;
                 if let Some(next) = self.redo_stack.pop() {
                     self.undo_stack.push(self.doc.clone());
                     self.doc = next;
@@ -1014,7 +1052,7 @@ impl Session {
                 if count == 0
                     && let Some(err) = first_err
                 {
-                    self.undo_stack.pop();
+                    self.discard_failed_undo();
                     return Err(err);
                 }
                 self.status_message = if let Some(err) = first_err {
@@ -1050,7 +1088,7 @@ impl Session {
                 if imported_ids.is_empty()
                     && let Some(err) = first_err
                 {
-                    self.undo_stack.pop();
+                    self.discard_failed_undo();
                     return Err(err);
                 }
                 let start_page = target_slot
@@ -3163,6 +3201,34 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_gesture_is_one_undo_step() {
+        let mut session = Session::new();
+        session.execute(EngineCommand::AddDemoImages).unwrap();
+        let id = session.doc.images[0].id;
+        let set_zoom = |session: &mut Session, zoom: f64| {
+            let mut crop = session.doc.images[0].crop;
+            crop.slot_zoom = zoom;
+            session
+                .execute(EngineCommand::SetImageCrop { image_id: id, crop })
+                .unwrap();
+        };
+        // A slider drag: many commands in one gesture.
+        session.set_undo_gesture(Some(1));
+        for z in [1.5, 2.0, 2.5] {
+            set_zoom(&mut session, z);
+        }
+        // Next gesture.
+        session.set_undo_gesture(Some(2));
+        set_zoom(&mut session, 3.0);
+        session.set_undo_gesture(None);
+
+        session.execute(EngineCommand::Undo).unwrap();
+        assert!((session.doc.images[0].crop.slot_zoom - 2.5).abs() < 1e-9);
+        session.execute(EngineCommand::Undo).unwrap();
+        assert!((session.doc.images[0].crop.slot_zoom - 1.0).abs() < 1e-9);
+    }
 
     #[test]
     fn session_commands_undo_redo_and_media_constraints_work_cleanly() {

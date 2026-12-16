@@ -8,7 +8,7 @@ The main window of **LumaPrint** is modeled directly after the clear workflow of
 
 1. **Main Menu & Toolbar (Top):**
    - **Add images or folders:** Loads 8/16-bit TIFF, PNG, or JPEG files into the image pool.
-   - **Crop image (`✂ Crop image…`):** Opens the crop view for the currently selected image (alternatively via **double-click** directly on the image in the sheet canvas).
+   - **Crop (`✂`):** The icon above the sheet opens a popup for the selected frame with the image section (zoom, pan) and the source crop, see [The *Crop* popup](3-layout-modes-and-templates.md#the-crop-popup). A **double-click** on the image or *Crop image…* in the image pool's context menu opens the source crop as a separate window.
    - **Soft proof & Gamut warning (`👁 Soft proof` / `⚠ Gamut warning`):** Toggles live paper simulation (including `Paper white` and viewing light temperature `D50` / `D65` / `3200K`) as well as the warning overlay for non-printable colors.
    - **Test strip (`Print a 1:1 section`):** Selects a narrow strip of the image to test-print at the exact 1:1 original scale of a large print on a smaller sheet to save paper.
    - **Show/hide docks (`F8` / `F9` / `F10`):** Collapses or expands the image pool, sheet list, or the right-hand print settings dock for maximum preview space.

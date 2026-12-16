@@ -700,7 +700,7 @@ pub(crate) fn draw_source_crop_controls(ui: &mut Ui, t: &Tokens, crop: &mut Crop
     {
         changed |= ui
             .add(
-                egui::Slider::new(value, 0.0..=max)
+                locale_slider(value, 0.0..=max)
                     .step_by(0.5)
                     .suffix(" %")
                     .text(label),

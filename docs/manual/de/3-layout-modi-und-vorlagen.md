@@ -32,6 +32,24 @@ Wenn ein Foto in ein festes Zielformat (z. B. für einen vorhandenen Bilderrahme
 5. Im **Ausfüllen**-Modus (oder gezoomt) den sichtbaren Bildausschnitt direkt auf dem Bogen feinjustieren:
    - **`Shift + Mausziehen`** im Bild verschiebt den Ausschnitt innerhalb des Rahmens.
    - **`Shift + Mausrad`** zoomt innerhalb des festen Rahmens hinein oder heraus.
+6. Alternativ zu den Tastenkürzeln öffnet das Symbol **Bildbeschnitt** (`✂`) in der Symbolleiste über dem Bogen ein Popup mit Reglern (siehe unten).
+
+#### Popup *Bildbeschnitt*
+
+![LumaPrint – Popup Bildbeschnitt mit Bildausschnitt und Quellbild-Beschnitt](images/ui_crop_popup.png)
+
+Rahmen anklicken und in der Symbolleiste über dem Bogen auf **Bildbeschnitt** (`✂`) klicken. Direkt unter dem Symbol öffnet sich ein Popup mit zwei Bereichen; ein Klick daneben schließt es wieder. Alle Änderungen sind sofort auf dem Bogen sichtbar, eine Reglerbewegung lässt sich mit **Rückgängig** in einem Schritt zurücknehmen.
+
+- **Bildausschnitt** – welcher Teil des Fotos im Rahmen zu sehen ist. Das Bild selbst bleibt unverändert.
+  - **Zoom** (`1,0`–`8,0`): vergrößert das Bild innerhalb des Rahmens, entspricht `Shift + Mausrad`.
+  - **Versatz X / Versatz Y** (`-1`–`1`): verschiebt den Ausschnitt vom linken/oberen (`-1`) über die Mitte (`0`) zum rechten/unteren Rand (`1`), entspricht `Shift + Mausziehen`. Der Versatz wirkt nur in die Richtung, in der das Bild über den Rahmen hinausragt – bei **Einpassen** ohne Zoom also gar nicht; dann erscheint ein Hinweis.
+  - **Ausschnitt zurücksetzen:** Zoom `1,0`, Ausschnitt mittig.
+- **Quellbild beschneiden** – schneidet vom Foto selbst etwas ab, getrennt für jede Kante (**Links**, **Oben**, **Rechts**, **Unten**, je bis `45 %`).
+  - Der Beschnitt gilt für **jede Verwendung** des Bildes und ändert sein **Seitenverhältnis**. Das ist vor allem in Layouts ohne festen Rahmen nützlich (z. B. *Standard* mit *Bildgröße* oder *Panorama*), wo sich die Druckgröße aus dem Bild ergibt.
+  - Das Foto wird dabei nie verzerrt.
+  - **Beschnitt zurücksetzen:** zeigt wieder das ganze Bild.
+
+> **Ausschnitt oder Beschnitt?** Für ein Foto in einem festen Rahmen genügt fast immer der **Bildausschnitt**. Der **Quellbild-Beschnitt** ist gedacht, um störende Ränder dauerhaft zu entfernen oder das Seitenverhältnis des Bildes selbst festzulegen.
 
 ## 2. Panorama (Rollenpapier & Banner, S. 26)
 

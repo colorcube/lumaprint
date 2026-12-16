@@ -12,6 +12,8 @@
 - **Rotate icons:** The *Rotate 90° left/right* icons above the canvas are drawn as clean circular arrows again; the arc ran past the arrowhead and the arrowhead pointed against the direction of rotation.
 - **Crop without distortion:** *Crop image* sets the share cut away per edge (left, top, right, bottom) instead of position and size. Previously moving *Top (Y)* or *Left (X)* without reducing the height/width made the crop reach past the image edge; the renderer cut it off but the layout kept the full aspect ratio, so the photo was stretched. Existing crops are now clamped the same way in layout and render.
 - **Crop popup:** The crop icon above the canvas opens a popup right below it (like LumaZine) instead of a window: *Image section* (zoom and pan in the frame, reset) and *Crop source image*. The window title no longer mentions "EPL crop view".
+- **One undo step per gesture:** Dragging a slider, moving or resizing a frame, panning an image (Shift+drag) or a run of wheel steps (Shift+wheel zoom) is now undone in one step. Previously every frame of the drag recorded its own step, so undo had to be pressed many times.
+- **Layout warning above the canvas:** A long warning next to the image icons (e.g. low resolution in German) no longer runs over the icons; it is shortened with "…" and shows the full text on hover.
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal

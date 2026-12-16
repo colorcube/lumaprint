@@ -222,18 +222,30 @@ impl LumaPrintApp {
                 crop: true,
                 crop_active: ui.memory(|m| m.is_popup_open(crop_popup_id)),
             };
+            if std::mem::take(&mut self.screenshot_open_crop_popup) {
+                ui.memory_mut(|m| m.open_popup(crop_popup_id));
+            }
+            let strip = ui.max_rect();
             let out = image_action_strip(ui, &t, state);
             let action = out.action;
+            self.crop_popup_area = None;
             if let Some(r) = out.crop_response.as_ref() {
                 match (target_slot_and_img, active_crop) {
                     (Some((_, img_id)), Some(crop)) => {
-                        if let Some(Some(crop)) = egui::popup_below_widget(
+                        let shown = egui::popup_below_widget(
                             ui,
                             crop_popup_id,
                             r,
                             egui::PopupCloseBehavior::CloseOnClickOutside,
-                            |ui| self.draw_crop_popup(ui, crop),
-                        ) {
+                            |ui| (self.draw_crop_popup(ui, crop), ui.min_rect()),
+                        );
+                        if let Some((_, popup_rect)) = shown {
+                            self.crop_popup_area = Some(Rect::from_min_max(
+                                strip.min,
+                                Pos2::new(strip.right(), popup_rect.bottom()),
+                            ));
+                        }
+                        if let Some((Some(crop), _)) = shown {
                             self.exec(EngineCommand::SetImageCrop {
                                 image_id: img_id,
                                 crop,
@@ -286,7 +298,13 @@ impl LumaPrintApp {
                     } else {
                         Color32::from_rgb(255, 200, 80)
                     };
-                    ui.label(RichText::new(format!("⚠ {first_warn}")).small().color(col));
+                    // Shortened to the free space next to the icons; full text on hover.
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(format!("⚠ {first_warn}")).small().color(col),
+                        )
+                        .truncate(),
+                    );
                 });
             }
         });

@@ -55,7 +55,7 @@ pub use toolbar::{
     undo_redo_button,
 };
 pub use widgets::{
-    add_length_drag, add_length_drag_enabled, add_length_slider, fmt_mm, format_size_in_unit,
-    locale_drag, locale_slider, menu_checkbox_with_shortcut, menu_radio_with_shortcut,
-    parse_decimal, unit_suffix,
+    add_length_drag, add_length_drag_enabled, add_length_slider, edit_gesture, fmt_mm,
+    format_size_in_unit, locale_drag, locale_slider, menu_checkbox_with_shortcut,
+    menu_radio_with_shortcut, parse_decimal, unit_suffix,
 };

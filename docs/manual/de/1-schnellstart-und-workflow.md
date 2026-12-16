@@ -57,7 +57,7 @@ lumaprint ~/Fotos/FineArt_01.tif ~/Fotos/FineArt_02.tif
    - **Galerie:** Leinwand-Keilrahmen mit gespiegelten oder schattierten Umschlagkanten.
    - **Panorama:** Rollenpapier- und Bannerdruck.
    - **Sammel:** Automatisches, platzsparendes Verschachteln (*Auto-Nesting*) mehrerer Wunschformate.
-2. Nutze die rahmenlose Icon-Leiste direkt über dem Druckbogen, um zwischen **Einpassen** und **Ausfüllen** zu wechseln, den **Bildbeschnitt** (`✂`) zu öffnen oder das Bild zu drehen/spiegeln.
+2. Nutze die rahmenlose Icon-Leiste direkt über dem Druckbogen, um zwischen **Einpassen** und **Ausfüllen** zu wechseln, das Popup **Bildbeschnitt** (`✂`, Zoom, Ausschnitt und Beschnitt) zu öffnen oder das Bild zu drehen/spiegeln.
 
 ### Schritt 4: Farbmanagement, Softproof & Druck (`3. Farbeinstellungen` & Fußbereich)
 

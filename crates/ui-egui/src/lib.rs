@@ -253,6 +253,10 @@ pub struct LumaPrintApp {
     app_icon_texture: Option<TextureHandle>,
     forced_dock_open: Option<&'static [&'static str]>,
     screenshot_step: Option<u8>,
+    /// Screenshot scene: open the crop popup in the next frame.
+    screenshot_open_crop_popup: bool,
+    /// Screen area of the image action strip and the open crop popup (screenshot crop).
+    crop_popup_area: Option<Rect>,
 }
 
 impl Default for LumaPrintApp {
@@ -317,6 +321,8 @@ impl LumaPrintApp {
             app_icon_texture: None,
             forced_dock_open: None,
             screenshot_step: None,
+            screenshot_open_crop_popup: false,
+            crop_popup_area: None,
         }
     }
 
@@ -534,6 +540,9 @@ impl LumaPrintApp {
 
 impl eframe::App for LumaPrintApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        // One undo step per gesture (slider drag, frame drag, run of wheel steps).
+        self.session
+            .set_undo_gesture(lumaprint_ui_kit::edit_gesture(ctx));
         self.render_ui(ctx);
         let now = ctx.input(|i| i.time);
         self.autosave_settings(now, false);

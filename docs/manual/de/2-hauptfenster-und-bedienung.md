@@ -8,7 +8,7 @@ Der Hauptbildschirm von **LumaPrint** orientiert sich direkt am klaren Workflow 
 
 1. **Hauptmenü & Werkzeugleiste (Oben):**
    - **Bild öffnen / Ordner laden:** Lädt 8/16-Bit TIFF-, PNG- oder JPEG-Dateien in die Originalbildliste.
-   - **Bildbeschnitt (`Crop`):** Öffnet die Beschnitt-Ansicht für das aktuell gewählte Bild (alternativ per **Doppelklick** direkt auf das Bild im Bearbeitungsbereich).
+   - **Bildbeschnitt (`✂`):** Das Symbol über dem Bogen öffnet für den gewählten Rahmen ein Popup mit Bildausschnitt (Zoom, Versatz) und Quellbild-Beschnitt, siehe [Popup *Bildbeschnitt*](3-layout-modi-und-vorlagen.md#popup-bildbeschnitt). Ein **Doppelklick** auf das Bild oder *Bildbeschnitt…* im Kontextmenü des Bilder-Pools öffnet den Quellbild-Beschnitt als eigenes Fenster.
    - **Softproof & Gamut-Warnung:** Schaltet die Live-Papier-Simulation (inkl. Papierweiß und Umgebungslicht `D50` / `D65` / `3200K Galerie`) sowie die Warnmarkierung für nicht druckbare Farben ein/aus.
    - **Probestreifen (`Test-Strip`):** Wählt einen schmalen Bildausschnitt aus, um ihn im 1:1-Originalmaßstab eines großen Ausdrucks kostensparend auf einem kleineren Blatt zu testen.
    - **Durchsuchen / Einstellungen ein-/ausblenden:** Blendet die Originalbildliste oder das rechte Einstellungs-Panel für maximale Vorschaufläche ein oder aus.

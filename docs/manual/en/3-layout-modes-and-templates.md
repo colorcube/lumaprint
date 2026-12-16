@@ -32,6 +32,24 @@ When printing a photo to fit a specific frame or mat opening (such as `8 × 10 i
 5. In **Fill** mode (or when zoomed in), fine-tune the visible crop directly on the sheet:
    - **`Shift + drag`** inside the image pans the visible area within the fixed frame.
    - **`Shift + scroll wheel`** zooms in or out inside the frame.
+6. Instead of the shortcuts, the **Crop** icon (`✂`) in the toolbar above the sheet opens a popup with sliders (see below).
+
+#### The *Crop* popup
+
+![LumaPrint – Crop popup with image section and source crop](images/ui_crop_popup.png)
+
+Click the frame, then click **Crop** (`✂`) in the toolbar above the sheet. A popup opens right below the icon with two parts; clicking anywhere else closes it. Every change shows on the sheet immediately, and one slider drag is undone in a single **Undo** step.
+
+- **Image section** – which part of the photo is visible in the frame. The image itself is not changed.
+  - **Zoom** (`1.0`–`8.0`): enlarges the image inside the frame, same as `Shift + scroll wheel`.
+  - **Pan X / Pan Y** (`-1`–`1`): moves the visible area from the left/top edge (`-1`) through the center (`0`) to the right/bottom edge (`1`), same as `Shift + drag`. Panning only works in the direction in which the image overflows the frame – in **Fit** without zoom, not at all; a hint says so.
+  - **Reset section:** zoom `1.0`, section centered.
+- **Crop source image** – cuts away part of the photo itself, separately per edge (**Left**, **Top**, **Right**, **Bottom**, up to `45 %` each).
+  - The crop applies to **every use** of the image and changes its **aspect ratio**. This is mostly useful in layouts without a fixed frame (e.g. *Standard* with *Image size*, or *Panorama*), where the print size follows the image.
+  - The photo is never distorted.
+  - **Reset crop:** shows the whole image again.
+
+> **Section or crop?** For a photo in a fixed frame the **image section** is almost always enough. The **source crop** is meant to remove distracting edges for good or to set the aspect ratio of the image itself.
 
 ## 2. Panorama (Roll Paper & Banner, p. 26)
 

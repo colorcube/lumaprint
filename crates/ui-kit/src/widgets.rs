@@ -211,3 +211,42 @@ mod tests {
         assert!((mm - 25.4).abs() < 1e-9);
     }
 }
+
+/// Pause between wheel steps (seconds) after which a new wheel gesture starts.
+const WHEEL_GESTURE_GAP_S: f64 = 0.5;
+
+#[derive(Clone, Copy, Default)]
+struct GestureState {
+    id: u64,
+    last_wheel: Option<f64>,
+}
+
+/// The edit gesture in progress this frame, as a number that changes with every new gesture:
+/// a mouse button held (up to and including the frame it is released in) or a run of wheel
+/// steps less than half a second apart. Apps pass this to their engine's undo grouping each
+/// frame, so one slider drag, frame drag or run of wheel steps becomes a single undo step.
+pub fn edit_gesture(ctx: &egui::Context) -> Option<u64> {
+    let key = egui::Id::new("lumaprint_ui_kit::edit_gesture");
+    let (pressed, held, wheel, now) = ctx.input(|i| {
+        (
+            i.pointer.any_pressed(),
+            i.pointer.any_down() || i.pointer.any_released(),
+            i.raw_scroll_delta != egui::Vec2::ZERO,
+            i.time,
+        )
+    });
+    let mut st: GestureState = ctx.data(|d| d.get_temp(key)).unwrap_or_default();
+    let wheel_running = st.last_wheel.is_some_and(|t| now - t < WHEEL_GESTURE_GAP_S);
+    if pressed || (wheel && !wheel_running) {
+        st.id = st.id.wrapping_add(1);
+    }
+    if pressed {
+        st.last_wheel = None;
+    }
+    if wheel {
+        st.last_wheel = Some(now);
+    }
+    let active = held || st.last_wheel.is_some_and(|t| now - t < WHEEL_GESTURE_GAP_S);
+    ctx.data_mut(|d| d.insert_temp(key, st));
+    active.then_some(st.id)
+}

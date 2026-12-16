@@ -2,6 +2,9 @@
 
 use crate::*;
 
+/// Number of screenshot scenes per language.
+const SCREENSHOT_SCENES: u8 = 8;
+
 impl LumaPrintApp {
     /// Starts the automated documentation screenshot sequence (`--generate-screenshots`).
     pub fn enable_screenshot_mode(&mut self) {
@@ -10,12 +13,12 @@ impl LumaPrintApp {
     }
 
     pub(crate) fn configure_screenshot_scene(&mut self, idx: u8) {
-        let lang = if idx < 7 {
+        let lang = if idx < SCREENSHOT_SCENES {
             lumaprint_i18n::Language::English
         } else {
             lumaprint_i18n::Language::German
         };
-        let scene = idx % 7;
+        let scene = idx % SCREENSHOT_SCENES;
 
         let find_ids = |doc: &PrintJobDocument, needle: &str| -> Vec<u64> {
             doc.images
@@ -295,7 +298,7 @@ impl LumaPrintApp {
             self.slot_selected = false;
             self.forced_dock_open = Some(&["color"]);
             self.dirty_preview = true;
-        } else if scene == 6 {
+        } else if scene == 6 || scene == 7 {
             let col_h_id = find_ids(&self.session.doc, "IMG_7681")
                 .first()
                 .copied()
@@ -351,6 +354,24 @@ impl LumaPrintApp {
             self.session.doc.show_slot_guides = false;
             self.slot_selected = false;
             self.forced_dock_open = Some(&["layout"]);
+            if scene == 7 {
+                // Crop popup: frame selected, slightly zoomed in, popup open.
+                if let Some(img) = self.session.doc.images.iter().find(|i| i.id == col_h_id) {
+                    let mut crop = img.crop;
+                    crop.slot_zoom = 1.3;
+                    crop.pan_y = -0.4;
+                    let _ = self.session.execute(EngineCommand::SetImageCrop {
+                        image_id: col_h_id,
+                        crop,
+                    });
+                }
+                let _ = self.session.execute(EngineCommand::SelectSlot {
+                    page_index: 0,
+                    slot_index: 0,
+                });
+                self.slot_selected = true;
+                self.screenshot_open_crop_popup = true;
+            }
             self.dirty_preview = true;
         }
     }
@@ -361,7 +382,7 @@ impl LumaPrintApp {
         };
         let idx = step / 4;
         let sub = step % 4;
-        if idx >= 14 {
+        if idx >= 2 * SCREENSHOT_SCENES {
             self.screenshot_step = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
@@ -394,20 +415,39 @@ impl LumaPrintApp {
             }
             _ => {
                 if let Some(img) = shot {
-                    let lang_dir = if idx < 7 { "en" } else { "de" };
-                    let filename = match idx % 7 {
+                    let lang_dir = if idx < SCREENSHOT_SCENES { "en" } else { "de" };
+                    let scene = idx % SCREENSHOT_SCENES;
+                    // The crop popup is shown as a detail: strip and popup only.
+                    let img = match (scene, self.crop_popup_area) {
+                        (7, Some(area)) => {
+                            let ppp = ctx.pixels_per_point();
+                            let screen = Rect::from_min_size(
+                                Pos2::ZERO,
+                                Vec2::new(img.width() as f32, img.height() as f32) / ppp,
+                            );
+                            let area = Rect::from_min_max(
+                                area.min - Vec2::new(8.0, 0.0),
+                                area.max + Vec2::new(0.0, 16.0),
+                            )
+                            .intersect(screen);
+                            std::sync::Arc::new(img.region(&area, Some(ppp)))
+                        }
+                        _ => img,
+                    };
+                    let filename = match scene {
                         0 => "ui_overview_standard.png",
                         1 => "ui_layout_template.png",
                         2 => "ui_layout_gallery_wrap.png",
                         3 => "ui_layout_gang.png",
                         4 => "ui_color_softproof.png",
                         5 => "ui_color_abw.png",
-                        _ => "ui_layout_standard_frame.png",
+                        6 => "ui_layout_standard_frame.png",
+                        _ => "ui_crop_popup.png",
                     };
                     let path = format!("docs/manual/{lang_dir}/images/{filename}");
                     save_color_image_png(&img, Path::new(&path));
                     let next_idx = idx + 1;
-                    if next_idx >= 14 {
+                    if next_idx >= 2 * SCREENSHOT_SCENES {
                         self.screenshot_step = None;
                         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                     } else {

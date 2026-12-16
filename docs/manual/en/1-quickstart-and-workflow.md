@@ -57,7 +57,7 @@ lumaprint ~/Photos/FineArt_01.tif ~/Photos/FineArt_02.tif
    - **Gallery:** Canvas stretcher frame with mirrored or shaded wrap borders.
    - **Panorama:** Roll paper / banner print.
    - **Gang:** Automatic space-saving nesting of multiple print sizes.
-2. Use the frameless icon strip directly above the sheet to switch between **Fit** (`Bild einpassen`) and **Fill** (`Fläche ausfüllen`), open the **Crop** modal (`✂`), or rotate/flip the image.
+2. Use the frameless icon strip directly above the sheet to switch between **Fit** (`Bild einpassen`) and **Fill** (`Fläche ausfüllen`), open the **Crop** popup (`✂`: zoom, section and crop), or rotate/flip the image.
 
 ### Step 4: Configure Color Management, Softproof & Print (`3. Color settings` & Footer)
 
