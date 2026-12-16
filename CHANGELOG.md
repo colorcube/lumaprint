@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixes & Improvements
+- **German wording:** *Lineale anzeigen* (instead of *Zeige Lineal*), *90° nach links/rechts drehen*, and the UI size options in lower case (*90 % (kompakt)*), matching LumaZine.
+
+### Internal
+- `lumaprint-i18n`: applications built on the LumaPrint crates register their own German table (`set_app_translations`); shared texts are translated once by LumaPrint. `tr_literals` is shared for translation tests. LumaZine now uses `lumaprint_i18n::tr!`.
+- Soft proof toolbar controls and *View* menu entries moved to `lumaprint-ui-kit` (`softproof_toolbar`, `softproof_menu_entries`) and shared with LumaZine.
+
 ## 0.1.5 – 2026-12-16
 
 ### Fixes & Improvements

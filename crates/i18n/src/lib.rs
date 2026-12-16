@@ -76,11 +76,35 @@ fn german() -> &'static HashMap<&'static str, &'static str> {
     MAP.get_or_init(|| de::TABLES.iter().flat_map(|t| t.iter().copied()).collect())
 }
 
+/// German translations registered by the application, see [`set_app_translations`].
+static APP_GERMAN: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
+
+/// Registers the German translations of an application built on the LumaPrint crates
+/// (e.g. LumaZine), for texts that the LumaPrint tables do not contain. Call once at startup;
+/// later calls are ignored. Texts in both tables use the LumaPrint translation.
+pub fn set_app_translations(german: &'static [(&'static str, &'static str)]) {
+    let _ = APP_GERMAN.set(german.iter().copied().collect());
+}
+
+/// The German translation of `english` from the LumaPrint tables or the application table.
+#[must_use]
+pub fn german_translation(english: &str) -> Option<&'static str> {
+    german_translation_in_lumaprint(english)
+        .or_else(|| APP_GERMAN.get().and_then(|m| m.get(english).copied()))
+}
+
+/// The German translation of `english` from the LumaPrint tables only (for an application's
+/// translation test: app entries that LumaPrint already translates are redundant).
+#[must_use]
+pub fn german_translation_in_lumaprint(english: &str) -> Option<&'static str> {
+    german().get(english).copied()
+}
+
 /// `english` in the current language (English if no translation exists).
 pub fn tr(english: &'static str) -> &'static str {
     match language() {
         Language::English => english,
-        Language::German => german().get(english).copied().unwrap_or(english),
+        Language::German => german_translation(english).unwrap_or(english),
     }
 }
 
@@ -88,10 +112,49 @@ pub fn tr(english: &'static str) -> &'static str {
 pub fn tr_dyn(english: &str) -> String {
     match language() {
         Language::English => english.to_string(),
-        Language::German => german()
-            .get(english)
-            .map_or_else(|| english.to_string(), |s| (*s).to_string()),
+        Language::German => {
+            german_translation(english).map_or_else(|| english.to_string(), str::to_string)
+        }
     }
+}
+
+/// The text of every `tr!("…")` in Rust source `src` (escape sequences resolved), for tests
+/// that check that every UI text is translated.
+#[must_use]
+pub fn tr_literals(src: &str) -> Vec<String> {
+    let mut texts = Vec::new();
+    let mut rest = src;
+    while let Some(pos) = rest.find("tr!(") {
+        // rustfmt may put the text on the next line: `tr!(\n    "…"`.
+        rest = rest[pos + 4..].trim_start();
+        let Some(after_quote) = rest.strip_prefix('"') else {
+            continue;
+        };
+        rest = after_quote;
+        let mut text = String::new();
+        let mut chars = rest.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => break,
+                '\\' => match chars.next() {
+                    Some('n') => text.push('\n'),
+                    Some('\n') => {
+                        // Line continuation: skip the leading whitespace of the next line.
+                        let skipped: String =
+                            chars.clone().take_while(|c| c.is_whitespace()).collect();
+                        for _ in skipped.chars() {
+                            chars.next();
+                        }
+                    }
+                    Some(other) => text.push(other),
+                    None => break,
+                },
+                _ => text.push(c),
+            }
+        }
+        texts.push(text);
+    }
+    texts
 }
 
 /// Replaces `{name}` placeholders in `template`.
@@ -287,41 +350,8 @@ mod tests {
         }
     }
 
-    /// The text of every `tr!("…")` in `src` (escape sequences resolved).
     fn tr_texts(src: &str) -> Vec<String> {
-        let mut texts = Vec::new();
-        let mut rest = src;
-        while let Some(pos) = rest.find("tr!(") {
-            // rustfmt may put the text on the next line: `tr!(\n    "…"`.
-            rest = rest[pos + 4..].trim_start();
-            let Some(after_quote) = rest.strip_prefix('"') else {
-                continue;
-            };
-            rest = after_quote;
-            let mut text = String::new();
-            let mut chars = rest.chars();
-            while let Some(c) = chars.next() {
-                match c {
-                    '"' => break,
-                    '\\' => match chars.next() {
-                        Some('n') => text.push('\n'),
-                        Some('\n') => {
-                            // Line continuation: skip the leading whitespace of the next line.
-                            let skipped: String =
-                                chars.clone().take_while(|c| c.is_whitespace()).collect();
-                            for _ in skipped.chars() {
-                                chars.next();
-                            }
-                        }
-                        Some(other) => text.push(other),
-                        None => break,
-                    },
-                    _ => text.push(c),
-                }
-            }
-            texts.push(text);
-        }
-        texts
+        tr_literals(src)
     }
 
     /// Every `tr!("…")` text in the workspace sources needs a German translation.

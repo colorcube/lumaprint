@@ -16,7 +16,7 @@ use egui::{
     Color32, ColorImage, Context, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke,
     StrokeKind, TextureHandle, TextureOptions, Ui, Vec2,
 };
-use lumaprint_cms::{RenderingIntent, ViewingLight, WorkingColorSpace};
+use lumaprint_cms::{RenderingIntent, WorkingColorSpace};
 use lumaprint_color::{ABW_WHEEL_RANGE, AbwHighlightShift, AbwMidtone, AbwTonePreset, Rgb8};
 use lumaprint_doc::{
     CanvasBackdropTone, CanvasViewMode, CenteringMode, ColorManagementMode, CropSpec,
@@ -49,8 +49,8 @@ use lumaprint_ui_kit::{
     format_size_in_unit, image_action_strip, image_action_strip_frame, image_pool,
     image_section_controls, left_dock, locale_drag, locale_slider, measure_tab_width,
     menu_checkbox_with_shortcut, menu_radio_with_shortcut, page_card_size, paint_add_card,
-    paint_page_card, right_dock_header, rulers_toggle, slot_guides_toggle,
-    sync_wayland_display_space, truncate_label, undo_redo_button, unit_suffix,
+    paint_page_card, right_dock_header, rulers_toggle, slot_guides_toggle, softproof_menu_entries,
+    softproof_toolbar, sync_wayland_display_space, truncate_label, undo_redo_button, unit_suffix,
 };
 pub use lumaprint_ui_kit::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,

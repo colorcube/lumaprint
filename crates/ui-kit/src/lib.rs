@@ -22,6 +22,7 @@ pub mod handles;
 pub mod image_section;
 pub mod page_cards;
 pub mod pool;
+pub mod softproof;
 pub mod theme;
 pub mod toolbar;
 pub mod widgets;
@@ -44,6 +45,7 @@ pub use page_cards::{
 pub use pool::{
     PLACED_GREEN, PoolAction, PoolConfig, PoolEntry, PoolOutput, image_pool, truncate_label,
 };
+pub use softproof::{softproof_menu_entries, softproof_toolbar};
 pub use theme::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
     parse_kde_globals_tokens,

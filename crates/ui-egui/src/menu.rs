@@ -151,40 +151,7 @@ impl LumaPrintApp {
 
                         ui.separator();
                         let mut sp = self.session.doc.color.softproof;
-                        let mut sp_changed = false;
-                        if menu_checkbox_with_shortcut(
-                            ui,
-                            true,
-                            &mut sp.enabled,
-                            tr!("👁 Soft proof"),
-                            "Ctrl+Shift+S",
-                        )
-                        .changed()
-                        {
-                            sp_changed = true;
-                        }
-                        if menu_checkbox_with_shortcut(
-                            ui,
-                            sp.enabled,
-                            &mut sp.simulate_paper_white,
-                            tr!("Simulate paper white"),
-                            "Ctrl+Shift+W",
-                        )
-                        .changed()
-                        {
-                            sp_changed = true;
-                        }
-                        if menu_checkbox_with_shortcut(
-                            ui,
-                            true,
-                            &mut sp.gamut_warning,
-                            tr!("⚠ Gamut warning"),
-                            "Ctrl+Shift+G",
-                        )
-                        .changed()
-                        {
-                            sp_changed = true;
-                        }
+                        let sp_changed = softproof_menu_entries(ui, &mut sp);
                         if sp_changed {
                             self.exec(EngineCommand::SetSoftproof(sp));
                         }
@@ -476,49 +443,7 @@ impl LumaPrintApp {
 
                     // Global Softproof & Gamut Warning
                     let mut sp = self.session.doc.color.softproof;
-                    let mut sp_changed = false;
-                    if ui
-                        .selectable_label(sp.enabled, tr!("👁 Soft proof"))
-                        .on_hover_text(tr!(
-                            "Simulates the selected paper ICC profile on screen (Ctrl+Shift+S)"
-                        ))
-                        .clicked()
-                    {
-                        sp.enabled = !sp.enabled;
-                        sp_changed = true;
-                    }
-                    if sp.enabled {
-                        if ui
-                            .checkbox(&mut sp.simulate_paper_white, tr!("Paper white"))
-                            .on_hover_text(tr!("Simulate paper white (Ctrl+Shift+W)"))
-                            .changed()
-                        {
-                            sp_changed = true;
-                        }
-                        egui::ComboBox::from_id_salt("viewing_light_combo")
-                            .selected_text(sp.viewing_light.label())
-                            .width(150.0)
-                            .show_ui(ui, |ui| {
-                                for vl in ViewingLight::ALL {
-                                    if ui
-                                        .selectable_value(&mut sp.viewing_light, vl, vl.label())
-                                        .changed()
-                                    {
-                                        sp_changed = true;
-                                    }
-                                }
-                            });
-                    }
-                    if ui
-                        .selectable_label(sp.gamut_warning, tr!("⚠ Gamut warning"))
-                        .on_hover_text(tr!(
-                            "Highlights colors that cannot be printed (Ctrl+Shift+G)"
-                        ))
-                        .clicked()
-                    {
-                        sp.gamut_warning = !sp.gamut_warning;
-                        sp_changed = true;
-                    }
+                    let sp_changed = softproof_toolbar(ui, &mut sp);
                     if sp_changed {
                         self.exec(EngineCommand::SetSoftproof(sp));
                     }
