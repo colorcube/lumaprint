@@ -1401,6 +1401,8 @@ pub struct PersistentSettings {
     pub ui_scale: Option<f32>,
     /// UI language code (`"en"`, `"de"`); `None` follows the system locale.
     pub language: Option<String>,
+    /// Screen calibration for the real-size zoom: physical screen pixels per millimeter.
+    pub screen_pixels_per_mm: Option<f32>,
 }
 
 impl Default for PersistentSettings {
@@ -1430,6 +1432,7 @@ impl PersistentSettings {
             ui_theme: None,
             ui_scale: None,
             language: None,
+            screen_pixels_per_mm: None,
         }
     }
 

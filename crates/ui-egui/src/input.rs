@@ -164,10 +164,18 @@ impl LumaPrintApp {
             self.exec(EngineCommand::SetSoftproof(sp));
         }
 
-        if zoom_reset {
-            self.zoom = 1.0;
-        } else if zoom_delta.abs() > 0.001 {
-            self.zoom = (self.zoom + zoom_delta).clamp(0.4, 2.5);
+        if self.session.doc.canvas_view_mode == CanvasViewMode::AllPagesOverview {
+            if zoom_reset {
+                self.overview_zoom = 1.0;
+            } else if zoom_delta.abs() > 0.001 {
+                self.overview_zoom = (self.overview_zoom + zoom_delta).clamp(0.4, 2.5);
+            }
+        } else if zoom_reset {
+            self.view.fit();
+        } else if zoom_delta > 0.001 {
+            self.view.zoom_in();
+        } else if zoom_delta < -0.001 {
+            self.view.zoom_out();
         }
         if do_undo && self.session.can_undo() {
             self.exec(EngineCommand::Undo);

@@ -58,7 +58,11 @@ impl LumaPrintApp {
             .max(25.4);
         let max_tex_side =
             (ctx.input(|i| i.max_texture_side).saturating_sub(32)).clamp(1024, 4096) as f64;
-        let target_long_px = (1800.0 * f64::from(self.zoom.max(1.0)))
+        let rel_zoom = match self.session.doc.canvas_view_mode {
+            CanvasViewMode::SinglePage => self.view.relative_to_fit(),
+            CanvasViewMode::AllPagesOverview => self.overview_zoom,
+        };
+        let target_long_px = (1800.0 * f64::from(rel_zoom.max(1.0)))
             .clamp(1600.0, 2800.0)
             .min(max_tex_side);
         let preview_dpi = ((target_long_px * 25.4 / long_mm).floor() as u32).clamp(72, 600);
@@ -147,11 +151,14 @@ impl LumaPrintApp {
                         .or(self.last_drag_pos)
                         .is_some_and(|p| self.last_canvas_rect.contains(p))
                 });
-                if pointer_in_canvas {
+                // (The single sheet zooms and pans through `self.view`, see `draw_single_page_canvas`.)
+                let overview =
+                    self.session.doc.canvas_view_mode == CanvasViewMode::AllPagesOverview;
+                if pointer_in_canvas && overview {
                     ctx.input(|i| {
                         let z_delta = i.zoom_delta();
                         if (z_delta - 1.0).abs() > 0.001 {
-                            self.zoom = (self.zoom * z_delta).clamp(0.4, 2.5);
+                            self.overview_zoom = (self.overview_zoom * z_delta).clamp(0.4, 2.5);
                         } else if (i.modifiers.ctrl || i.modifiers.command) && !i.modifiers.shift {
                             let sy = if i.raw_scroll_delta.y.abs() > 0.01 {
                                 i.raw_scroll_delta.y
@@ -160,7 +167,7 @@ impl LumaPrintApp {
                             };
                             if sy.abs() > 0.01 {
                                 let factor = if sy > 0.0 { 1.12 } else { 1.0 / 1.12 };
-                                self.zoom = (self.zoom * factor).clamp(0.4, 2.5);
+                                self.overview_zoom = (self.overview_zoom * factor).clamp(0.4, 2.5);
                             }
                         }
                     });
@@ -350,15 +357,11 @@ impl LumaPrintApp {
         let pw_mm = solved.paper_size_mm.width_mm.max(10.0) as f32;
         let ph_mm = solved.paper_size_mm.height_mm.max(10.0) as f32;
 
-        let margin_px = 34.0;
-        let max_w = (avail.width() - margin_px * 2.0).max(80.0);
-        let max_h = (avail.height() - margin_px * 2.0).max(80.0);
-        let base_scale = (max_w / pw_mm).min(max_h / ph_mm);
-        let scale = base_scale * self.zoom;
-
-        let sheet_w = pw_mm * scale;
-        let sheet_h = ph_mm * scale;
-        let sheet_rect = Rect::from_center_size(avail.center(), Vec2::new(sheet_w, sheet_h));
+        // Fit (default) or real size; a sheet larger than the canvas pans (wheel, middle drag).
+        let (sheet_rect, scale) = self.view.layout(avail, Vec2::new(pw_mm, ph_mm), 34.0);
+        if self.view.handle_input(ui) {
+            ui.ctx().request_repaint();
+        }
 
         // Background click on the Bogen / Canvas (outside any occupied image) deselects the current image
         let bg_resp = ui.interact(
@@ -466,7 +469,7 @@ impl LumaPrintApp {
             .show(ui, |ui| {
                 ui.add_space(12.0);
                 let avail_w = (ui.available_width() - 24.0).max(260.0);
-                let target_col_w = (320.0 * self.zoom).clamp(180.0, 680.0);
+                let target_col_w = (320.0 * self.overview_zoom).clamp(180.0, 680.0);
                 let cols = ((avail_w / target_col_w).floor() as usize).clamp(1, 5);
                 let card_w = ((avail_w - ((cols.saturating_sub(1)) as f32) * 18.0) / (cols as f32))
                     .clamp(160.0, 720.0);

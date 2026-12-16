@@ -26,6 +26,7 @@ pub mod softproof;
 pub mod theme;
 pub mod toolbar;
 pub mod widgets;
+pub mod zoom;
 
 pub use display::{build_thumbnail_color_image, sync_wayland_display_space};
 pub use dock::{
@@ -63,4 +64,9 @@ pub use widgets::{
     add_length_drag, add_length_drag_enabled, add_length_slider, edit_gesture, fmt_mm,
     format_size_in_unit, locale_drag, locale_slider, menu_checkbox_with_shortcut,
     menu_radio_with_shortcut, parse_decimal, unit_suffix,
+};
+pub use zoom::{
+    CanvasView, CanvasZoom, DetectedScreen, NOMINAL_POINTS_PER_MM, ScreenScale, ZOOM_MAX, ZOOM_MIN,
+    ZOOM_PRESETS, detect_screen, screen_calibration_controls, screen_calibration_window,
+    zoom_combo, zoom_menu_entries,
 };

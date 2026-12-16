@@ -41,17 +41,18 @@ use lumaprint_layout::{
     resolve_paper_and_printable_area,
 };
 use lumaprint_ui_kit::{
-    DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel, DockSide, IMAGE_ACTION_STRIP_HEIGHT,
-    ImageAction, ImageActionState, ImageSection, PAGE_CARD_SPACING, PageCard, PoolAction,
-    PoolConfig, PoolEntry, ResizeHandle, RightDockTab, add_length_drag, add_length_drag_enabled,
-    bottom_dock, build_thumbnail_color_image, card_frame, dock_section, draw_dashed_rect,
-    draw_frame_guide, draw_resize_handles, draw_selection_frame, draw_sheet_rulers, fmt_mm,
-    format_size_in_unit, frame_align_controls, frame_align_menu, image_action_strip,
-    image_action_strip_frame, image_pool, image_section_controls, left_dock, locale_drag,
-    locale_slider, measure_tab_width, menu_checkbox_with_shortcut, menu_radio_with_shortcut,
-    page_card_size, paint_add_card, paint_page_card, right_dock_header, rulers_toggle,
-    slot_guides_toggle, softproof_menu_entries, softproof_toolbar, sync_wayland_display_space,
-    truncate_label, undo_redo_button, unit_suffix,
+    CanvasView, DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel, DockSide,
+    IMAGE_ACTION_STRIP_HEIGHT, ImageAction, ImageActionState, ImageSection, PAGE_CARD_SPACING,
+    PageCard, PoolAction, PoolConfig, PoolEntry, ResizeHandle, RightDockTab, ScreenScale,
+    add_length_drag, add_length_drag_enabled, bottom_dock, build_thumbnail_color_image, card_frame,
+    dock_section, draw_dashed_rect, draw_frame_guide, draw_resize_handles, draw_selection_frame,
+    draw_sheet_rulers, fmt_mm, format_size_in_unit, frame_align_controls, frame_align_menu,
+    image_action_strip, image_action_strip_frame, image_pool, image_section_controls, left_dock,
+    locale_drag, locale_slider, measure_tab_width, menu_checkbox_with_shortcut,
+    menu_radio_with_shortcut, page_card_size, paint_add_card, paint_page_card, right_dock_header,
+    rulers_toggle, screen_calibration_window, slot_guides_toggle, softproof_menu_entries,
+    softproof_toolbar, sync_wayland_display_space, truncate_label, undo_redo_button, unit_suffix,
+    zoom_combo, zoom_menu_entries,
 };
 pub use lumaprint_ui_kit::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
@@ -212,7 +213,13 @@ pub struct LumaPrintApp {
     cached_solved: Option<SolvedPageLayout>,
     cached_all_solved: Vec<SolvedPageLayout>,
     dirty_preview: bool,
-    pub zoom: f32,
+    /// Zoom of the all-sheets overview (card size, relative).
+    pub overview_zoom: f32,
+    /// Zoom and pan of the single-sheet canvas (Fit or real size).
+    pub view: CanvasView,
+    /// Screen scale for the real-size zoom (monitor size from EDID, manual calibration).
+    screen: ScreenScale,
+    show_screen_calibration: bool,
     pub show_crop_modal: bool,
     pub show_template_builder_modal: bool,
     pub show_about_modal: bool,
@@ -286,7 +293,10 @@ impl LumaPrintApp {
             cached_solved: None,
             cached_all_solved: Vec::new(),
             dirty_preview: true,
-            zoom: 1.0,
+            overview_zoom: 1.0,
+            view: CanvasView::default(),
+            screen: ScreenScale::default(),
+            show_screen_calibration: false,
             show_crop_modal: false,
             show_template_builder_modal: false,
             show_about_modal: false,
@@ -363,6 +373,7 @@ impl LumaPrintApp {
                 if let Some(scale) = settings.ui_scale {
                     self.ui_scale = scale.clamp(0.5, 3.0);
                 }
+                self.screen.calibration = settings.screen_pixels_per_mm;
                 self.language = settings
                     .language
                     .as_deref()
@@ -396,6 +407,7 @@ impl LumaPrintApp {
         let mut settings = self.session.persistent_settings();
         settings.ui_theme = Some(self.theme_kind.settings_key());
         settings.ui_scale = Some(self.ui_scale);
+        settings.screen_pixels_per_mm = self.screen.calibration;
         settings.language = self.language.map(|l| l.code().to_string());
         settings
     }
@@ -547,6 +559,8 @@ impl eframe::App for LumaPrintApp {
         // One undo step per gesture (slider drag, frame drag, run of wheel steps).
         self.session
             .set_undo_gesture(lumaprint_ui_kit::edit_gesture(ctx));
+        self.screen.refresh(ctx);
+        self.view.points_per_mm = self.screen.points_per_mm(ctx.pixels_per_point());
         self.render_ui(ctx);
         let now = ctx.input(|i| i.time);
         self.autosave_settings(now, false);

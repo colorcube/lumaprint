@@ -3,11 +3,13 @@
 ## Unreleased
 
 ### Fixes & Improvements
+- **Zoom in real size:** New zoom box in the toolbar (before the soft proof): *Fit* (default) or `25 %`–`600 %` of the real paper size – at `100 %` an A5 sheet on screen is as large as a real A5 sheet. `Ctrl + wheel` zooms around the pointer, `Ctrl++` / `Ctrl+-` step through the levels, `Ctrl+0` fits; a sheet larger than the window moves with the wheel or the middle mouse button. The screen size is read from the monitor's EDID (Linux); *Settings → Calibrate screen…* measures it exactly with a ruler and is saved with the settings. Manual section added.
 - **Image position in the frame:** New *Position in the frame* icon above the canvas (and entry in the image's context menu) with a 3 × 3 picker: a fitted image that does not fill its frame can sit at an edge or corner (e.g. on the top grid line) instead of always in the middle. Shared with LumaZine through `lumaprint_geom::FrameAlign`. Manual section with screenshot; the other screenshots show the new icon.
 - **German wording:** *Lineale anzeigen* (instead of *Zeige Lineal*), *90° nach links/rechts drehen*, and the UI size options in lower case (*90 % (kompakt)*), matching LumaZine.
 
 ### Internal
 - `lumaprint-i18n`: applications built on the LumaPrint crates register their own German table (`set_app_translations`); shared texts are translated once by LumaPrint. `tr_literals` is shared for translation tests. LumaZine now uses `lumaprint_i18n::tr!`.
+- Canvas zoom (`CanvasView`, `zoom_combo`, `zoom_menu_entries`), monitor size from EDID (`ScreenScale`, `detect_screen`) and the calibration window live in `lumaprint-ui-kit` and are shared with LumaZine. `PersistentSettings` gained `screen_pixels_per_mm`.
 - Soft proof toolbar controls and *View* menu entries moved to `lumaprint-ui-kit` (`softproof_toolbar`, `softproof_menu_entries`) and shared with LumaZine.
 
 ## 0.1.5 – 2026-12-16

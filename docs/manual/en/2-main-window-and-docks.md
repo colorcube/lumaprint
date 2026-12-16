@@ -9,6 +9,7 @@ The main window of **LumaPrint** is modeled directly after the clear workflow of
 1. **Main Menu & Toolbar (Top):**
    - **Add images or folders:** Loads 8/16-bit TIFF, PNG, or JPEG files into the image pool.
    - **Crop (`✂`):** The icon above the sheet opens a popup for the selected frame with the image section (zoom, pan) and the source crop, see [The *Crop* popup](3-layout-modes-and-templates.md#the-crop-popup). A **double-click** on the image or *Crop image…* in the image pool's context menu opens the source crop as a separate window.
+   - **Zoom (`Fit (43 %)` / `100 %`):** The zoom box before the soft proof shows the sheet either fitted to the window (**Fit**, default) or at a factor of its real size: at **`100 %`** an A5 sheet on screen is exactly as large as a real A5 sheet. See [Zoom and actual size](#zoom-and-actual-size).
    - **Soft proof & Gamut warning (`👁 Soft proof` / `⚠ Gamut warning`):** Toggles live paper simulation (including `Paper white` and viewing light temperature `D50` / `D65` / `3200K`) as well as the warning overlay for non-printable colors.
    - **Test strip (`Print a 1:1 section`):** Selects a narrow strip of the image to test-print at the exact 1:1 original scale of a large print on a smaller sheet to save paper.
    - **Show/hide docks (`F8` / `F9` / `F10`):** Collapses or expands the image pool, sheet list, or the right-hand print settings dock for maximum preview space.
@@ -31,6 +32,13 @@ The main window of **LumaPrint** is modeled directly after the clear workflow of
    - **Paper size & Effective resolution (`ppi`):** Shows the resulting print resolution of the scaled image on the paper in real time.
    - **Sheet navigation (`< 1 / N >`), Range, Copies & `🖨 Print` button.**
 
+## Zoom and actual size
+
+- **Zoom box in the toolbar:** *Fit* (default: the whole sheet fits the window) or `25 %` to `600 %` of the real paper size. `100 %` shows the paper in its actual size.
+- **`Ctrl + scroll wheel`** (or a touchpad pinch) zooms around the mouse pointer; **`Ctrl++` / `Ctrl+-`** step through the zoom levels, **`Ctrl+0`** returns to *Fit*. The same entries are in the *View* menu.
+- When the sheet is larger than the window, the **scroll wheel** (on a touchpad also sideways) or dragging with the **middle mouse button** moves it. `Shift + scroll wheel` over an image keeps zooming inside the frame.
+- **Screen size:** LumaPrint reads the size of the monitor from its EDID data (Linux). If several monitors have the same resolution but different sizes, it uses their average. For an exact `100 %`, open *Settings → 📏 Calibrate screen…*, measure the 100 mm bar with a ruler and enter the measured length; *Reset* returns to the size the monitor reports. The calibration is saved with the settings.
+
 ## Removing Images with `Del`
 
 - If an image slot is selected on the sheet, pressing `Del` removes the image from that slot while keeping it in the image pool.
@@ -43,7 +51,7 @@ LumaPrint automatically saves all settings on exit — and continuously about on
 
 - Printer, Media type, Paper size, Paper source, Print quality, and *Detailed settings* (Overcoat, etc.)
 - Color settings (Color mode, ICC profile, Rendering intent, BPC, ABW controls, Output sharpening) and export settings
-- View preferences (Unit of measurement, rulers, dock positions, background color) as well as UI theme and font scaling
+- View preferences (Unit of measurement, rulers, dock positions, background color, screen calibration) as well as UI theme and font scaling
 - Presets, custom media, custom paper and canvas sizes, templates, ABW toning presets, and custom frame colors
 
 Images, sheets, and sheet layouts belong to the current print job and are not persisted across restarts. If the previously saved printer is no longer available, the system default printer is used. If a corrupted settings file is encountered at startup, it is backed up as `settings.json.bak` and LumaPrint starts with default values.

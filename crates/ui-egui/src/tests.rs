@@ -88,7 +88,7 @@ fn ctrl_plus_minus_zooms_canvas_without_scaling_gui() {
         app.render_ui(ctx);
     });
     assert!(!ctx.options(|opt| opt.zoom_with_keyboard));
-    assert!((app.zoom - 1.0).abs() < 1e-4);
+    assert_eq!(app.view.zoom, lumaprint_ui_kit::CanvasZoom::Fit);
 
     // Press Ctrl + Plus -> canvas zoom increases, GUI zoom_factor stays 1.0
     let mut input_plus = egui::RawInput::default();
@@ -106,10 +106,14 @@ fn ctrl_plus_minus_zooms_canvas_without_scaling_gui() {
     let _ = ctx.run(input_plus, |ctx| {
         app.render_ui(ctx);
     });
-    assert!((app.zoom - 1.15).abs() < 1e-4);
+    let zoomed_in = app.view.real_factor();
+    assert!(matches!(
+        app.view.zoom,
+        lumaprint_ui_kit::CanvasZoom::Real(_)
+    ));
     assert!((ctx.zoom_factor() - 1.0).abs() < 1e-4);
 
-    // Press Ctrl + Minus -> canvas zoom decreases back to 1.0
+    // Press Ctrl + Minus -> canvas zoom decreases one step
     let mut input_minus = egui::RawInput::default();
     input_minus.modifiers.ctrl = true;
     input_minus.events.push(egui::Event::Key {
@@ -125,7 +129,7 @@ fn ctrl_plus_minus_zooms_canvas_without_scaling_gui() {
     let _ = ctx.run(input_minus, |ctx| {
         app.render_ui(ctx);
     });
-    assert!((app.zoom - 1.0).abs() < 1e-4);
+    assert!(app.view.real_factor() < zoomed_in);
     assert!((ctx.zoom_factor() - 1.0).abs() < 1e-4);
 }
 
@@ -159,9 +163,9 @@ fn ctrl_wheel_and_shift_wheel_and_fit_fill_flip_work_cleanly() {
         app.render_ui(ctx);
     });
     assert!(
-        app.zoom > 1.01,
-        "expected Ctrl+Wheel to increase app.zoom, got {}",
-        app.zoom
+        app.view.relative_to_fit() > 1.01,
+        "expected Ctrl+Wheel to zoom in, got {}",
+        app.view.relative_to_fit()
     );
 
     // 2. Shift + Mouse Wheel over occupied slot -> zooms image in slot (crop.slot_zoom)

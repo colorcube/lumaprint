@@ -157,26 +157,8 @@ impl LumaPrintApp {
                         }
 
                         ui.separator();
-                        if ui
-                            .add(egui::Button::new(tr!("🔍+ Zoom in")).shortcut_text("Ctrl++"))
-                            .clicked()
-                        {
-                            self.zoom = (self.zoom + 0.15).min(2.5);
-                            ui.close_menu();
-                        }
-                        if ui
-                            .add(egui::Button::new(tr!("🔍− Zoom out")).shortcut_text("Ctrl+-"))
-                            .clicked()
-                        {
-                            self.zoom = (self.zoom - 0.15).max(0.4);
-                            ui.close_menu();
-                        }
-                        if ui
-                            .add(egui::Button::new(tr!("🔍 Reset zoom")).shortcut_text("Ctrl+0"))
-                            .clicked()
-                        {
-                            self.zoom = 1.0;
-                            ui.close_menu();
+                        if self.session.doc.canvas_view_mode == CanvasViewMode::SinglePage {
+                            zoom_menu_entries(ui, &mut self.view);
                         }
                     });
 
@@ -277,6 +259,10 @@ impl LumaPrintApp {
                                 }
                             }
                         });
+                        if ui.button(tr!("📏 Calibrate screen…")).clicked() {
+                            self.show_screen_calibration = true;
+                            ui.close_menu();
+                        }
                         ui.separator();
                         ui.menu_button(tr!("Arrange docks"), |ui| {
                             ui.spacing_mut().item_spacing = Vec2::new(8.0, 5.0);
@@ -441,6 +427,12 @@ impl LumaPrintApp {
 
                     ui.separator();
 
+                    // Zoom (single sheet: Fit or real size)
+                    if self.session.doc.canvas_view_mode == CanvasViewMode::SinglePage {
+                        zoom_combo(ui, &mut self.view);
+                        ui.separator();
+                    }
+
                     // Global Softproof & Gamut Warning
                     let mut sp = self.session.doc.color.softproof;
                     let sp_changed = softproof_toolbar(ui, &mut sp);
@@ -452,6 +444,11 @@ impl LumaPrintApp {
     }
 
     pub(crate) fn draw_modals(&mut self, ctx: &Context) {
+        if self.show_screen_calibration {
+            let t = self.tokens;
+            screen_calibration_window(ctx, &t, &mut self.show_screen_calibration, &mut self.screen);
+        }
+
         // 1. Bildbeschnitt (Crop) Modal (EPL manual p. 15, 43)
         if self.show_crop_modal {
             let mut open = self.show_crop_modal;
