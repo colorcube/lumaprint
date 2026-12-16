@@ -7,6 +7,7 @@
 | Layer | Crate(s) | Responsibility |
 | :---: | :--- | :--- |
 | **L0** | `lumaprint-geom` | Physical units of measurement (`Mm`, `Inch`, `Pt`, `DpiGrid` for 360/720/1440/2880 dpi), `RectMm`, 2D transformations, standard & fine-art paper sizes & borderless expansion values |
+| **L1** | `lumaprint-text` | Text boxes in physical units on `cosmic-text`: system fonts, shaping, word wrap, horizontal/vertical alignment, automatic font size; laid out once in points without hinting, so screen and print rasterize identical line breaks (used by LumaZine) |
 | **L0** | `lumaprint-color` | 16-bit (`u16`) & float (`f32`) color types, Advanced B&W Photo (ABW) toning math (2D color wheel, S-curves for shadows/highlights, max optical density, highlight point shift) |
 | **L0** | `lumaprint-cms` | Pure Rust ICC v2/v4 parser & color transformer (Perceptual, Relative colorimetric, Saturation, Absolute colorimetric + BPC), soft proof pipeline including viewing light temperature (`D50`/`D65`/`3200K`) & gamut warning |
 | **L0** | `lumaprint-codecs` | 8/16-bit TIFF, PNG & JPEG loaders/encoders, EXIF parser, extraction of embedded ICC profiles |

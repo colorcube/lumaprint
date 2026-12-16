@@ -68,7 +68,9 @@ fn parse_edid(e: &[u8]) -> Option<EdidScreen> {
         return None;
     }
     let name = e[54..126]
-        .chunks_exact(18)
+        .as_chunks::<18>()
+        .0
+        .iter()
         .find(|c| c[..3] == [0, 0, 0] && c[3] == 0xFC)
         .map(|c| {
             // Ends at a line feed, padded with spaces.

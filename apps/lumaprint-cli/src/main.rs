@@ -236,11 +236,11 @@ fn cmd_status(args: &[String]) -> String {
     let mut host: Option<String> = None;
     let mut i = 0;
     while i < args.len() {
-        if args[i] == "--host" {
-            if let Some(h) = args.get(i + 1) {
-                host = Some(h.clone());
-                i += 1;
-            }
+        if args[i] == "--host"
+            && let Some(h) = args.get(i + 1)
+        {
+            host = Some(h.clone());
+            i += 1;
         }
         i += 1;
     }

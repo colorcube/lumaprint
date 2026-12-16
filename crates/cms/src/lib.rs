@@ -1136,10 +1136,10 @@ impl IccProfile {
     }
 
     fn proof_transform(&self, key: ProofKey) -> Option<Arc<lcms2::TransformHandle>> {
-        if let Ok(guard) = self.inner.proof_transforms.read() {
-            if let Some(found) = guard.get(&key) {
-                return Some(Arc::clone(found));
-            }
+        if let Ok(guard) = self.inner.proof_transforms.read()
+            && let Some(found) = guard.get(&key)
+        {
+            return Some(Arc::clone(found));
         }
         let src_prof = key.src_space.lcms_profile()?;
         let dst_prof = key.dst_display_space.lcms_profile()?;

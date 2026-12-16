@@ -276,20 +276,20 @@ fn detect_and_apply_embedded_color_space(
     decoded_icc: Option<&[u8]>,
     bytes: &[u8],
 ) -> (WorkingColorSpace, String) {
-    if let Some(icc_slice) = decoded_icc {
-        if let Ok(prof) = IccProfile::from_bytes(icc_slice, None) {
-            return classify_and_apply_icc_profile(buf, &prof);
-        }
+    if let Some(icc_slice) = decoded_icc
+        && let Ok(prof) = IccProfile::from_bytes(icc_slice, None)
+    {
+        return classify_and_apply_icc_profile(buf, &prof);
     }
     // Fallback: search for an uncompressed embedded ICC header ('acsp' at offset +36 of profile header)
-    if let Some(pos) = bytes.windows(4).position(|w| w == b"acsp") {
-        if pos >= 36 {
-            let start = pos - 36;
-            if let Some(slice) = bytes.get(start..) {
-                if let Ok(prof) = IccProfile::from_bytes(slice, None) {
-                    return classify_and_apply_icc_profile(buf, &prof);
-                }
-            }
+    if let Some(pos) = bytes.windows(4).position(|w| w == b"acsp")
+        && pos >= 36
+    {
+        let start = pos - 36;
+        if let Some(slice) = bytes.get(start..)
+            && let Ok(prof) = IccProfile::from_bytes(slice, None)
+        {
+            return classify_and_apply_icc_profile(buf, &prof);
         }
     }
     (

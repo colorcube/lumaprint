@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/i18n",
     "crates/geom",
+    "crates/text",
     "crates/color",
     "crates/cms",
     "crates/codecs",
@@ -20,6 +21,7 @@ members = [
 default-members = [
     "crates/i18n",
     "crates/geom",
+    "crates/text",
     "crates/color",
     "crates/cms",
     "crates/codecs",
@@ -40,12 +42,13 @@ version = "0.1.5"
 edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/colorcube/lumaprint"
-rust-version = "1.85"
+rust-version = "1.89"
 
 [workspace.dependencies]
 # Internal workspace crates (L0 -> L6)
 lumaprint-i18n = { path = "crates/i18n" }
 lumaprint-geom = { path = "crates/geom" }
+lumaprint-text = { path = "crates/text" }
 lumaprint-color = { path = "crates/color" }
 lumaprint-cms = { path = "crates/cms" }
 lumaprint-codecs = { path = "crates/codecs" }
@@ -75,6 +78,7 @@ egui = { version = "0.31.1", default-features = false, features = ["default_font
 eframe = { version = "0.31.1", default-features = false, features = ["glow", "default_fonts", "wayland", "x11"] }
 winit = { version = "0.30.13", default-features = false, features = ["wayland", "x11"] }
 tempfile = "3"
+cosmic-text = "0.19"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -169,6 +169,7 @@ LumaPrint enforces a strict, dependency-acyclic layered architecture where the c
 | :--- | :--- | :--- |
 | **L0** | [`crates/i18n`](crates/i18n) | Bilingual UI localization (`English` / `Deutsch`) |
 | **L0** | [`crates/geom`](crates/geom) | Physical units (`mm`, `inch`, `pt`, `px` at DPI), paper size catalog, aspect-ratio fitting, and layout geometry |
+| **L1** | [`crates/text`](crates/text) | Text boxes in mm on `cosmic-text`: fonts, word wrap, alignment, auto font size; identical line breaks on screen and in print |
 | **L1** | [`crates/color`](crates/color) | 16-bit buffers (`ImageBuffer16`), 16→8-bit conversion, and Advanced B&W (`ABW`) synthesis |
 | **L1.5** | [`crates/cms`](crates/cms) | ICC v2/v4 profile parsing, LittleCMS 2 (`liblcms2`) 16-bit transforms, softproofing, paper-white adaptation, and gamut checking |
 | **L2** | [`crates/codecs`](crates/codecs) | Lossless 8/16-bit TIFF, PNG, JPEG, and PPM decoding/encoding with embedded ICC profile extraction and DPI metadata |

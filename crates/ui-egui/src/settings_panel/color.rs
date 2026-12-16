@@ -516,15 +516,15 @@ impl LumaPrintApp {
                         Stroke::new(1.0_f32, t.separator),
                     );
 
-                    if wheel_resp.clicked() || wheel_resp.dragged() {
-                        if let Some(pos) = wheel_resp.interact_pointer_pos() {
-                            let dx = ((pos.x - center.x) / radius * ABW_WHEEL_RANGE as f32).round()
-                                as i32;
-                            let dy = ((center.y - pos.y) / radius * ABW_WHEEL_RANGE as f32).round()
-                                as i32;
-                            abw.set_wheel_coords(dx, dy);
-                            changed = true;
-                        }
+                    if (wheel_resp.clicked() || wheel_resp.dragged())
+                        && let Some(pos) = wheel_resp.interact_pointer_pos()
+                    {
+                        let dx =
+                            ((pos.x - center.x) / radius * ABW_WHEEL_RANGE as f32).round() as i32;
+                        let dy =
+                            ((center.y - pos.y) / radius * ABW_WHEEL_RANGE as f32).round() as i32;
+                        abw.set_wheel_coords(dx, dy);
+                        changed = true;
                     }
 
                     let dot_pos = Pos2::new(

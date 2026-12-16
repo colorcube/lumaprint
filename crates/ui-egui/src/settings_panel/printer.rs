@@ -124,18 +124,18 @@ impl LumaPrintApp {
                                 .as_ref()
                                 .map(|ap| !ap.capabilities.media_types.is_empty())
                                 .unwrap_or(false);
-                            if let Some(ref ap) = active_printer {
-                                if has_ppd_media {
-                                    for m in &ap.capabilities.media_types {
-                                        if ui
-                                            .selectable_label(
-                                                m.code.eq_ignore_ascii_case(&cur_media_key),
-                                                &m.label,
-                                            )
-                                            .clicked()
-                                        {
-                                            self.exec(EngineCommand::SetMediaKey(m.code.clone()));
-                                        }
+                            if let Some(ref ap) = active_printer
+                                && has_ppd_media
+                            {
+                                for m in &ap.capabilities.media_types {
+                                    if ui
+                                        .selectable_label(
+                                            m.code.eq_ignore_ascii_case(&cur_media_key),
+                                            &m.label,
+                                        )
+                                        .clicked()
+                                    {
+                                        self.exec(EngineCommand::SetMediaKey(m.code.clone()));
                                     }
                                 }
                             }
@@ -180,18 +180,18 @@ impl LumaPrintApp {
                             .as_ref()
                             .map(|ap| !ap.capabilities.page_sizes.is_empty())
                             .unwrap_or(false);
-                        if let Some(ref ap) = active_printer {
-                            if has_ppd_sizes {
-                                for s in &ap.capabilities.page_sizes {
-                                    if ui
-                                        .selectable_label(
-                                            s.code.eq_ignore_ascii_case(&cur_size_key),
-                                            &s.label,
-                                        )
-                                        .clicked()
-                                    {
-                                        self.exec(EngineCommand::SetPaperSizeKey(s.code.clone()));
-                                    }
+                        if let Some(ref ap) = active_printer
+                            && has_ppd_sizes
+                        {
+                            for s in &ap.capabilities.page_sizes {
+                                if ui
+                                    .selectable_label(
+                                        s.code.eq_ignore_ascii_case(&cur_size_key),
+                                        &s.label,
+                                    )
+                                    .clicked()
+                                {
+                                    self.exec(EngineCommand::SetPaperSizeKey(s.code.clone()));
                                 }
                             }
                         }
@@ -225,18 +225,18 @@ impl LumaPrintApp {
                     .width(240.0)
                     .truncate()
                     .show_ui(ui, |ui| {
-                        if let Some(ref ap) = active_printer {
-                            if has_ppd_slots {
-                                for s in &ap.capabilities.input_slots {
-                                    if ui
-                                        .selectable_label(
-                                            s.code.eq_ignore_ascii_case(&cur_slot_key),
-                                            &s.label,
-                                        )
-                                        .clicked()
-                                    {
-                                        self.exec(EngineCommand::SetInputSlotKey(s.code.clone()));
-                                    }
+                        if let Some(ref ap) = active_printer
+                            && has_ppd_slots
+                        {
+                            for s in &ap.capabilities.input_slots {
+                                if ui
+                                    .selectable_label(
+                                        s.code.eq_ignore_ascii_case(&cur_slot_key),
+                                        &s.label,
+                                    )
+                                    .clicked()
+                                {
+                                    self.exec(EngineCommand::SetInputSlotKey(s.code.clone()));
                                 }
                             }
                         }
@@ -285,23 +285,23 @@ impl LumaPrintApp {
                     .width(240.0)
                     .truncate()
                     .show_ui(ui, |ui| {
-                        if let Some(ref ap) = active_printer {
-                            if has_ppd_res {
-                                for r in &ap.capabilities.resolutions {
-                                    if r.code.eq_ignore_ascii_case("CarbonBlack")
-                                        && !cur_media.supports_carbon_black
-                                    {
-                                        continue;
-                                    }
-                                    if ui
-                                        .selectable_label(
-                                            r.code.eq_ignore_ascii_case(&cur_res_key),
-                                            &r.label,
-                                        )
-                                        .clicked()
-                                    {
-                                        self.exec(EngineCommand::SetResolutionKey(r.code.clone()));
-                                    }
+                        if let Some(ref ap) = active_printer
+                            && has_ppd_res
+                        {
+                            for r in &ap.capabilities.resolutions {
+                                if r.code.eq_ignore_ascii_case("CarbonBlack")
+                                    && !cur_media.supports_carbon_black
+                                {
+                                    continue;
+                                }
+                                if ui
+                                    .selectable_label(
+                                        r.code.eq_ignore_ascii_case(&cur_res_key),
+                                        &r.label,
+                                    )
+                                    .clicked()
+                                {
+                                    self.exec(EngineCommand::SetResolutionKey(r.code.clone()));
                                 }
                             }
                         }

@@ -187,7 +187,7 @@ impl ImageBuffer16 {
             [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
         let w = self.width.max(1) as usize;
         let mut out = Vec::with_capacity(self.data.len());
-        for (px_idx, rgb) in self.data.chunks_exact(3).enumerate() {
+        for (px_idx, rgb) in self.data.as_chunks::<3>().0.iter().enumerate() {
             let x = px_idx % w;
             let y = px_idx / w;
             let offset = 8 + BAYER_4X4[y & 3][x & 3] * 16;
@@ -523,8 +523,18 @@ mod tests {
         };
         let dithered = buf.to_rgb8_dithered_vec();
         assert_eq!(dithered.len(), 16 * 3);
-        let count_128 = dithered.chunks_exact(3).filter(|px| px[0] == 128).count();
-        let count_129 = dithered.chunks_exact(3).filter(|px| px[0] == 129).count();
+        let count_128 = dithered
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|px| px[0] == 128)
+            .count();
+        let count_129 = dithered
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|px| px[0] == 129)
+            .count();
         assert_eq!(count_128 + count_129, 16);
         assert!(
             count_128 >= 6 && count_129 >= 6,

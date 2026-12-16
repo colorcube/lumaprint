@@ -203,10 +203,10 @@ pub fn parse_custom_media_json(json_text: &str) -> Result<Vec<CustomMediaJsonEnt
 /// 3. `/usr/share/epson-p900-escpr-cups/custom_media.json` (packaged list)
 pub fn discover_custom_media_json() -> Vec<CustomMediaJsonEntry> {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(env_path) = std::env::var("EPSON_P900_CUSTOM_MEDIA_JSON") {
-        if !env_path.trim().is_empty() {
-            candidates.push(PathBuf::from(env_path));
-        }
+    if let Ok(env_path) = std::env::var("EPSON_P900_CUSTOM_MEDIA_JSON")
+        && !env_path.trim().is_empty()
+    {
+        candidates.push(PathBuf::from(env_path));
     }
     candidates.push(PathBuf::from(SYSTEM_CUSTOM_MEDIA_JSON));
     candidates.push(PathBuf::from(
@@ -215,12 +215,12 @@ pub fn discover_custom_media_json() -> Vec<CustomMediaJsonEntry> {
 
     let mut merged: Vec<CustomMediaJsonEntry> = Vec::new();
     for path in candidates {
-        if let Ok(text) = std::fs::read_to_string(&path) {
-            if let Ok(entries) = parse_custom_media_json(&text) {
-                for entry in entries {
-                    if !merged.iter().any(|e| e.key == entry.key) {
-                        merged.push(entry);
-                    }
+        if let Ok(text) = std::fs::read_to_string(&path)
+            && let Ok(entries) = parse_custom_media_json(&text)
+        {
+            for entry in entries {
+                if !merged.iter().any(|e| e.key == entry.key) {
+                    merged.push(entry);
                 }
             }
         }
@@ -682,10 +682,10 @@ pub fn parse_lpstat_output(lpstat_p_d: &str, lpstat_v: &str) -> Vec<SystemPrinte
     for line in lpstat_v.lines() {
         let trimmed = line.trim();
         // Format: "device for <queue>: <uri>"
-        if let Some(rest) = trimmed.strip_prefix("device for ") {
-            if let Some((q, uri)) = rest.split_once(':') {
-                uris.insert(q.trim().to_string(), uri.trim().to_string());
-            }
+        if let Some(rest) = trimmed.strip_prefix("device for ")
+            && let Some((q, uri)) = rest.split_once(':')
+        {
+            uris.insert(q.trim().to_string(), uri.trim().to_string());
         }
     }
 
@@ -760,10 +760,11 @@ pub fn parse_lpstat_output(lpstat_p_d: &str, lpstat_v: &str) -> Vec<SystemPrinte
         }
     }
 
-    if !printers.is_empty() && !printers.iter().any(|p| p.is_default) {
-        if let Some(first) = printers.first_mut() {
-            first.is_default = true;
-        }
+    if !printers.is_empty()
+        && !printers.iter().any(|p| p.is_default)
+        && let Some(first) = printers.first_mut()
+    {
+        first.is_default = true;
     }
 
     printers
@@ -1293,11 +1294,11 @@ pub fn build_lp_command_args(req: &CupsSpoolRequest, file_path: &Path) -> Vec<St
         args.push(String::from("EpsonColorMode=EpsonICC"));
     }
 
-    if let Some(uid) = req.user_media_id {
-        if uid > 0 {
-            args.push(String::from("-o"));
-            args.push(format!("UserMediaID={uid}"));
-        }
+    if let Some(uid) = req.user_media_id
+        && uid > 0
+    {
+        args.push(String::from("-o"));
+        args.push(format!("UserMediaID={uid}"));
     }
 
     if let Some(duty) = req.print_duty {
@@ -1318,18 +1319,18 @@ pub fn build_lp_command_args(req: &CupsSpoolRequest, file_path: &Path) -> Vec<St
         ));
     }
 
-    if let Some(rub) = req.rubbing_reduction {
-        if rub > 0 {
-            args.push(String::from("-o"));
-            args.push(format!("RubbingReduction={rub}"));
-        }
+    if let Some(rub) = req.rubbing_reduction
+        && rub > 0
+    {
+        args.push(String::from("-o"));
+        args.push(format!("RubbingReduction={rub}"));
     }
 
-    if let Some(ref oc) = req.overcoat {
-        if !oc.is_empty() {
-            args.push(String::from("-o"));
-            args.push(format!("EpsonOverCoat={oc}"));
-        }
+    if let Some(ref oc) = req.overcoat
+        && !oc.is_empty()
+    {
+        args.push(String::from("-o"));
+        args.push(format!("EpsonOverCoat={oc}"));
     }
 
     for (k, v) in &req.extra_options {
@@ -1700,12 +1701,13 @@ ColorModel/Color Model: *RGB Gray
         for line in table.lines() {
             let cols: Vec<&str> = line.split('|').map(str::trim).collect();
             // | status | `Key` | Name | Media ID | Black | ICC | Carbon |
-            if cols.len() >= 6 && cols[2].starts_with('`') {
-                if let Ok(sn) = cols[4].parse::<u32>() {
-                    let key = cols[2].trim_matches('`');
-                    assert_eq!(sn_id_to_base_media_key(sn), Some(key), "sn_id {sn}");
-                    checked += 1;
-                }
+            if cols.len() >= 6
+                && cols[2].starts_with('`')
+                && let Ok(sn) = cols[4].parse::<u32>()
+            {
+                let key = cols[2].trim_matches('`');
+                assert_eq!(sn_id_to_base_media_key(sn), Some(key), "sn_id {sn}");
+                checked += 1;
             }
         }
         assert!(

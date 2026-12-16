@@ -509,24 +509,24 @@ impl LumaPrintApp {
                             0.0
                         }
                     });
-                    if shift_scroll.abs() > 0.01 {
-                        if let Some(img) = self.session.doc.images.iter().find(|i| i.id == img_id) {
-                            let mut crop = img.crop;
-                            let (zoom, (pan_x, pan_y)) = frame_zoom_after_wheel(
-                                crop.slot_zoom,
-                                (crop.pan_x, crop.pan_y),
-                                crop.fill_slot,
-                                f64::from(shift_scroll),
-                            );
-                            crop.slot_zoom = zoom;
-                            crop.pan_x = pan_x;
-                            crop.pan_y = pan_y;
-                            self.slot_selected = true;
-                            pending_cmd = Some(EngineCommand::SetImageCrop {
-                                image_id: img_id,
-                                crop,
-                            });
-                        }
+                    if shift_scroll.abs() > 0.01
+                        && let Some(img) = self.session.doc.images.iter().find(|i| i.id == img_id)
+                    {
+                        let mut crop = img.crop;
+                        let (zoom, (pan_x, pan_y)) = frame_zoom_after_wheel(
+                            crop.slot_zoom,
+                            (crop.pan_x, crop.pan_y),
+                            crop.fill_slot,
+                            f64::from(shift_scroll),
+                        );
+                        crop.slot_zoom = zoom;
+                        crop.pan_x = pan_x;
+                        crop.pan_y = pan_y;
+                        self.slot_selected = true;
+                        pending_cmd = Some(EngineCommand::SetImageCrop {
+                            image_id: img_id,
+                            crop,
+                        });
                     }
                 }
 
@@ -694,27 +694,27 @@ impl LumaPrintApp {
                             slot.uv_rect[2] < 0.999 && img_r.width() > 4.0,
                             slot.uv_rect[3] < 0.999 && img_r.height() > 4.0,
                         );
-                        if delta.length_sq() > 0.01 && (overflows.0 || overflows.1) {
-                            if let Some(img) =
+                        if delta.length_sq() > 0.01
+                            && (overflows.0 || overflows.1)
+                            && let Some(img) =
                                 self.session.doc.images.iter().find(|i| i.id == img_id)
-                            {
-                                let mut crop = img.crop;
-                                let (pan_x, pan_y) = frame_pan_after_drag(
-                                    (crop.pan_x, crop.pan_y),
-                                    (
-                                        f64::from(delta.x / img_r.width().max(4.0)),
-                                        f64::from(delta.y / img_r.height().max(4.0)),
-                                    ),
-                                    crop.slot_zoom,
-                                    overflows,
-                                );
-                                crop.pan_x = pan_x;
-                                crop.pan_y = pan_y;
-                                pending_cmd = Some(EngineCommand::SetImageCrop {
-                                    image_id: img_id,
-                                    crop,
-                                });
-                            }
+                        {
+                            let mut crop = img.crop;
+                            let (pan_x, pan_y) = frame_pan_after_drag(
+                                (crop.pan_x, crop.pan_y),
+                                (
+                                    f64::from(delta.x / img_r.width().max(4.0)),
+                                    f64::from(delta.y / img_r.height().max(4.0)),
+                                ),
+                                crop.slot_zoom,
+                                overflows,
+                            );
+                            crop.pan_x = pan_x;
+                            crop.pan_y = pan_y;
+                            pending_cmd = Some(EngineCommand::SetImageCrop {
+                                image_id: img_id,
+                                crop,
+                            });
                         }
                     } else if std_can_resize && scale > 0.01 {
                         if resp.drag_started() || self.active_std_drag.is_none() {
@@ -1231,11 +1231,11 @@ impl LumaPrintApp {
             }
         }
 
-        if let Some(img_id) = open_crop_for_id {
-            if let Some(idx) = self.session.doc.images.iter().position(|i| i.id == img_id) {
-                self.exec(EngineCommand::SelectActiveImage { index: idx });
-                self.show_crop_modal = true;
-            }
+        if let Some(img_id) = open_crop_for_id
+            && let Some(idx) = self.session.doc.images.iter().position(|i| i.id == img_id)
+        {
+            self.exec(EngineCommand::SelectActiveImage { index: idx });
+            self.show_crop_modal = true;
         }
         if let Some(cmd) = pending_cmd {
             self.exec(cmd);

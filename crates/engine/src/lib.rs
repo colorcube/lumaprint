@@ -880,10 +880,9 @@ impl Session {
             if let Some(stripped) = fname
                 .strip_prefix("mac_")
                 .or_else(|| fname.strip_prefix("win_"))
+                && let Some(p) = self.icc_profiles.get(stripped)
             {
-                if let Some(p) = self.icc_profiles.get(stripped) {
-                    return Some(p);
-                }
+                return Some(p);
             }
         }
         None
@@ -891,33 +890,29 @@ impl Session {
 
     /// Returns the currently active `IccProfile` for the selected media, PPD `*cupsICCProfile`, or custom profile path.
     pub fn active_icc_profile(&self) -> Option<&IccProfile> {
-        if !self.doc.color.auto_select_icc_for_media {
-            if let Some(custom) = &self.doc.color.custom_icc_profile_path {
-                if let Some(p) = self.resolve_icc_by_path_or_basename(custom) {
-                    return Some(p);
-                }
-            }
+        if !self.doc.color.auto_select_icc_for_media
+            && let Some(custom) = &self.doc.color.custom_icc_profile_path
+            && let Some(p) = self.resolve_icc_by_path_or_basename(custom)
+        {
+            return Some(p);
         }
 
         // 1. If a CustomMediaSpec is selected and defines an ICC profile path, use it
-        if let Some(cm) = self.find_custom_media(&self.doc.printer.media_key) {
-            if let Some(ref icc_path) = cm.icc_profile_path {
-                if let Some(p) = self.resolve_icc_by_path_or_basename(icc_path) {
-                    return Some(p);
-                }
-            }
+        if let Some(cm) = self.find_custom_media(&self.doc.printer.media_key)
+            && let Some(ref icc_path) = cm.icc_profile_path
+            && let Some(p) = self.resolve_icc_by_path_or_basename(icc_path)
+        {
+            return Some(p);
         }
 
         // 2. Check the active printer's PPD `*cupsICCProfile` table
-        if let Some(sp) = self.active_system_printer() {
-            if let Some(ppd_icc) = sp
+        if let Some(sp) = self.active_system_printer()
+            && let Some(ppd_icc) = sp
                 .capabilities
                 .icc_profile_for_media(&self.doc.printer.media_key)
-            {
-                if let Some(p) = self.resolve_icc_by_path_or_basename(ppd_icc) {
-                    return Some(p);
-                }
-            }
+            && let Some(p) = self.resolve_icc_by_path_or_basename(ppd_icc)
+        {
+            return Some(p);
         }
 
         // 3. Fallback to built-in media table (or base media of custom media)
@@ -998,15 +993,13 @@ impl Session {
                     .system_printers
                     .iter()
                     .any(|p| p.queue_name == self.doc.printer.printer_queue)
-                {
-                    if let Some(dp) = self
+                    && let Some(dp) = self
                         .system_printers
                         .iter()
                         .find(|p| p.is_default)
                         .or_else(|| self.system_printers.first())
-                    {
-                        self.doc.printer.printer_queue = dp.queue_name.clone();
-                    }
+                {
+                    self.doc.printer.printer_queue = dp.queue_name.clone();
                 }
                 self.status_message = tr!(
                     "{count} system printer/export profile(s) loaded.",
@@ -1833,16 +1826,15 @@ impl Session {
                     self.doc.active_page_index = page_index;
                     self.doc.active_slot_index = slot_index;
                     self.doc.load_active_page_from_list();
-                    if let Some(Some(img_id)) = self.doc.slot_assignments.get(slot_index) {
-                        if let Some((idx, _)) = self
+                    if let Some(Some(img_id)) = self.doc.slot_assignments.get(slot_index)
+                        && let Some((idx, _)) = self
                             .doc
                             .images
                             .iter()
                             .enumerate()
                             .find(|(_, i)| i.id == *img_id)
-                        {
-                            self.doc.active_image_index = idx;
-                        }
+                    {
+                        self.doc.active_image_index = idx;
                     }
                 }
                 return Ok(());
@@ -1969,11 +1961,11 @@ impl Session {
                 for img_id in target_ids {
                     last_placed = Some(self.place_image_id_on_sheet(img_id, 0, None));
                 }
-                if let Some((pi, si)) = last_placed {
-                    if only_unassigned {
-                        self.doc.active_page_index = pi;
-                        self.doc.active_slot_index = si;
-                    }
+                if let Some((pi, si)) = last_placed
+                    && only_unassigned
+                {
+                    self.doc.active_page_index = pi;
+                    self.doc.active_slot_index = si;
                 }
                 self.doc.load_active_page_from_list();
                 self.status_message = tr!(
@@ -2104,10 +2096,9 @@ impl Session {
                     if let Some(cm) = self.doc.user_backup.custom_media.iter_mut().find(|cm| {
                         (!cm.key.is_empty() && cm.key.eq_ignore_ascii_case(&cur_key))
                             || cm.name.eq_ignore_ascii_case(&cur_key)
-                    }) {
-                        if cm.icc_profile_path.is_none() {
-                            cm.icc_profile_path = Some(path.clone());
-                        }
+                    }) && cm.icc_profile_path.is_none()
+                    {
+                        cm.icc_profile_path = Some(path.clone());
                     }
                     self.status_message = tr!("ICC profile '{name}' loaded.", name = path);
                 }
@@ -2992,15 +2983,15 @@ impl Session {
         };
 
         let mut extra_options = BTreeMap::new();
-        if let ColorManagementMode::PrinterManagesColor { space } = self.doc.color.mode {
-            if matches!(driver_color_control, DriverColorControl::EpsonEscpr { .. }) {
-                let mode_val = match space {
-                    WorkingColorSpace::Srgb => "EpsonStandard",
-                    _ => "EpsonAdobeRGB",
-                };
-                extra_options.insert(String::from("EpsonColorMode"), String::from(mode_val));
-                extra_options.insert(String::from("cm-calibration"), String::from("true"));
-            }
+        if let ColorManagementMode::PrinterManagesColor { space } = self.doc.color.mode
+            && matches!(driver_color_control, DriverColorControl::EpsonEscpr { .. })
+        {
+            let mode_val = match space {
+                WorkingColorSpace::Srgb => "EpsonStandard",
+                _ => "EpsonAdobeRGB",
+            };
+            extra_options.insert(String::from("EpsonColorMode"), String::from(mode_val));
+            extra_options.insert(String::from("cm-calibration"), String::from("true"));
         }
         if driver_abw {
             let abw = &self.doc.color.abw;

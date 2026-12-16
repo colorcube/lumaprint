@@ -714,17 +714,15 @@ pub fn read_kde_font_config() -> Option<KdeTypography> {
             in_general = line.eq_ignore_ascii_case("[General]");
             continue;
         }
-        if in_general {
-            if let Some(rest) = line.strip_prefix("font=") {
-                let mut parts = rest.split(',');
-                let family = parts.next()?.trim().to_string();
-                let pt: f32 = parts.next()?.trim().parse().ok()?;
-                if !family.is_empty() && pt > 4.0 {
-                    return Some(KdeTypography {
-                        family_name: family,
-                        point_size: pt,
-                    });
-                }
+        if in_general && let Some(rest) = line.strip_prefix("font=") {
+            let mut parts = rest.split(',');
+            let family = parts.next()?.trim().to_string();
+            let pt: f32 = parts.next()?.trim().parse().ok()?;
+            if !family.is_empty() && pt > 4.0 {
+                return Some(KdeTypography {
+                    family_name: family,
+                    point_size: pt,
+                });
             }
         }
     }
@@ -736,14 +734,13 @@ fn load_system_font_bytes(family: &str) -> Option<Vec<u8>> {
     if let Ok(output) = std::process::Command::new("fc-match")
         .args(["-f", "%{file}", family])
         .output()
+        && output.status.success()
     {
-        if output.status.success() {
-            let path_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            if !path_str.is_empty() {
-                if let Ok(bytes) = std::fs::read(&path_str) {
-                    return Some(bytes);
-                }
-            }
+        let path_str = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if !path_str.is_empty()
+            && let Ok(bytes) = std::fs::read(&path_str)
+        {
+            return Some(bytes);
         }
     }
 

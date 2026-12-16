@@ -9,6 +9,8 @@
 
 ### Internal
 - `lumaprint-i18n`: applications built on the LumaPrint crates register their own German table (`set_app_translations`); shared texts are translated once by LumaPrint. `tr_literals` is shared for translation tests. LumaZine now uses `lumaprint_i18n::tr!`.
+- New crate **`lumaprint-text`** (on `cosmic-text`): text boxes in millimeters with system fonts, word wrap, horizontal/vertical alignment and automatic font size. Text is laid out once in points without hinting, so every resolution (screen, print) gets the same line breaks. Used by LumaZine for its text boxes; LumaPrint's bitmap captions can move to it later.
+- Minimum Rust version raised to **1.89** (required by `cosmic-text`); the newly applicable clippy lints (`if let` chains, `is_multiple_of`) are fixed.
 - Canvas zoom (`CanvasView`, `zoom_combo`, `zoom_menu_entries`), monitor size from EDID (`ScreenScale`, `detect_screen`) and the calibration window live in `lumaprint-ui-kit` and are shared with LumaZine. `PersistentSettings` gained `screen_pixels_per_mm`.
 - Soft proof toolbar controls and *View* menu entries moved to `lumaprint-ui-kit` (`softproof_toolbar`, `softproof_menu_entries`) and shared with LumaZine.
 

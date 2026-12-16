@@ -197,18 +197,18 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ])
                         .output()
                 });
-            if let Ok(output) = out {
-                if output.status.success() {
-                    let stdout = String::from_utf8_lossy(&output.stdout);
-                    let paths: Vec<std::path::PathBuf> = stdout
-                        .lines()
-                        .map(str::trim)
-                        .filter(|s| !s.is_empty())
-                        .map(std::path::PathBuf::from)
-                        .collect();
-                    if !paths.is_empty() {
-                        let _ = tx.send(NativeDialogResult::AddPaths(paths));
-                    }
+            if let Ok(output) = out
+                && output.status.success()
+            {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let paths: Vec<std::path::PathBuf> = stdout
+                    .lines()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(std::path::PathBuf::from)
+                    .collect();
+                if !paths.is_empty() {
+                    let _ = tx.send(NativeDialogResult::AddPaths(paths));
                 }
             }
         });
@@ -253,14 +253,14 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ])
                         .output()
                 });
-            if let Ok(output) = out {
-                if output.status.success() {
-                    let stdout = String::from_utf8_lossy(&output.stdout);
-                    if let Some(target) = stdout.lines().map(str::trim).find(|s| !s.is_empty()) {
-                        let _ = tx.send(NativeDialogResult::ExportPrintFile(
-                            std::path::PathBuf::from(target),
-                        ));
-                    }
+            if let Ok(output) = out
+                && output.status.success()
+            {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                if let Some(target) = stdout.lines().map(str::trim).find(|s| !s.is_empty()) {
+                    let _ = tx.send(NativeDialogResult::ExportPrintFile(
+                        std::path::PathBuf::from(target),
+                    ));
                 }
             }
         });
@@ -304,14 +304,14 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         ])
                         .output()
                 });
-            if let Ok(output) = out {
-                if output.status.success() {
-                    let stdout = String::from_utf8_lossy(&output.stdout);
-                    if let Some(target) = stdout.lines().map(str::trim).find(|s| !s.is_empty()) {
-                        let _ = tx.send(NativeDialogResult::SelectIccProfile(
-                            std::path::PathBuf::from(target),
-                        ));
-                    }
+            if let Ok(output) = out
+                && output.status.success()
+            {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                if let Some(target) = stdout.lines().map(str::trim).find(|s| !s.is_empty()) {
+                    let _ = tx.send(NativeDialogResult::SelectIccProfile(
+                        std::path::PathBuf::from(target),
+                    ));
                 }
             }
         });

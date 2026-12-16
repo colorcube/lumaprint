@@ -208,13 +208,17 @@ pub fn parse_ipp_marker_response(
             }
         }
         while let Some(hdr) = body.get(cursor..cursor + 7) {
-            if hdr[0] == 0x21 && hdr[1] == 0 && hdr[2] == 0 && hdr[3] == 0 && hdr[4] == 4 {
-                if let Some(vb) = body.get(cursor + 5..cursor + 9) {
-                    let val = i32::from_be_bytes([vb[0], vb[1], vb[2], vb[3]]);
-                    levels.push(val.clamp(0, 100) as u8);
-                    cursor += 9;
-                    continue;
-                }
+            if hdr[0] == 0x21
+                && hdr[1] == 0
+                && hdr[2] == 0
+                && hdr[3] == 0
+                && hdr[4] == 4
+                && let Some(vb) = body.get(cursor + 5..cursor + 9)
+            {
+                let val = i32::from_be_bytes([vb[0], vb[1], vb[2], vb[3]]);
+                levels.push(val.clamp(0, 100) as u8);
+                cursor += 9;
+                continue;
             }
             break;
         }

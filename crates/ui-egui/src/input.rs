@@ -28,10 +28,10 @@ impl LumaPrintApp {
             for ev in &i.events {
                 if let egui::Event::Paste(text) = ev {
                     for line in text.lines() {
-                        if let Some(p) = parse_dropped_or_pasted_path(line) {
-                            if p.exists() {
-                                pasted_paths.push(p);
-                            }
+                        if let Some(p) = parse_dropped_or_pasted_path(line)
+                            && p.exists()
+                        {
+                            pasted_paths.push(p);
                         }
                     }
                 }
@@ -322,13 +322,13 @@ impl LumaPrintApp {
         }
 
         // 2. Check if dropped onto the "+ Neuer Bogen" card in the Page Navigator
-        if self.last_nav_add_rect.is_some_and(|r| r.contains(drop_pos)) {
-            if let DragPayload::PoolImage(img_id) = payload {
-                self.exec(EngineCommand::AddPage {
-                    initial_image_id: Some(img_id),
-                });
-                return;
-            }
+        if self.last_nav_add_rect.is_some_and(|r| r.contains(drop_pos))
+            && let DragPayload::PoolImage(img_id) = payload
+        {
+            self.exec(EngineCommand::AddPage {
+                initial_image_id: Some(img_id),
+            });
+            return;
         }
 
         // 3. Check if dropped onto a Page Navigator card
@@ -358,32 +358,31 @@ impl LumaPrintApp {
         }
 
         // 4. Check if a placed slot image was dragged back into the Pool to unassign it
-        if self.last_pool_rect.contains(drop_pos) {
-            if let DragPayload::PageSlot {
+        if self.last_pool_rect.contains(drop_pos)
+            && let DragPayload::PageSlot {
                 page_index,
                 slot_index,
                 ..
             } = payload
-            {
-                self.exec(EngineCommand::AssignImageToPageSlot {
-                    page_index,
-                    slot_index,
-                    image_id: None,
-                });
-                return;
-            }
+        {
+            self.exec(EngineCommand::AssignImageToPageSlot {
+                page_index,
+                slot_index,
+                image_id: None,
+            });
+            return;
         }
 
         // 5. Check if a Pool image was dropped anywhere in the central Bogen / Canvas area
-        if self.last_canvas_rect.contains(drop_pos) {
-            if let DragPayload::PoolImage(img_id) = payload {
-                let active_page = self.session.doc.active_page_index;
-                self.exec(EngineCommand::PlacePoolImageOnSheet {
-                    image_id: img_id,
-                    page_index: active_page,
-                    slot_index: None,
-                });
-            }
+        if self.last_canvas_rect.contains(drop_pos)
+            && let DragPayload::PoolImage(img_id) = payload
+        {
+            let active_page = self.session.doc.active_page_index;
+            self.exec(EngineCommand::PlacePoolImageOnSheet {
+                image_id: img_id,
+                page_index: active_page,
+                slot_index: None,
+            });
         }
     }
 

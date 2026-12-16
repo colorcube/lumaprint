@@ -35,4 +35,4 @@ zensical serve
 ---
 
 ## 2. [Architektur & Technische Referenz](architecture.md) (`docs/architecture.md`)
-* **[Schichtenarchitektur (`L0–L6`)](architecture.md):** Zyklenfreie Workspace-Crates (`geom`, `color`, `cms`, `codecs`, `doc`, `layout`, `render`, `cups`, `ipp`, `engine`, `ui-egui`), 16-Bit LittleCMS-2-Pipeline und CUPS/IPP-Anbindung (Englisch).
+* **[Schichtenarchitektur (`L0–L6`)](architecture.md):** Zyklenfreie Workspace-Crates (`geom`, `text`, `color`, `cms`, `codecs`, `doc`, `layout`, `render`, `cups`, `ipp`, `engine`, `ui-egui`), 16-Bit LittleCMS-2-Pipeline und CUPS/IPP-Anbindung (Englisch).
