@@ -47,9 +47,10 @@ pub use theme::{
     parse_kde_globals_tokens,
 };
 pub use toolbar::{
-    CanvasActionIcon, IMAGE_ACTION_STRIP_HEIGHT, ImageAction, ImageActionState, canvas_action_icon,
-    card_frame, dock_section, draw_sheet_rulers, image_action_strip, image_action_strip_frame,
-    rulers_toggle, slot_guides_toggle, undo_redo_button,
+    CanvasActionIcon, IMAGE_ACTION_STRIP_HEIGHT, ImageAction, ImageActionState,
+    ImageActionStripOutput, canvas_action_icon, card_frame, dock_section, draw_sheet_rulers,
+    image_action_strip, image_action_strip_frame, rulers_toggle, slot_guides_toggle,
+    undo_redo_button,
 };
 pub use widgets::{
     add_length_drag, add_length_drag_enabled, add_length_slider, fmt_mm, format_size_in_unit,

@@ -198,8 +198,9 @@ impl LumaPrintApp {
                 flip_horizontal: active_crop.is_some_and(|c| c.flip_horizontal),
                 flip_vertical: active_crop.is_some_and(|c| c.flip_vertical),
                 crop: true,
+                crop_active: false,
             };
-            let action = image_action_strip(ui, &t, state);
+            let action = image_action_strip(ui, &t, state).action;
             if let (Some(action), Some((slot_idx, img_id))) = (action, target_slot_and_img) {
                 match action {
                     ImageAction::Fit => self.set_image_fit_mode(img_id, false),

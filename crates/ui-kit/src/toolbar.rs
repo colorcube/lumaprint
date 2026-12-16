@@ -373,6 +373,16 @@ pub struct ImageActionState {
     pub flip_vertical: bool,
     /// Offer the crop icon.
     pub crop: bool,
+    /// Show the crop icon as active (e.g. while its popup is open).
+    pub crop_active: bool,
+}
+
+/// Result of [`image_action_strip`].
+pub struct ImageActionStripOutput {
+    /// Action clicked in this frame.
+    pub action: Option<ImageAction>,
+    /// Response of the crop icon (when offered), to anchor a popup below it.
+    pub crop_response: Option<egui::Response>,
 }
 
 /// Action chosen in the image action strip.
@@ -400,27 +410,27 @@ pub fn image_action_strip_frame() -> egui::Frame {
 }
 
 /// Icon buttons for the image in the selected frame (fit, fill, crop, rotate, flip, remove).
-/// Call inside a horizontal layout; returns the clicked action.
-pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Option<ImageAction> {
+/// Call inside a horizontal layout.
+pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> ImageActionStripOutput {
     use lumaprint_i18n::tr;
     let mut action = None;
+    let mut crop_response = None;
     let mut icon = |ui: &mut Ui, icon, active, tip: &str, a: ImageAction| {
-        if canvas_action_icon(ui, t, icon, s.enabled, active)
-            .on_hover_text(tip)
-            .clicked()
-        {
+        let r = canvas_action_icon(ui, t, icon, s.enabled, active).on_hover_text(tip);
+        if r.clicked() {
             action = Some(a);
         }
+        r
     };
     ui.spacing_mut().item_spacing.x = 12.0;
-    icon(
+    let _ = icon(
         ui,
         CanvasActionIcon::FitSlot,
         s.fit,
         tr!("Fit image (entire image visible in the slot, default)"),
         ImageAction::Fit,
     );
-    icon(
+    let _ = icon(
         ui,
         CanvasActionIcon::FillSlot,
         s.fill,
@@ -429,36 +439,36 @@ pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Optio
     );
     ui.separator();
     if s.crop {
-        icon(
+        crop_response = Some(icon(
             ui,
             CanvasActionIcon::Crop,
-            false,
+            s.crop_active,
             tr!("Crop image…"),
             ImageAction::Crop,
-        );
+        ));
     }
-    icon(
+    let _ = icon(
         ui,
         CanvasActionIcon::RotateLeft,
         false,
         tr!("Rotate 90° left (-90°)"),
         ImageAction::RotateLeft,
     );
-    icon(
+    let _ = icon(
         ui,
         CanvasActionIcon::RotateRight,
         false,
         tr!("Rotate 90° right (+90°)"),
         ImageAction::RotateRight,
     );
-    icon(
+    let _ = icon(
         ui,
         CanvasActionIcon::FlipHorizontal,
         s.flip_horizontal,
         tr!("Flip horizontally"),
         ImageAction::FlipHorizontal,
     );
-    icon(
+    let _ = icon(
         ui,
         CanvasActionIcon::FlipVertical,
         s.flip_vertical,
@@ -466,14 +476,17 @@ pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Optio
         ImageAction::FlipVertical,
     );
     ui.separator();
-    icon(
+    let _ = icon(
         ui,
         CanvasActionIcon::RemoveFromSlot,
         false,
         tr!("Remove image from this slot (stays in the pool)"),
         ImageAction::RemoveFromFrame,
     );
-    action
+    ImageActionStripOutput {
+        action,
+        crop_response,
+    }
 }
 
 /// Rulers along the top and left edge of a sheet drawn at `sheet_rect` (`size_mm` wide/high,
