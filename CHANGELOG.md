@@ -11,9 +11,10 @@
 - **Resizable sheet list:** The sheet list docked at the bottom can be resized (120–320 px); the sheet cards grow and shrink with it.
 - **Rotate icons:** The *Rotate 90° left/right* icons above the canvas are drawn as clean circular arrows again; the arc ran past the arrowhead and the arrowhead pointed against the direction of rotation.
 - **Crop without distortion:** *Crop image* sets the share cut away per edge (left, top, right, bottom) instead of position and size. Previously moving *Top (Y)* or *Left (X)* without reducing the height/width made the crop reach past the image edge; the renderer cut it off but the layout kept the full aspect ratio, so the photo was stretched. Existing crops are now clamped the same way in layout and render.
-- **Crop popup:** The crop icon above the canvas opens a popup right below it (like LumaZine) instead of a window: *Image section* (zoom and pan in the frame, reset) and *Crop source image*. The window title no longer mentions "EPL crop view".
+- **Crop popup:** The crop icon above the canvas opens a popup right below it (like LumaZine) instead of a window: *Image section* (zoom and pan in the frame, reset) and *Crop source image*. Double-clicking the image or *Crop image…* in the pool's context menu still opens the source crop as a window, whose title no longer mentions "EPL crop view".
 - **One undo step per gesture:** Dragging a slider, moving or resizing a frame, panning an image (Shift+drag) or a run of wheel steps (Shift+wheel zoom) is now undone in one step. Previously every frame of the drag recorded its own step, so undo had to be pressed many times.
 - **Layout warning above the canvas:** A long warning next to the image icons (e.g. low resolution in German) no longer runs over the icons; it is shortened with "…" and shows the full text on hover.
+- **Manual:** New section on the crop popup (chapter 3, *Fixed frame*) with a screenshot; chapters 1 and 2 updated, all screenshots refreshed.
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal
@@ -24,6 +25,7 @@
 - The dock system (pool and sheet list placement, dock tabs, collapsed strips, drop zones, *View* menu entries) moved to `lumaprint-ui-kit` (`DockLayout`, `left_dock`, `bottom_dock`, `right_dock_header`); LumaZine uses the same docks.
 - Image action strip above the canvas (icons, tooltips, dark background) moved into `lumaprint-ui-kit` (`image_action_strip`, `image_action_strip_frame`) and shared with LumaZine.
 - Image section popup content (`image_section_controls`) moved into `lumaprint-ui-kit` and shared with LumaZine; `CropSpec::source_rect`, `edges` and `set_edges` in `lumaprint-doc`.
+- Undo grouping per edit gesture: `lumaprint_ui_kit::edit_gesture` (mouse held or wheel run) and `Session::set_undo_gesture`, shared with LumaZine. The documentation screenshot generator has a crop popup scene.
 
 ## 0.1.4 – 2026-12-15
 
