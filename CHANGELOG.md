@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 – 2026-12-16
 
 ### Fixes & Improvements
 - **Color-managed layout colors:** Margin color (Standard), background color (Template), frame lines, the Gallery Wrap *Color* side fill, cut marks and captions now pass through the same color management as the photos: through the paper ICC profile (or into the driver's color space) when printing, and into the monitor color space (with softproof) in the preview. Previously they were drawn as raw sRGB values, so colored margins printed slightly shifted and looked oversaturated on wide-gamut monitors. Cut marks and captions now print as neutral gray.
