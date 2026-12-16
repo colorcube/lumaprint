@@ -156,6 +156,8 @@ pub fn rulers_toggle(ui: &mut Ui, tokens: &Tokens, active: bool) -> Response {
 pub enum CanvasActionIcon {
     FitSlot,
     FillSlot,
+    /// Position of the image in the frame.
+    Align,
     Crop,
     RotateLeft,
     RotateRight,
@@ -232,6 +234,13 @@ pub fn canvas_action_icon(
                 p.line_segment([tip, Pos2::new(tip.x - sx * 3.0, tip.y)], stroke);
                 p.line_segment([tip, Pos2::new(tip.x, tip.y - sy * 3.0)], stroke);
             }
+        }
+        CanvasActionIcon::Align => {
+            // Frame with the image pushed into its top-left corner.
+            let outer = Rect::from_center_size(c, Vec2::new(20.0, 15.0));
+            p.rect_stroke(outer, CornerRadius::same(2), stroke, StrokeKind::Middle);
+            let inner = Rect::from_min_size(outer.min + Vec2::splat(3.0), Vec2::new(8.0, 6.0));
+            p.rect_filled(inner, CornerRadius::same(1), fg);
         }
         CanvasActionIcon::Crop => {
             // Two intersecting L-brackets forming the classic crop mark icon
@@ -375,6 +384,10 @@ pub struct ImageActionState {
     pub crop: bool,
     /// Show the crop icon as active (e.g. while its popup is open).
     pub crop_active: bool,
+    /// Offer the align icon (position of the image in the frame).
+    pub align: bool,
+    /// Show the align icon as active (e.g. while its popup is open).
+    pub align_active: bool,
 }
 
 /// Result of [`image_action_strip`].
@@ -383,6 +396,8 @@ pub struct ImageActionStripOutput {
     pub action: Option<ImageAction>,
     /// Response of the crop icon (when offered), to anchor a popup below it.
     pub crop_response: Option<egui::Response>,
+    /// Response of the align icon (when offered), to anchor a popup below it.
+    pub align_response: Option<egui::Response>,
 }
 
 /// Action chosen in the image action strip.
@@ -390,6 +405,7 @@ pub struct ImageActionStripOutput {
 pub enum ImageAction {
     Fit,
     Fill,
+    Align,
     Crop,
     RotateLeft,
     RotateRight,
@@ -415,6 +431,7 @@ pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Image
     use lumaprint_i18n::tr;
     let mut action = None;
     let mut crop_response = None;
+    let mut align_response = None;
     let mut icon = |ui: &mut Ui, icon, active, tip: &str, a: ImageAction| {
         let r = canvas_action_icon(ui, t, icon, s.enabled, active).on_hover_text(tip);
         if r.clicked() {
@@ -437,6 +454,15 @@ pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Image
         tr!("Fill area (fill the slot completely)"),
         ImageAction::Fill,
     );
+    if s.align {
+        align_response = Some(icon(
+            ui,
+            CanvasActionIcon::Align,
+            s.align_active,
+            tr!("Position in the frame…"),
+            ImageAction::Align,
+        ));
+    }
     ui.separator();
     if s.crop {
         crop_response = Some(icon(
@@ -486,6 +512,7 @@ pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Image
     ImageActionStripOutput {
         action,
         crop_response,
+        align_response,
     }
 }
 

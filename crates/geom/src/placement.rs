@@ -6,7 +6,44 @@
 //! Coordinates of the visible image area (`uv`) are normalized to the image *after* any
 //! crop, rotation and flip has been applied, i.e. the image as it appears on the page.
 
+use serde::{Deserialize, Serialize};
+
 use crate::RectMm;
+
+/// Position of an image along one axis of its frame when it is smaller than the frame there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum AxisAlign {
+    /// Left / top edge.
+    Start,
+    #[default]
+    Center,
+    /// Right / bottom edge.
+    End,
+}
+
+impl AxisAlign {
+    pub const ALL: [Self; 3] = [Self::Start, Self::Center, Self::End];
+
+    /// Share of the free space before the image (`0.0`, `0.5`, `1.0`).
+    #[must_use]
+    pub fn factor(self) -> f64 {
+        match self {
+            Self::Start => 0.0,
+            Self::Center => 0.5,
+            Self::End => 1.0,
+        }
+    }
+}
+
+/// Where an image that does not fill its frame sits inside it (default: centered). Aligning
+/// to an edge keeps the photo on the layout grid lines of that frame edge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct FrameAlign {
+    #[serde(default)]
+    pub horizontal: AxisAlign,
+    #[serde(default)]
+    pub vertical: AxisAlign,
+}
 
 /// Smallest in-frame zoom (`1.0` = Fit or Fill as is).
 pub const FRAME_ZOOM_MIN: f64 = 1.0;
@@ -41,6 +78,8 @@ impl FramePlacement {
 /// - `zoom` (`1.0..=8.0`) enlarges the image inside the frame; it never leaves the frame.
 /// - `pan` (`-1.0..=1.0` per axis) moves the visible area across the overflow
 ///   (`-1` = left/top edge, `0` = centered, `1` = right/bottom edge).
+/// - `align` places the image inside the frame along an axis on which it is smaller than the
+///   frame (Fit); it has no effect on an axis the image overflows.
 ///
 /// The image is never distorted.
 #[must_use]
@@ -50,6 +89,7 @@ pub fn place_image_in_frame(
     fill: bool,
     zoom: f64,
     pan: (f64, f64),
+    align: FrameAlign,
 ) -> FramePlacement {
     let fitted = frame.fit_aspect(image_aspect);
     let base_scale = if fill {
@@ -66,8 +106,8 @@ pub fn place_image_in_frame(
     let draw_w = virt_w.min(frame.width_mm);
     let draw_h = virt_h.min(frame.height_mm);
     let draw_rect = RectMm::new(
-        frame.x_mm + (frame.width_mm - draw_w) * 0.5,
-        frame.y_mm + (frame.height_mm - draw_h) * 0.5,
+        frame.x_mm + (frame.width_mm - draw_w) * align.horizontal.factor(),
+        frame.y_mm + (frame.height_mm - draw_h) * align.vertical.factor(),
         draw_w,
         draw_h,
     );
@@ -148,7 +188,7 @@ mod tests {
     #[test]
     fn fit_letterboxes_and_shows_whole_image() {
         let frame = RectMm::new(10.0, 20.0, 100.0, 100.0);
-        let p = place_image_in_frame(frame, 1.5, false, 1.0, (0.0, 0.0));
+        let p = place_image_in_frame(frame, 1.5, false, 1.0, (0.0, 0.0), FrameAlign::default());
         assert!(close(p.draw_rect.width_mm, 100.0));
         assert!(close(p.draw_rect.height_mm, 100.0 / 1.5));
         assert!(close(p.draw_rect.y_mm, 20.0 + (100.0 - 100.0 / 1.5) * 0.5));
@@ -159,27 +199,50 @@ mod tests {
     #[test]
     fn fill_covers_frame_and_pan_moves_visible_area() {
         let frame = RectMm::new(0.0, 0.0, 100.0, 100.0);
-        let centered = place_image_in_frame(frame, 1.5, true, 1.0, (0.0, 0.0));
+        let centered =
+            place_image_in_frame(frame, 1.5, true, 1.0, (0.0, 0.0), FrameAlign::default());
         assert_eq!(centered.draw_rect, frame);
         assert!(close(centered.uv[2], 2.0 / 3.0));
         assert!(close(centered.uv[0], 1.0 / 6.0));
         assert_eq!(centered.overflows(), (true, false));
 
-        let right = place_image_in_frame(frame, 1.5, true, 1.0, (1.0, 0.0));
+        let right = place_image_in_frame(frame, 1.5, true, 1.0, (1.0, 0.0), FrameAlign::default());
         assert!(close(right.uv[0], 1.0 / 3.0));
-        let left = place_image_in_frame(frame, 1.5, true, 1.0, (-1.0, 0.0));
+        let left = place_image_in_frame(frame, 1.5, true, 1.0, (-1.0, 0.0), FrameAlign::default());
         assert!(close(left.uv[0], 0.0));
     }
 
     #[test]
     fn zoom_in_fit_grows_image_up_to_frame_then_crops() {
         let frame = RectMm::new(0.0, 0.0, 100.0, 100.0);
-        let p = place_image_in_frame(frame, 2.0, false, 4.0, (0.0, 0.0));
+        let p = place_image_in_frame(frame, 2.0, false, 4.0, (0.0, 0.0), FrameAlign::default());
         assert_eq!(p.draw_rect, frame);
         // 2:1 image fitted to 100 × 50 mm, × 4 = 400 × 200 mm: a quarter of its width and
         // half of its height fit into the frame.
         assert!(close(p.uv[2], 0.25));
         assert!(close(p.uv[3], 0.5));
+    }
+
+    #[test]
+    fn align_moves_fitted_image_to_frame_edges() {
+        let frame = RectMm::new(10.0, 20.0, 100.0, 100.0);
+        let top_left = FrameAlign {
+            horizontal: AxisAlign::Start,
+            vertical: AxisAlign::Start,
+        };
+        let p = place_image_in_frame(frame, 1.5, false, 1.0, (0.0, 0.0), top_left);
+        assert!(close(p.draw_rect.y_mm, 20.0));
+        let bottom = FrameAlign {
+            horizontal: AxisAlign::Start,
+            vertical: AxisAlign::End,
+        };
+        let p = place_image_in_frame(frame, 1.5, false, 1.0, (0.0, 0.0), bottom);
+        assert!(close(p.draw_rect.y_mm + p.draw_rect.height_mm, 120.0));
+        // The overflowing axis (here: none, width fills the frame) is unaffected.
+        assert!(close(p.draw_rect.x_mm, 10.0));
+        // Fill covers the frame whatever the alignment.
+        let p = place_image_in_frame(frame, 1.5, true, 1.0, (0.0, 0.0), bottom);
+        assert_eq!(p.draw_rect, frame);
     }
 
     #[test]
@@ -199,7 +262,7 @@ mod tests {
     #[test]
     fn drag_pans_only_overflowing_axes() {
         let frame = RectMm::new(0.0, 0.0, 100.0, 100.0);
-        let p = place_image_in_frame(frame, 1.5, true, 1.0, (0.0, 0.0));
+        let p = place_image_in_frame(frame, 1.5, true, 1.0, (0.0, 0.0), FrameAlign::default());
         let pan = frame_pan_after_drag((0.0, 0.0), (0.1, 0.1), 1.0, p.overflows());
         assert!(close(pan.0, -0.2));
         assert!(close(pan.1, 0.0));

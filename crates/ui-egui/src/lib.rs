@@ -32,8 +32,8 @@ use lumaprint_engine::{
     scan_folder_for_images, settings_file_path,
 };
 use lumaprint_geom::{
-    BorderlessExpandLevel, DisplayUnit, MarginsMm, Orientation, PAPER_SIZES, RectMm, SizeMm,
-    frame_pan_after_drag, frame_zoom_after_wheel,
+    AxisAlign, BorderlessExpandLevel, DisplayUnit, FrameAlign, MarginsMm, Orientation, PAPER_SIZES,
+    RectMm, SizeMm, frame_pan_after_drag, frame_zoom_after_wheel,
 };
 use lumaprint_i18n::tr;
 use lumaprint_layout::{
@@ -46,11 +46,12 @@ use lumaprint_ui_kit::{
     PoolConfig, PoolEntry, ResizeHandle, RightDockTab, add_length_drag, add_length_drag_enabled,
     bottom_dock, build_thumbnail_color_image, card_frame, dock_section, draw_dashed_rect,
     draw_frame_guide, draw_resize_handles, draw_selection_frame, draw_sheet_rulers, fmt_mm,
-    format_size_in_unit, image_action_strip, image_action_strip_frame, image_pool,
-    image_section_controls, left_dock, locale_drag, locale_slider, measure_tab_width,
-    menu_checkbox_with_shortcut, menu_radio_with_shortcut, page_card_size, paint_add_card,
-    paint_page_card, right_dock_header, rulers_toggle, slot_guides_toggle, softproof_menu_entries,
-    softproof_toolbar, sync_wayland_display_space, truncate_label, undo_redo_button, unit_suffix,
+    format_size_in_unit, frame_align_controls, frame_align_menu, image_action_strip,
+    image_action_strip_frame, image_pool, image_section_controls, left_dock, locale_drag,
+    locale_slider, measure_tab_width, menu_checkbox_with_shortcut, menu_radio_with_shortcut,
+    page_card_size, paint_add_card, paint_page_card, right_dock_header, rulers_toggle,
+    slot_guides_toggle, softproof_menu_entries, softproof_toolbar, sync_wayland_display_space,
+    truncate_label, undo_redo_button, unit_suffix,
 };
 pub use lumaprint_ui_kit::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
@@ -255,8 +256,10 @@ pub struct LumaPrintApp {
     screenshot_step: Option<u8>,
     /// Screenshot scene: open the crop popup in the next frame.
     screenshot_open_crop_popup: bool,
-    /// Screen area of the image action strip and the open crop popup (screenshot crop).
-    crop_popup_area: Option<Rect>,
+    /// Screenshot scene: open the align popup in the next frame.
+    screenshot_open_align_popup: bool,
+    /// Screen area of the image action strip and its open popup (screenshot crop).
+    strip_popup_area: Option<Rect>,
 }
 
 impl Default for LumaPrintApp {
@@ -322,7 +325,8 @@ impl LumaPrintApp {
             forced_dock_open: None,
             screenshot_step: None,
             screenshot_open_crop_popup: false,
-            crop_popup_area: None,
+            screenshot_open_align_popup: false,
+            strip_popup_area: None,
         }
     }
 

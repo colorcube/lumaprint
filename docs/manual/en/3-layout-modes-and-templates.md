@@ -33,6 +33,7 @@ When printing a photo to fit a specific frame or mat opening (such as `8 × 10 i
    - **`Shift + drag`** inside the image pans the visible area within the fixed frame.
    - **`Shift + scroll wheel`** zooms in or out inside the frame.
 6. Instead of the shortcuts, the **Crop** icon (`✂`) in the toolbar above the sheet opens a popup with sliders (see below).
+7. In **Fit** mode, **Position in the frame** moves the photo to an edge or corner of the frame (see below).
 
 #### The *Crop* popup
 
@@ -48,6 +49,16 @@ Click the frame, then click **Crop** (`✂`) in the toolbar above the sheet. A p
   - The crop applies to **every use** of the image and changes its **aspect ratio**. This is mostly useful in layouts without a fixed frame (e.g. *Standard* with *Image size*, or *Panorama*), where the print size follows the image.
   - The photo is never distorted.
   - **Reset crop:** shows the whole image again.
+
+#### Position in the frame
+
+![LumaPrint – Position in the frame popup, photo aligned top left](images/ui_align_popup.png)
+
+A **fitted** photo that does not fill its frame sits in the middle by default. The **Position in the frame** icon (frame with the image in a corner, right of *Fill*) or the image's context menu (*⊞ Position in the frame*) moves it to an edge or corner – e.g. to the top, so it lines up with the top grid line or frame edge instead of floating.
+
+- Click one of the 3 × 3 cells to choose the position; the chosen cell is blue.
+- The position only acts in the direction in which space is left between image and frame (in the picture above: left/right).
+- In **Fill** the photo covers the whole frame and the cells are disabled.
 
 > **Section or crop?** For a photo in a fixed frame the **image section** is almost always enough. The **source crop** is meant to remove distracting edges for good or to set the aspect ratio of the image itself.
 

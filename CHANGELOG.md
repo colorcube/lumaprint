@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixes & Improvements
+- **Image position in the frame:** New *Position in the frame* icon above the canvas (and entry in the image's context menu) with a 3 × 3 picker: a fitted image that does not fill its frame can sit at an edge or corner (e.g. on the top grid line) instead of always in the middle. Shared with LumaZine through `lumaprint_geom::FrameAlign`. Manual section with screenshot; the other screenshots show the new icon.
 - **German wording:** *Lineale anzeigen* (instead of *Zeige Lineal*), *90° nach links/rechts drehen*, and the UI size options in lower case (*90 % (kompakt)*), matching LumaZine.
 
 ### Internal

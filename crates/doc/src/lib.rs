@@ -13,7 +13,9 @@
 use lumaprint_cms::{RenderingIntent, SoftproofConfig, WorkingColorSpace};
 pub use lumaprint_codecs::ImageMetadata;
 use lumaprint_color::{AbwSettings, ColorAdjustments, Rgb8};
-use lumaprint_geom::{BorderlessExpandLevel, DisplayUnit, MarginsMm, Orientation, RectMm, SizeMm};
+use lumaprint_geom::{
+    BorderlessExpandLevel, DisplayUnit, FrameAlign, MarginsMm, Orientation, RectMm, SizeMm,
+};
 use lumaprint_i18n::tr;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -870,6 +872,9 @@ pub struct CropSpec {
     /// Normalized vertical pan offset (`-1.0..=1.0`, controlled via `Shift + Linksklick`).
     #[serde(default)]
     pub pan_y: f64,
+    /// Position of a fitted image that does not fill its slot (default: centered).
+    #[serde(default)]
+    pub align: FrameAlign,
 }
 
 impl CropSpec {
@@ -920,6 +925,7 @@ impl Default for CropSpec {
             slot_zoom: 1.0,
             pan_x: 0.0,
             pan_y: 0.0,
+            align: FrameAlign::default(),
         }
     }
 }

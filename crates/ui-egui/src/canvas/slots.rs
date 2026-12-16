@@ -1080,6 +1080,20 @@ impl LumaPrintApp {
                         self.set_image_fit_mode(img_id, true);
                         ui.close_menu();
                     }
+                    if let Some(crop) = self
+                        .session
+                        .doc
+                        .images
+                        .iter()
+                        .find(|i| i.id == img_id)
+                        .map(|i| i.crop)
+                    {
+                        let mut align = crop.align;
+                        let t = self.tokens;
+                        if frame_align_menu(ui, &t, &mut align, !crop.fill_slot) {
+                            self.set_image_align(img_id, align);
+                        }
+                    }
                     ui.separator();
                     if ui.button(tr!("✂ Crop image…")).clicked() {
                         open_crop_for_id = Some(img_id);

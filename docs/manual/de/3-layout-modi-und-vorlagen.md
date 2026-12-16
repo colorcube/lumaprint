@@ -33,6 +33,7 @@ Wenn ein Foto in ein festes Zielformat (z. B. für einen vorhandenen Bilderrahme
    - **`Shift + Mausziehen`** im Bild verschiebt den Ausschnitt innerhalb des Rahmens.
    - **`Shift + Mausrad`** zoomt innerhalb des festen Rahmens hinein oder heraus.
 6. Alternativ zu den Tastenkürzeln öffnet das Symbol **Bildbeschnitt** (`✂`) in der Symbolleiste über dem Bogen ein Popup mit Reglern (siehe unten).
+7. Im **Einpassen**-Modus legt **Position im Rahmen** das Foto an eine Kante oder Ecke des Rahmens (siehe unten).
 
 #### Popup *Bildbeschnitt*
 
@@ -48,6 +49,16 @@ Rahmen anklicken und in der Symbolleiste über dem Bogen auf **Bildbeschnitt** (
   - Der Beschnitt gilt für **jede Verwendung** des Bildes und ändert sein **Seitenverhältnis**. Das ist vor allem in Layouts ohne festen Rahmen nützlich (z. B. *Standard* mit *Bildgröße* oder *Panorama*), wo sich die Druckgröße aus dem Bild ergibt.
   - Das Foto wird dabei nie verzerrt.
   - **Beschnitt zurücksetzen:** zeigt wieder das ganze Bild.
+
+#### Position im Rahmen
+
+![LumaPrint – Popup Position im Rahmen, Foto oben links ausgerichtet](images/ui_align_popup.png)
+
+Ein **eingepasstes** Foto, das den Rahmen nicht ganz füllt, sitzt normalerweise mittig. Über das Symbol **Position im Rahmen** (Rahmen mit Bild in der Ecke, rechts neben *Ausfüllen*) oder im Kontextmenü des Bildes (*⊞ Position im Rahmen*) lässt es sich an eine Kante oder Ecke legen – z. B. oben, damit es an der oberen Rasterlinie bzw. Rahmenkante anliegt, statt zu schweben.
+
+- Ein Klick auf eines der 3 × 3 Felder wählt die Position; das gewählte Feld ist blau.
+- Die Position wirkt nur in die Richtung, in der zwischen Bild und Rahmen Platz bleibt (im Bild oben: links/rechts).
+- Bei **Ausfüllen** füllt das Foto den Rahmen ganz, die Felder sind dann deaktiviert.
 
 > **Ausschnitt oder Beschnitt?** Für ein Foto in einem festen Rahmen genügt fast immer der **Bildausschnitt**. Der **Quellbild-Beschnitt** ist gedacht, um störende Ränder dauerhaft zu entfernen oder das Seitenverhältnis des Bildes selbst festzulegen.
 

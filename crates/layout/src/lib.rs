@@ -1013,19 +1013,24 @@ fn solve_slot_draw_and_uv(
         force_fill || img.crop.fill_slot,
         img.crop.slot_zoom,
         (img.crop.pan_x, img.crop.pan_y),
+        img.crop.align,
     );
     let mut draw_rect = placement.draw_rect;
     let [u0, v0, uw, vh] = placement.uv;
     if page_size_mm.is_some() && !force_fill {
         draw_rect.x_mm = match centering {
             CenteringMode::Center | CenteringMode::Horizontal => {
-                slot_rect_mm.x_mm + (slot_rect_mm.width_mm - draw_rect.width_mm) * 0.5
+                slot_rect_mm.x_mm
+                    + (slot_rect_mm.width_mm - draw_rect.width_mm)
+                        * img.crop.align.horizontal.factor()
             }
             CenteringMode::None | CenteringMode::Vertical => slot_rect_mm.x_mm,
         };
         draw_rect.y_mm = match centering {
             CenteringMode::Center | CenteringMode::Vertical => {
-                slot_rect_mm.y_mm + (slot_rect_mm.height_mm - draw_rect.height_mm) * 0.5
+                slot_rect_mm.y_mm
+                    + (slot_rect_mm.height_mm - draw_rect.height_mm)
+                        * img.crop.align.vertical.factor()
             }
             CenteringMode::None | CenteringMode::Horizontal => slot_rect_mm.y_mm,
         };

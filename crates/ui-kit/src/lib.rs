@@ -38,7 +38,10 @@ pub use handles::{
     ResizeHandle, SELECTION_COLOR, SELECTION_HANDLE_FILL, draw_resize_handles,
     draw_selection_frame, hit_test_resize_handles,
 };
-pub use image_section::{IMAGE_SECTION_POPUP_WIDTH, ImageSection, image_section_controls};
+pub use image_section::{
+    IMAGE_SECTION_POPUP_WIDTH, ImageSection, frame_align_controls, frame_align_menu,
+    frame_align_picker, image_section_controls,
+};
 pub use page_cards::{
     PAGE_CARD_SPACING, PageCard, page_card_size, paint_add_card, paint_page_card,
 };

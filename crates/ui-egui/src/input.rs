@@ -220,6 +220,15 @@ impl LumaPrintApp {
         }
     }
 
+    /// Position of a fitted image that does not fill its slot.
+    pub(crate) fn set_image_align(&mut self, image_id: u64, align: FrameAlign) {
+        if let Some(img) = self.session.doc.images.iter().find(|i| i.id == image_id) {
+            let mut crop = img.crop;
+            crop.align = align;
+            self.exec(EngineCommand::SetImageCrop { image_id, crop });
+        }
+    }
+
     pub(crate) fn set_image_fit_mode(&mut self, image_id: u64, fill_slot: bool) {
         if let Some(img) = self.session.doc.images.iter().find(|i| i.id == image_id) {
             let mut crop = img.crop;

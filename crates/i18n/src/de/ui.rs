@@ -702,6 +702,17 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Gilt für jede Verwendung des Bildes und ändert sein Seitenverhältnis.",
     ),
     ("Image section", "Bildausschnitt"),
+    ("Position in the frame:", "Position im Rahmen:"),
+    ("Position in the frame…", "Position im Rahmen…"),
+    ("⊞ Position in the frame", "⊞ Position im Rahmen"),
+    (
+        "Where a fitted image sits when it does not fill the frame (e.g. on the top grid line).",
+        "Wo ein eingepasstes Bild sitzt, wenn es den Rahmen nicht füllt (z. B. auf der oberen Rasterlinie).",
+    ),
+    (
+        "Only for fitted images: a filled frame has no free space.",
+        "Nur für eingepasste Bilder: ein gefüllter Rahmen hat keinen freien Platz.",
+    ),
     ("Pan X", "Versatz X"),
     ("Pan Y", "Versatz Y"),
     ("Reset section", "Ausschnitt zurücksetzen"),

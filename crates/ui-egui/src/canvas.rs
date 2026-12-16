@@ -211,6 +211,7 @@ impl LumaPrintApp {
             .map(|i| i.crop);
         let enabled = target_slot_and_img.is_some();
         let crop_popup_id = ui.make_persistent_id("frame_crop_popup");
+        let align_popup_id = ui.make_persistent_id("frame_align_popup");
 
         ui.horizontal(|ui| {
             let state = ImageActionState {
@@ -221,14 +222,45 @@ impl LumaPrintApp {
                 flip_vertical: active_crop.is_some_and(|c| c.flip_vertical),
                 crop: true,
                 crop_active: ui.memory(|m| m.is_popup_open(crop_popup_id)),
+                align: true,
+                align_active: ui.memory(|m| m.is_popup_open(align_popup_id)),
             };
             if std::mem::take(&mut self.screenshot_open_crop_popup) {
                 ui.memory_mut(|m| m.open_popup(crop_popup_id));
             }
+            if std::mem::take(&mut self.screenshot_open_align_popup) {
+                ui.memory_mut(|m| m.open_popup(align_popup_id));
+            }
             let strip = ui.max_rect();
+            self.strip_popup_area = None;
+            let strip_area = |popup: Rect| {
+                Rect::from_min_max(strip.min, Pos2::new(strip.right(), popup.bottom()))
+            };
             let out = image_action_strip(ui, &t, state);
             let action = out.action;
-            self.crop_popup_area = None;
+            if let (Some(r), Some((_, img_id)), Some(crop)) = (
+                out.align_response.as_ref(),
+                target_slot_and_img,
+                active_crop,
+            ) {
+                let mut align = crop.align;
+                let shown = egui::popup_below_widget(
+                    ui,
+                    align_popup_id,
+                    r,
+                    egui::PopupCloseBehavior::CloseOnClickOutside,
+                    |ui| {
+                        let changed = frame_align_controls(ui, &t, &mut align, !crop.fill_slot);
+                        (changed, ui.min_rect())
+                    },
+                );
+                if let Some((changed, popup_rect)) = shown {
+                    self.strip_popup_area = Some(strip_area(popup_rect));
+                    if changed {
+                        self.set_image_align(img_id, align);
+                    }
+                }
+            }
             if let Some(r) = out.crop_response.as_ref() {
                 match (target_slot_and_img, active_crop) {
                     (Some((_, img_id)), Some(crop)) => {
@@ -240,10 +272,7 @@ impl LumaPrintApp {
                             |ui| (self.draw_crop_popup(ui, crop), ui.min_rect()),
                         );
                         if let Some((_, popup_rect)) = shown {
-                            self.crop_popup_area = Some(Rect::from_min_max(
-                                strip.min,
-                                Pos2::new(strip.right(), popup_rect.bottom()),
-                            ));
+                            self.strip_popup_area = Some(strip_area(popup_rect));
                         }
                         if let Some((Some(crop), _)) = shown {
                             self.exec(EngineCommand::SetImageCrop {
@@ -264,6 +293,7 @@ impl LumaPrintApp {
                     ImageAction::Fit => self.set_image_fit_mode(img_id, false),
                     ImageAction::Fill => self.set_image_fit_mode(img_id, true),
                     ImageAction::Crop => ui.memory_mut(|m| m.toggle_popup(crop_popup_id)),
+                    ImageAction::Align => ui.memory_mut(|m| m.toggle_popup(align_popup_id)),
                     ImageAction::RotateLeft => self.rotate_image_by(img_id, -90),
                     ImageAction::RotateRight => self.rotate_image_by(img_id, 90),
                     ImageAction::FlipHorizontal => self.toggle_flip_horizontal(img_id),

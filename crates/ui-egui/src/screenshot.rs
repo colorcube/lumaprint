@@ -3,7 +3,7 @@
 use crate::*;
 
 /// Number of screenshot scenes per language.
-const SCREENSHOT_SCENES: u8 = 8;
+const SCREENSHOT_SCENES: u8 = 9;
 
 impl LumaPrintApp {
     /// Starts the automated documentation screenshot sequence (`--generate-screenshots`).
@@ -298,7 +298,7 @@ impl LumaPrintApp {
             self.slot_selected = false;
             self.forced_dock_open = Some(&["color"]);
             self.dirty_preview = true;
-        } else if scene == 6 || scene == 7 {
+        } else if (6..=8).contains(&scene) {
             let col_h_id = find_ids(&self.session.doc, "IMG_7681")
                 .first()
                 .copied()
@@ -354,12 +354,23 @@ impl LumaPrintApp {
             self.session.doc.show_slot_guides = false;
             self.slot_selected = false;
             self.forced_dock_open = Some(&["layout"]);
-            if scene == 7 {
-                // Crop popup: frame selected, slightly zoomed in, popup open.
+            if scene >= 7 {
+                // 7: crop popup (filled, slightly zoomed in); 8: align popup (fitted, top left).
                 if let Some(img) = self.session.doc.images.iter().find(|i| i.id == col_h_id) {
                     let mut crop = img.crop;
-                    crop.slot_zoom = 1.3;
-                    crop.pan_y = -0.4;
+                    if scene == 7 {
+                        crop.slot_zoom = 1.3;
+                        crop.pan_y = -0.4;
+                    } else {
+                        crop.fill_slot = false;
+                        crop.slot_zoom = 1.0;
+                        crop.pan_x = 0.0;
+                        crop.pan_y = 0.0;
+                        crop.align = FrameAlign {
+                            horizontal: AxisAlign::Start,
+                            vertical: AxisAlign::Start,
+                        };
+                    }
                     let _ = self.session.execute(EngineCommand::SetImageCrop {
                         image_id: col_h_id,
                         crop,
@@ -370,7 +381,10 @@ impl LumaPrintApp {
                     slot_index: 0,
                 });
                 self.slot_selected = true;
-                self.screenshot_open_crop_popup = true;
+                self.screenshot_open_crop_popup = scene == 7;
+                self.screenshot_open_align_popup = scene == 8;
+                // Frame guide visible, so the free space next to the aligned photo shows.
+                self.session.doc.show_slot_guides = scene == 8;
             }
             self.dirty_preview = true;
         }
@@ -418,8 +432,8 @@ impl LumaPrintApp {
                     let lang_dir = if idx < SCREENSHOT_SCENES { "en" } else { "de" };
                     let scene = idx % SCREENSHOT_SCENES;
                     // The crop popup is shown as a detail: strip and popup only.
-                    let img = match (scene, self.crop_popup_area) {
-                        (7, Some(area)) => {
+                    let img = match (scene, self.strip_popup_area) {
+                        (7 | 8, Some(area)) => {
                             let ppp = ctx.pixels_per_point();
                             let screen = Rect::from_min_size(
                                 Pos2::ZERO,
@@ -427,7 +441,8 @@ impl LumaPrintApp {
                             );
                             let area = Rect::from_min_max(
                                 area.min - Vec2::new(8.0, 0.0),
-                                area.max + Vec2::new(0.0, 16.0),
+                                // The align popup is small: also show the aligned photo below it.
+                                area.max + Vec2::new(0.0, if scene == 8 { 360.0 } else { 16.0 }),
                             )
                             .intersect(screen);
                             std::sync::Arc::new(img.region(&area, Some(ppp)))
@@ -442,7 +457,8 @@ impl LumaPrintApp {
                         4 => "ui_color_softproof.png",
                         5 => "ui_color_abw.png",
                         6 => "ui_layout_standard_frame.png",
-                        _ => "ui_crop_popup.png",
+                        7 => "ui_crop_popup.png",
+                        _ => "ui_align_popup.png",
                     };
                     let path = format!("docs/manual/{lang_dir}/images/{filename}");
                     save_color_image_png(&img, Path::new(&path));
