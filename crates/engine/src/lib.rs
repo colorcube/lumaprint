@@ -2404,8 +2404,9 @@ impl Session {
                 slot_w > slot_h
             };
         if let Some(img) = self.doc.images.iter_mut().find(|i| i.id == image_id) {
-            let base_w = f64::from(img.meta.width.max(1)) * img.crop.norm_w.clamp(0.05, 1.0);
-            let base_h = f64::from(img.meta.height.max(1)) * img.crop.norm_h.clamp(0.05, 1.0);
+            let [_, _, nw, nh] = img.crop.source_rect();
+            let base_w = f64::from(img.meta.width.max(1)) * nw;
+            let base_h = f64::from(img.meta.height.max(1)) * nh;
             let (eff_w, eff_h) = match img.crop.rotation_deg % 360 {
                 90 | 270 => (base_h, base_w),
                 _ => (base_w, base_h),

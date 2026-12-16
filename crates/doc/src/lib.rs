@@ -872,6 +872,40 @@ pub struct CropSpec {
     pub pan_y: f64,
 }
 
+impl CropSpec {
+    /// Largest share of the image that one edge may crop away (the rest stays visible).
+    pub const MAX_EDGE_CROP: f64 = 0.45;
+
+    /// Crop rectangle `[x0, y0, width, height]` clamped to the image, exactly as it is
+    /// rendered. Layout (aspect ratio) and render must both use this, otherwise a rectangle
+    /// reaching past the image edge would be cut in one and not the other (distortion).
+    #[must_use]
+    pub fn source_rect(&self) -> [f64; 4] {
+        let x = self.norm_x.clamp(0.0, 0.95);
+        let y = self.norm_y.clamp(0.0, 0.95);
+        let w = self.norm_w.clamp(0.05, 1.0).min(1.0 - x).max(1e-4);
+        let h = self.norm_h.clamp(0.05, 1.0).min(1.0 - y).max(1e-4);
+        [x, y, w, h]
+    }
+
+    /// Cropped share per edge `[left, top, right, bottom]` (`0.0` = uncropped).
+    #[must_use]
+    pub fn edges(&self) -> [f64; 4] {
+        let [x, y, w, h] = self.source_rect();
+        [x, y, (1.0 - x - w).max(0.0), (1.0 - y - h).max(0.0)]
+    }
+
+    /// Sets the crop rectangle from the cropped share per edge `[left, top, right, bottom]`
+    /// (each clamped to [`Self::MAX_EDGE_CROP`]).
+    pub fn set_edges(&mut self, edges: [f64; 4]) {
+        let [l, t, r, b] = edges.map(|e| e.clamp(0.0, Self::MAX_EDGE_CROP));
+        self.norm_x = l;
+        self.norm_y = t;
+        self.norm_w = 1.0 - l - r;
+        self.norm_h = 1.0 - t - b;
+    }
+}
+
 impl Default for CropSpec {
     fn default() -> Self {
         Self {
@@ -1594,6 +1628,31 @@ impl PrintJobDocument {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn crop_source_rect_stays_inside_the_image() {
+        // An old crop that reaches past the bottom edge is cut the same way for layout and
+        // render, so the aspect ratio matches what is drawn (no distortion).
+        let crop = CropSpec {
+            norm_y: 0.3,
+            ..CropSpec::default()
+        };
+        let [_, y, _, h] = crop.source_rect();
+        assert!((y + h - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn crop_edges_round_trip() {
+        let mut crop = CropSpec::default();
+        crop.set_edges([0.1, 0.2, 0.05, 0.5]);
+        let e = crop.edges();
+        assert!((e[0] - 0.1).abs() < 1e-9);
+        assert!((e[1] - 0.2).abs() < 1e-9);
+        assert!((e[2] - 0.05).abs() < 1e-9);
+        // clamped to MAX_EDGE_CROP
+        assert!((e[3] - CropSpec::MAX_EDGE_CROP).abs() < 1e-9);
+    }
+
     use super::*;
 
     #[test]

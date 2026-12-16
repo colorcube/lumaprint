@@ -1056,8 +1056,9 @@ fn apply_centering(mut rect: RectMm, page: SizeMm, mode: CenteringMode) -> RectM
 }
 
 fn effective_cropped_pixels(img: &SourceImageEntry) -> (u32, u32) {
-    let w = ((f64::from(img.meta.width) * img.crop.norm_w.clamp(0.05, 1.0)).round() as u32).max(1);
-    let h = ((f64::from(img.meta.height) * img.crop.norm_h.clamp(0.05, 1.0)).round() as u32).max(1);
+    let [_, _, nw, nh] = img.crop.source_rect();
+    let w = ((f64::from(img.meta.width) * nw).round() as u32).max(1);
+    let h = ((f64::from(img.meta.height) * nh).round() as u32).max(1);
     if img.crop.rotation_deg % 180 == 90 {
         (h, w)
     } else {

@@ -1,5 +1,6 @@
 //! Central canvas: single sheet and all-pages overview, icon strip, rulers.
 
+use crate::menu::draw_source_crop_controls;
 use crate::*;
 
 pub(crate) mod slots;
@@ -167,6 +168,26 @@ impl LumaPrintApp {
             });
     }
 
+    /// Popup of the crop icon: the image section in the frame (zoom/pan) and the crop of the
+    /// source image. Returns the changed crop.
+    fn draw_crop_popup(&self, ui: &mut Ui, crop: CropSpec) -> Option<CropSpec> {
+        let t = self.tokens;
+        let mut next = crop;
+        let mut section = ImageSection {
+            zoom: crop.slot_zoom,
+            pan_x: crop.pan_x,
+            pan_y: crop.pan_y,
+        };
+        if image_section_controls(ui, &t, &mut section, !crop.fill_slot) {
+            next.slot_zoom = section.zoom;
+            next.pan_x = section.pan_x;
+            next.pan_y = section.pan_y;
+        }
+        ui.separator();
+        draw_source_crop_controls(ui, &t, &mut next);
+        (next != crop).then_some(next)
+    }
+
     pub(crate) fn draw_canvas_top_icon_strip(&mut self, ui: &mut Ui) {
         let t = self.tokens;
         let active_page = self.session.doc.active_page_index;
@@ -189,6 +210,7 @@ impl LumaPrintApp {
             .and_then(|(_, id)| self.session.doc.images.iter().find(|i| i.id == id))
             .map(|i| i.crop);
         let enabled = target_slot_and_img.is_some();
+        let crop_popup_id = ui.make_persistent_id("frame_crop_popup");
 
         ui.horizontal(|ui| {
             let state = ImageActionState {
@@ -198,21 +220,38 @@ impl LumaPrintApp {
                 flip_horizontal: active_crop.is_some_and(|c| c.flip_horizontal),
                 flip_vertical: active_crop.is_some_and(|c| c.flip_vertical),
                 crop: true,
-                crop_active: false,
+                crop_active: ui.memory(|m| m.is_popup_open(crop_popup_id)),
             };
-            let action = image_action_strip(ui, &t, state).action;
+            let out = image_action_strip(ui, &t, state);
+            let action = out.action;
+            if let Some(r) = out.crop_response.as_ref() {
+                match (target_slot_and_img, active_crop) {
+                    (Some((_, img_id)), Some(crop)) => {
+                        if let Some(Some(crop)) = egui::popup_below_widget(
+                            ui,
+                            crop_popup_id,
+                            r,
+                            egui::PopupCloseBehavior::CloseOnClickOutside,
+                            |ui| self.draw_crop_popup(ui, crop),
+                        ) {
+                            self.exec(EngineCommand::SetImageCrop {
+                                image_id: img_id,
+                                crop,
+                            });
+                        }
+                    }
+                    _ => {
+                        if ui.memory(|m| m.is_popup_open(crop_popup_id)) {
+                            ui.memory_mut(|m| m.close_popup());
+                        }
+                    }
+                }
+            }
             if let (Some(action), Some((slot_idx, img_id))) = (action, target_slot_and_img) {
                 match action {
                     ImageAction::Fit => self.set_image_fit_mode(img_id, false),
                     ImageAction::Fill => self.set_image_fit_mode(img_id, true),
-                    ImageAction::Crop => {
-                        if let Some(idx) =
-                            self.session.doc.images.iter().position(|i| i.id == img_id)
-                        {
-                            self.exec(EngineCommand::SelectActiveImage { index: idx });
-                        }
-                        self.show_crop_modal = true;
-                    }
+                    ImageAction::Crop => ui.memory_mut(|m| m.toggle_popup(crop_popup_id)),
                     ImageAction::RotateLeft => self.rotate_image_by(img_id, -90),
                     ImageAction::RotateRight => self.rotate_image_by(img_id, 90),
                     ImageAction::FlipHorizontal => self.toggle_flip_horizontal(img_id),

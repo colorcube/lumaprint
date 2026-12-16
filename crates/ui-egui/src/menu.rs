@@ -530,7 +530,8 @@ impl LumaPrintApp {
         // 1. Bildbeschnitt (Crop) Modal (EPL manual p. 15, 43)
         if self.show_crop_modal {
             let mut open = self.show_crop_modal;
-            egui::Window::new(tr!("✂ Crop image (EPL crop view)"))
+            let t = self.tokens;
+            egui::Window::new(tr!("✂ Crop image"))
                 .id(egui::Id::new("crop_modal"))
                 .open(&mut open)
                 .resizable(false)
@@ -543,25 +544,7 @@ impl LumaPrintApp {
                         .cloned()
                     {
                         let mut crop = img.crop;
-                        let mut changed = false;
-                        changed |= ui
-                            .add(
-                                egui::Slider::new(&mut crop.norm_x, 0.0..=0.8)
-                                    .text(tr!("Left (X)")),
-                            )
-                            .changed();
-                        changed |= ui
-                            .add(
-                                egui::Slider::new(&mut crop.norm_y, 0.0..=0.8).text(tr!("Top (Y)")),
-                            )
-                            .changed();
-                        changed |= ui
-                            .add(egui::Slider::new(&mut crop.norm_w, 0.1..=1.0).text(tr!("Width")))
-                            .changed();
-                        changed |= ui
-                            .add(egui::Slider::new(&mut crop.norm_h, 0.1..=1.0).text(tr!("Height")))
-                            .changed();
-                        if changed {
+                        if draw_source_crop_controls(ui, &t, &mut crop) {
                             self.exec(EngineCommand::SetImageCrop {
                                 image_id: img.id,
                                 crop,
@@ -699,4 +682,48 @@ impl LumaPrintApp {
             }
         }
     }
+}
+
+/// Crop of the source image, as the share cut away per edge. Cropping changes the image's
+/// aspect ratio for every use (print size in single-image layouts); the image is never
+/// distorted. Returns whether `crop` changed.
+pub(crate) fn draw_source_crop_controls(ui: &mut Ui, t: &Tokens, crop: &mut CropSpec) -> bool {
+    ui.label(RichText::new(tr!("Crop source image")).strong());
+    ui.add_space(4.0);
+    let max = CropSpec::MAX_EDGE_CROP * 100.0;
+    let mut edges = crop.edges().map(|e| e * 100.0);
+    let mut changed = false;
+    for (value, label) in
+        edges
+            .iter_mut()
+            .zip([tr!("Left"), tr!("Top"), tr!("Right"), tr!("Bottom")])
+    {
+        changed |= ui
+            .add(
+                egui::Slider::new(value, 0.0..=max)
+                    .step_by(0.5)
+                    .suffix(" %")
+                    .text(label),
+            )
+            .changed();
+    }
+    let cropped = edges.iter().any(|e| *e > 0.0);
+    if ui
+        .add_enabled(cropped, egui::Button::new(tr!("Reset crop")))
+        .clicked()
+    {
+        edges = [0.0; 4];
+        changed = true;
+    }
+    ui.label(
+        RichText::new(tr!(
+            "Applies to every use of the image and changes its aspect ratio."
+        ))
+        .small()
+        .color(t.text_dim),
+    );
+    if changed {
+        crop.set_edges(edges.map(|e| e / 100.0));
+    }
+    changed
 }

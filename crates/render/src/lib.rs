@@ -519,14 +519,7 @@ fn resample_slot_16bit(
     let dst_h = dst_h.max(1);
     let mut dst = ImageBuffer16::new_solid(dst_w, dst_h, Rgb16::WHITE)?;
 
-    let nx0 = (crop.norm_x.clamp(0.0, 0.95)) as f32;
-    let ny0 = (crop.norm_y.clamp(0.0, 0.95)) as f32;
-    let nw = (crop.norm_w.clamp(0.05, 1.0) as f32)
-        .min(1.0 - nx0)
-        .max(1e-4);
-    let nh = (crop.norm_h.clamp(0.05, 1.0) as f32)
-        .min(1.0 - ny0)
-        .max(1e-4);
+    let [nx0, ny0, nw, nh] = crop.source_rect().map(|v| v as f32);
 
     let u0 = (uv_rect[0].clamp(0.0, 0.95)) as f32;
     let v0 = (uv_rect[1].clamp(0.0, 0.95)) as f32;

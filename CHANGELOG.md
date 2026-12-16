@@ -10,6 +10,8 @@
 - **Pool drop highlight:** Dragging a placed photo back over the image pool now shows the orange drop frame again (it checked the pool area before it was known in the current frame).
 - **Resizable sheet list:** The sheet list docked at the bottom can be resized (120–320 px); the sheet cards grow and shrink with it.
 - **Rotate icons:** The *Rotate 90° left/right* icons above the canvas are drawn as clean circular arrows again; the arc ran past the arrowhead and the arrowhead pointed against the direction of rotation.
+- **Crop without distortion:** *Crop image* sets the share cut away per edge (left, top, right, bottom) instead of position and size. Previously moving *Top (Y)* or *Left (X)* without reducing the height/width made the crop reach past the image edge; the renderer cut it off but the layout kept the full aspect ratio, so the photo was stretched. Existing crops are now clamped the same way in layout and render.
+- **Crop popup:** The crop icon above the canvas opens a popup right below it (like LumaZine) instead of a window: *Image section* (zoom and pan in the frame, reset) and *Crop source image*. The window title no longer mentions "EPL crop view".
 - **Selection color:** The selected frame and its handles use the common system blue `#007AFF` (shared with LumaZine) instead of the previous lighter blue, for better contrast on white paper.
 
 ### Internal
@@ -19,6 +21,7 @@
 - The image pool is a shared `lumaprint-ui-kit` widget (`image_pool`): it draws the pool and reports actions, which LumaPrint and LumaZine map to their own commands.
 - The dock system (pool and sheet list placement, dock tabs, collapsed strips, drop zones, *View* menu entries) moved to `lumaprint-ui-kit` (`DockLayout`, `left_dock`, `bottom_dock`, `right_dock_header`); LumaZine uses the same docks.
 - Image action strip above the canvas (icons, tooltips, dark background) moved into `lumaprint-ui-kit` (`image_action_strip`, `image_action_strip_frame`) and shared with LumaZine.
+- Image section popup content (`image_section_controls`) moved into `lumaprint-ui-kit` and shared with LumaZine; `CropSpec::source_rect`, `edges` and `set_edges` in `lumaprint-doc`.
 
 ## 0.1.4 – 2026-12-15
 
