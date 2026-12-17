@@ -129,8 +129,8 @@ impl LumaPrintApp {
                 egui::TopBottomPanel::top("canvas_top_icon_action_strip")
                     .resizable(false)
                     .exact_height(IMAGE_ACTION_STRIP_HEIGHT)
-                    .show_separator_line(false)
-                    .frame(image_action_strip_frame())
+                    .show_separator_line(true)
+                    .frame(image_action_strip_frame(&self.tokens))
                     .show_inside(ui, |ui| {
                         self.draw_canvas_top_icon_strip(ui);
                     });

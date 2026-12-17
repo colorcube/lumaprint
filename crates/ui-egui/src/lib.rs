@@ -261,6 +261,8 @@ pub struct LumaPrintApp {
     app_icon_texture: Option<TextureHandle>,
     forced_dock_open: Option<&'static [&'static str]>,
     screenshot_step: Option<u8>,
+    /// When the current screenshot scene was set up (`ctx` time), see `SCREENSHOT_SETTLE_S`.
+    screenshot_settle_from: f64,
     /// Screenshot scene: open the crop popup in the next frame.
     screenshot_open_crop_popup: bool,
     /// Screenshot scene: open the align popup in the next frame.
@@ -334,6 +336,7 @@ impl LumaPrintApp {
             app_icon_texture: None,
             forced_dock_open: None,
             screenshot_step: None,
+            screenshot_settle_from: 0.0,
             screenshot_open_crop_popup: false,
             screenshot_open_align_popup: false,
             strip_popup_area: None,

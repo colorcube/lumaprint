@@ -5,6 +5,9 @@ use crate::*;
 /// Number of screenshot scenes per language.
 const SCREENSHOT_SCENES: u8 = 9;
 
+/// Time a scene settles before its shot (popup fade-in, texture uploads).
+const SCREENSHOT_SETTLE_S: f64 = 0.4;
+
 impl LumaPrintApp {
     /// Starts the automated documentation screenshot sequence (`--generate-screenshots`).
     pub fn enable_screenshot_mode(&mut self) {
@@ -415,11 +418,15 @@ impl LumaPrintApp {
         match sub {
             0 => {
                 self.configure_screenshot_scene(idx);
+                self.screenshot_settle_from = ctx.input(|i| i.time);
                 self.screenshot_step = Some(step + 1);
                 ctx.request_repaint();
             }
             1 => {
-                self.screenshot_step = Some(step + 1);
+                // Let fade-ins (popups) finish before the shot.
+                if ctx.input(|i| i.time) - self.screenshot_settle_from >= SCREENSHOT_SETTLE_S {
+                    self.screenshot_step = Some(step + 1);
+                }
                 ctx.request_repaint();
             }
             2 => {

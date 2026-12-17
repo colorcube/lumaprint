@@ -2,15 +2,22 @@
 
 ## Unreleased
 
+### Changed
+
+- **Active states look alike:** every on/off control (toolbar toggles, alignment and bold/italic buttons, the position picker) shows "on" like a selected choice – filled with the theme's accent – and "off" in the normal text colour; only unavailable controls are faint.
+- **Image action strip:** a little taller (46 pt) with a separator line to the canvas and icon-high dividers (the strip keeps its height), in the theme's toolbar colour (it was a fixed dark tint that turned icons black on light themes); without an image it stays empty instead of showing greyed icons. Icons stay in the text colour (equally bright with a grey accent): the active mode is underlined in the accent, hover shows a background, *remove* turns the danger colour.
+
 ### Fixes & Improvements
 - **Zoom in real size:** New zoom box in the toolbar (before the soft proof): *Fit* (default) or `25 %`–`600 %` of the real paper size – at `100 %` an A5 sheet on screen is as large as a real A5 sheet. `Ctrl + wheel` zooms around the pointer, `Ctrl++` / `Ctrl+-` step through the levels, `Ctrl+0` fits; a sheet larger than the window moves with the wheel or the middle mouse button. The screen size is read from the monitor's EDID (Linux); *Settings → Calibrate screen…* measures it exactly with a ruler and is saved with the settings. Manual section added.
 - **Image position in the frame:** New *Position in the frame* icon above the canvas (and entry in the image's context menu) with a 3 × 3 picker: a fitted image that does not fill its frame can sit at an edge or corner (e.g. at the top edge) instead of always in the middle. Shared with LumaZine through `lumaprint_geom::FrameAlign`. Manual section with screenshot; the other screenshots show the new icon.
 - **German wording:** *Lineale anzeigen* (instead of *Zeige Lineal*), *90° nach links/rechts drehen*, and the UI size options in lower case (*90 % (kompakt)*), matching LumaZine.
 
 ### Internal
+- Screenshot generator: each scene settles 0.4 s before its shot, so popups are fully faded in.
 - `lumaprint-i18n`: applications built on the LumaPrint crates register their own German table (`set_app_translations`); shared texts are translated once by LumaPrint. `tr_literals` is shared for translation tests. LumaZine now uses `lumaprint_i18n::tr!`.
 - New crate **`lumaprint-text`** (on `cosmic-text`): text boxes in millimeters with system fonts, word wrap, horizontal/vertical alignment and automatic font size. Text is laid out once in points without hinting, so every resolution (screen, print) gets the same line breaks. Used by LumaZine for its text boxes; LumaPrint's bitmap captions can move to it later.
 - `lumaprint-text`: the generic families *Sans*, *Serif*, *Mono* resolve to the fonts the system configures (`fc-match`, else common fonts) – *Serif* used to fall back to a sans-serif font where *Times New Roman* is missing.
+- `ui-kit` format bar: all controls equally high (from the UI font, `bar_control_height`) and vertically centered in groups (`bar_group`); *Fit to frame* is a ⤢ toggle like *B*/*I*; the vertical alignment is one button with a choice; narrower choice boxes so the bar fits above the canvas.
 - `ui-kit` format bar: the cut is chosen as weight (*Thin* … *Black*, named as the font names them), width (only for families with several) and the toggles *B* (Regular ↔ Bold) and *I* (italic), instead of one long list of every cut.
 - `ui-kit` font list: every name set in its own font (rasterized lazily, a few per frame), recently used fonts first (`remember_font`, list kept by the app).
 - `lumaprint-text`: font cuts (`font_faces`, `nearest_face`, `TextStyle` weight/italic/width) with the names the fonts give them – static faces and the named instances of variable fonts (weight axis), e.g. *Light*, *SemiBold Italic*, *Condensed Bold*.

@@ -31,32 +31,9 @@ fn toolbar_button(
     } else {
         resp
     };
-    let on = active == Some(true);
-    let bg = if !enabled {
-        tokens.field.gamma_multiply(0.45)
-    } else if resp.is_pointer_button_down_on() {
-        tokens.accent.gamma_multiply(0.38)
-    } else if on {
-        tokens.accent.gamma_multiply(0.24)
-    } else if resp.hovered() {
-        tokens.hover
-    } else {
-        tokens.field
-    };
-    let border = if enabled && (on || resp.hovered()) {
-        tokens.accent
-    } else {
-        tokens.field_border
-    };
-    let fg = if !enabled {
-        tokens.text_faint
-    } else if on {
-        tokens.accent
-    } else if resp.hovered() || active.is_none() {
-        tokens.text
-    } else {
-        tokens.text_dim
-    };
+    let pressed = enabled && resp.is_pointer_button_down_on();
+    let (bg, border, fg) =
+        tokens.toggle_colors(active == Some(true) || pressed, resp.hovered(), enabled);
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::same(4), bg);
     p.rect_stroke(
@@ -188,19 +165,24 @@ pub fn canvas_action_icon(
         resp
     };
 
+    // Always the text colour (also with a grey accent the icons stay equally bright); the active
+    // mode is underlined in the accent, hover gets a background, *remove* turns the danger colour.
     let fg = if !enabled {
-        tokens.text_faint.gamma_multiply(0.55)
+        tokens.text_faint
     } else if icon == CanvasActionIcon::RemoveFromSlot && resp.hovered() {
-        Color32::from_rgb(255, 95, 95)
-    } else if resp.is_pointer_button_down_on() {
-        Color32::WHITE
-    } else if resp.hovered() {
-        Color32::from_rgb(110, 205, 255)
-    } else if active {
-        tokens.accent
+        tokens.danger
     } else {
         tokens.text
     };
+    if enabled && (resp.hovered() || resp.is_pointer_button_down_on()) {
+        let bg = if resp.is_pointer_button_down_on() {
+            tokens.pressed
+        } else {
+            tokens.hover
+        };
+        ui.painter()
+            .rect_filled(rect.shrink(1.0), CornerRadius::same(tokens.radius), bg);
+    }
 
     let p = ui.painter();
     let c = rect.center();
@@ -390,7 +372,19 @@ pub struct ImageActionState {
     pub align_active: bool,
 }
 
+/// Vertical divider in an action strip, as high as an icon: unlike `ui.separator()` it does not
+/// stretch to (and grow) the strip's height.
+fn strip_separator(ui: &mut Ui, t: &Tokens) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(1.0, 24.0), Sense::hover());
+    ui.painter().vline(
+        rect.center().x,
+        rect.y_range(),
+        Stroke::new(1.0_f32, t.separator),
+    );
+}
+
 /// Result of [`image_action_strip`].
+#[derive(Default)]
 pub struct ImageActionStripOutput {
     /// Action clicked in this frame.
     pub action: Option<ImageAction>,
@@ -415,12 +409,13 @@ pub enum ImageAction {
 }
 
 /// Height of the image action strip above the canvas.
-pub const IMAGE_ACTION_STRIP_HEIGHT: f32 = 42.0;
+pub const IMAGE_ACTION_STRIP_HEIGHT: f32 = 46.0;
 
-/// Darker background of the image action strip, setting it off from the canvas.
-pub fn image_action_strip_frame() -> egui::Frame {
+/// Background of the action strip above the canvas: the theme's toolbar colour, so icons and
+/// controls on it read like on every other bar.
+pub fn image_action_strip_frame(t: &Tokens) -> egui::Frame {
     egui::Frame::new()
-        .fill(Color32::from_black_alpha(55))
+        .fill(t.chrome)
         .inner_margin(egui::Margin::symmetric(16, 5))
         .stroke(Stroke::NONE)
 }
@@ -429,6 +424,10 @@ pub fn image_action_strip_frame() -> egui::Frame {
 /// Call inside a horizontal layout.
 pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> ImageActionStripOutput {
     use lumaprint_i18n::tr;
+    // Without an image there is nothing to act on: the strip stays empty (same height).
+    if !s.enabled {
+        return ImageActionStripOutput::default();
+    }
     let mut action = None;
     let mut crop_response = None;
     let mut align_response = None;
@@ -463,7 +462,7 @@ pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Image
             ImageAction::Align,
         ));
     }
-    ui.separator();
+    strip_separator(ui, t);
     if s.crop {
         crop_response = Some(icon(
             ui,
@@ -501,7 +500,7 @@ pub fn image_action_strip(ui: &mut Ui, t: &Tokens, s: ImageActionState) -> Image
         tr!("Flip vertically"),
         ImageAction::FlipVertical,
     );
-    ui.separator();
+    strip_separator(ui, t);
     let _ = icon(
         ui,
         CanvasActionIcon::RemoveFromSlot,

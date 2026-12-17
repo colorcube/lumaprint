@@ -311,6 +311,27 @@ pub struct Tokens {
 }
 
 impl Tokens {
+    /// Colours of a toggle or choice control as (fill, border, ink). One look for every on/off
+    /// state in the apps, the same as a selected `selectable_label` ("Spread"): on is filled with
+    /// the accent, off shows the normal text colour – only an unavailable control is faint.
+    #[must_use]
+    pub fn toggle_colors(
+        &self,
+        on: bool,
+        hovered: bool,
+        enabled: bool,
+    ) -> (Color32, Color32, Color32) {
+        if !enabled {
+            (self.field, self.field_border, self.text_faint)
+        } else if on {
+            (self.accent, self.accent, self.accent_text)
+        } else if hovered {
+            (self.hover, self.accent, self.text)
+        } else {
+            (self.field, self.field_border, self.text)
+        }
+    }
+
     pub fn is_dark(&self) -> bool {
         color_luma(self.dock) < 128
     }

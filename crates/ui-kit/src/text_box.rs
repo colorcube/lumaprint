@@ -382,7 +382,7 @@ fn cut_controls(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
         .map_or_else(String::new, |(_, n)| n.clone());
     egui::ComboBox::from_id_salt("text_font_weight")
         .selected_text(weight_label)
-        .width(110.0)
+        .width(95.0)
         .height(360.0)
         .show_ui(ui, |ui| {
             for (w, name) in &weights {
@@ -400,7 +400,7 @@ fn cut_controls(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
     if stretches.len() > 1 {
         egui::ComboBox::from_id_salt("text_font_stretch")
             .selected_text(stretch_label(current.stretch))
-            .width(120.0)
+            .width(100.0)
             .show_ui(ui, |ui| {
                 for s in &stretches {
                     if ui
@@ -452,6 +452,8 @@ fn cut_controls(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
 enum StyleToggle {
     Bold,
     Italic,
+    /// *Fit to frame*.
+    Fit,
 }
 
 /// Toggle button *B* / *I*, looking like the alignment buttons.
@@ -467,17 +469,10 @@ fn style_toggle(
     } else {
         Sense::hover()
     };
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), sense);
+    let h = ui.spacing().interact_size.y.max(TEXT_FORMAT_CONTROL_HEIGHT);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(h.max(24.0), h), sense);
     let p = ui.painter();
-    let (fill, border, ink) = if !enabled {
-        (t.field, t.field_border, t.text_dim.gamma_multiply(0.4))
-    } else if selected {
-        (SELECTION_COLOR, SELECTION_COLOR, Color32::WHITE)
-    } else if resp.hovered() {
-        (t.hover, SELECTION_COLOR, t.text)
-    } else {
-        (t.field, t.field_border, t.text_dim)
-    };
+    let (fill, border, ink) = t.toggle_colors(selected, resp.hovered(), enabled);
     p.rect_filled(rect, CornerRadius::same(t.radius_sm), fill);
     p.rect_stroke(
         rect,
@@ -498,6 +493,9 @@ fn style_toggle(
                     ink,
                 );
             }
+        }
+        StyleToggle::Fit => {
+            p.text(rect.center(), egui::Align2::CENTER_CENTER, "⤢", font, ink);
         }
         StyleToggle::Italic => {
             let mut job = egui::text::LayoutJob::default();
@@ -643,16 +641,15 @@ fn font_row(ui: &mut Ui, t: &Tokens, family: &str, selected: bool) -> egui::Resp
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 26.0), Sense::click());
     if ui.is_rect_visible(rect) {
         let p = ui.painter();
-        if selected {
-            p.rect_filled(
-                rect,
-                CornerRadius::same(t.radius_sm),
-                SELECTION_COLOR.gamma_multiply(0.45),
-            );
-        } else if resp.hovered() {
-            p.rect_filled(rect, CornerRadius::same(t.radius_sm), t.hover);
-        }
-        let ink = if selected { Color32::WHITE } else { t.text };
+        let ink = if selected {
+            p.rect_filled(rect, CornerRadius::same(t.radius_sm), t.accent);
+            t.accent_text
+        } else {
+            if resp.hovered() {
+                p.rect_filled(rect, CornerRadius::same(t.radius_sm), t.hover);
+            }
+            t.text
+        };
         let inner = rect.shrink2(Vec2::new(6.0, 2.0));
         match font_preview(ui.ctx(), family, &label) {
             Some(tex) => {
@@ -693,7 +690,7 @@ fn font_combo(ui: &mut Ui, t: &Tokens, family: &mut String, recent: &[String]) -
     let filter_id = Id::new("lumaprint_ui_kit::text_font_filter");
     egui::ComboBox::from_id_salt("text_font_family")
         .selected_text(family_label(family))
-        .width(170.0)
+        .width(150.0)
         .height(420.0)
         .show_ui(ui, |ui| {
             ui.set_min_width(240.0);
@@ -744,15 +741,10 @@ fn align_button(
     horizontal: bool,
     align: AxisAlign,
 ) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), Sense::click());
+    let h = ui.spacing().interact_size.y.max(TEXT_FORMAT_CONTROL_HEIGHT);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(h.max(24.0), h), Sense::click());
     let p = ui.painter();
-    let (fill, border, ink) = if selected {
-        (SELECTION_COLOR, SELECTION_COLOR, Color32::WHITE)
-    } else if resp.hovered() {
-        (t.hover, SELECTION_COLOR, t.text)
-    } else {
-        (t.field, t.field_border, t.text_dim)
-    };
+    let (fill, border, ink) = t.toggle_colors(selected, resp.hovered(), true);
     p.rect_filled(rect, CornerRadius::same(t.radius_sm), fill);
     p.rect_stroke(
         rect,
@@ -791,6 +783,41 @@ fn align_button(
     resp
 }
 
+/// Smallest height of a format bar control.
+pub const TEXT_FORMAT_CONTROL_HEIGHT: f32 = 22.0;
+
+/// Height of every control in the format bar: what a choice box with the UI font needs (text
+/// plus padding), at least [`TEXT_FORMAT_CONTROL_HEIGHT`]. Fields and the painted buttons take
+/// it too, so all controls are equally high.
+#[must_use]
+pub fn bar_control_height(ui: &Ui) -> f32 {
+    let text = ui.text_style_height(&egui::TextStyle::Button);
+    (text + 2.0 * ui.spacing().button_padding.y)
+        .ceil()
+        .max(TEXT_FORMAT_CONTROL_HEIGHT)
+}
+
+/// Spacing of a format bar group: controls close together and all equally high.
+pub fn bar_spacing(ui: &mut Ui) {
+    let h = bar_control_height(ui);
+    ui.spacing_mut().item_spacing.x = 4.0;
+    ui.spacing_mut().interact_size.y = h;
+}
+
+/// A group of format bar controls: one row exactly [`bar_control_height`] high with its controls
+/// centered in it, so groups line up in any parent (and wrap as a whole).
+pub fn bar_group<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.allocate_ui_with_layout(
+        Vec2::new(ui.available_width(), bar_control_height(ui)),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            bar_spacing(ui);
+            add(ui)
+        },
+    )
+    .inner
+}
+
 /// Format bar of a text box: font, cut, size, *Fit to frame*, horizontal and vertical alignment,
 /// color. `fitted_size_pt` is the size *Fit to frame* currently gives. Returns whether the
 /// format changed. Call inside a horizontal layout: one row in an action strip, or
@@ -804,8 +831,7 @@ pub fn text_format_bar(
     recent_fonts: &mut Vec<String>,
 ) -> bool {
     let mut changed = false;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
+    bar_group(ui, |ui| {
         if font_combo(ui, t, &mut format.family, recent_fonts) {
             remember_font(recent_fonts, &format.family);
             // The new family's cut closest to the current one.
@@ -821,8 +847,7 @@ pub fn text_format_bar(
         }
         changed |= cut_controls(ui, t, format);
     });
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
+    bar_group(ui, |ui| {
         let mut size = if format.auto_fit {
             fitted_size_pt.unwrap_or(format.size_pt)
         } else {
@@ -842,8 +867,7 @@ pub fn text_format_bar(
             format.size_pt = size;
             changed = true;
         }
-        if ui
-            .selectable_label(format.auto_fit, tr!("⤢ Fit"))
+        if style_toggle(ui, t, format.auto_fit, true, StyleToggle::Fit)
             .on_hover_text(tr!(
                 "Fit to frame: the largest font size at which the text fits"
             ))
@@ -858,8 +882,7 @@ pub fn text_format_bar(
             changed = true;
         }
     });
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
+    bar_group(ui, |ui| {
         for (align, tip) in [
             (AxisAlign::Start, tr!("Align left")),
             (AxisAlign::Center, tr!("Center")),
@@ -873,27 +896,48 @@ pub fn text_format_bar(
                 changed = true;
             }
         }
-    });
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        for (align, tip) in [
-            (AxisAlign::Start, tr!("Top")),
-            (AxisAlign::Center, tr!("Middle")),
-            (AxisAlign::End, tr!("Bottom")),
-        ] {
-            if align_button(ui, t, format.vertical == align, false, align)
-                .on_hover_text(tip)
-                .clicked()
-            {
-                format.vertical = align;
-                changed = true;
-            }
-        }
-        ui.add_space(6.0);
+        changed |= vertical_align_choice(ui, t, &mut format.vertical);
+        ui.add_space(4.0);
         changed |= egui::color_picker::color_edit_button_srgb(ui, &mut format.color)
             .on_hover_text(tr!("Text color"))
             .changed();
     });
+    changed
+}
+
+/// One button showing the vertical alignment; a click offers top / middle / bottom.
+fn vertical_align_choice(ui: &mut Ui, t: &Tokens, vertical: &mut AxisAlign) -> bool {
+    let popup = ui.make_persistent_id("text_vertical_align");
+    let open = ui.memory(|m| m.is_popup_open(popup));
+    let resp = align_button(ui, t, open, false, *vertical).on_hover_text(tr!("Vertical position"));
+    if resp.clicked() {
+        ui.memory_mut(|m| m.toggle_popup(popup));
+    }
+    let mut changed = false;
+    egui::popup_below_widget(
+        ui,
+        popup,
+        &resp,
+        egui::PopupCloseBehavior::CloseOnClick,
+        |ui| {
+            ui.horizontal(|ui| {
+                bar_spacing(ui);
+                for (align, tip) in [
+                    (AxisAlign::Start, tr!("Top")),
+                    (AxisAlign::Center, tr!("Middle")),
+                    (AxisAlign::End, tr!("Bottom")),
+                ] {
+                    if align_button(ui, t, *vertical == align, false, align)
+                        .on_hover_text(tip)
+                        .clicked()
+                    {
+                        *vertical = align;
+                        changed = true;
+                    }
+                }
+            });
+        },
+    );
     changed
 }
 

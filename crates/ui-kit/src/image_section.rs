@@ -4,7 +4,7 @@ use egui::{CornerRadius, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
 use lumaprint_geom::{AxisAlign, FRAME_ZOOM_MAX, FRAME_ZOOM_MIN, FrameAlign};
 use lumaprint_i18n::tr;
 
-use crate::{SELECTION_COLOR, Tokens, locale_slider};
+use crate::{Tokens, locale_slider};
 
 /// Minimum width of the image section popup below the crop icon.
 pub const IMAGE_SECTION_POPUP_WIDTH: f32 = 240.0;
@@ -129,15 +129,7 @@ pub fn frame_align_picker(ui: &mut Ui, t: &Tokens, align: &mut FrameAlign, enabl
             };
             let r = ui.interact(cell, id, sense);
             let selected = align.horizontal == horizontal && align.vertical == vertical;
-            let (fill, border) = if selected && enabled {
-                (SELECTION_COLOR, SELECTION_COLOR)
-            } else if selected {
-                (t.text_faint, t.text_faint)
-            } else if r.hovered() && enabled {
-                (t.hover, SELECTION_COLOR)
-            } else {
-                (t.card, t.field_border)
-            };
+            let (fill, border, _) = t.toggle_colors(selected, r.hovered(), enabled);
             p.rect_filled(cell, CornerRadius::same(2), fill);
             p.rect_stroke(
                 cell,
