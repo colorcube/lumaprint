@@ -92,9 +92,7 @@ pub fn frame_align_controls(
         changed = frame_align_picker(ui, t, align, enabled);
     });
     let hint = if enabled {
-        tr!(
-            "Where a fitted image sits when it does not fill the frame (e.g. at the top edge)."
-        )
+        tr!("Where a fitted image sits when it does not fill the frame (e.g. at the top edge).")
     } else {
         tr!("Only for fitted images: a filled frame has no free space.")
     };

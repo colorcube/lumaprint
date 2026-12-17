@@ -441,7 +441,8 @@ fn align_button(
 
 /// Format bar of a text box: font, cut, size, *Fit to frame*, horizontal and vertical alignment,
 /// color. `fitted_size_pt` is the size *Fit to frame* currently gives. Returns whether the
-/// format changed.
+/// format changed. Call inside a horizontal layout: one row in an action strip, or
+/// `horizontal_wrapped` in a narrow panel (the groups wrap as a whole).
 pub fn text_format_bar(
     ui: &mut Ui,
     t: &Tokens,
@@ -464,6 +465,9 @@ pub fn text_format_bar(
             changed = true;
         }
         changed |= face_combo(ui, format);
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         let mut size = if format.auto_fit {
             fitted_size_pt.unwrap_or(format.size_pt)
         } else {
@@ -498,7 +502,9 @@ pub fn text_format_bar(
             }
             changed = true;
         }
-        ui.separator();
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         for (align, tip) in [
             (AxisAlign::Start, tr!("Align left")),
             (AxisAlign::Center, tr!("Center")),
@@ -512,7 +518,9 @@ pub fn text_format_bar(
                 changed = true;
             }
         }
-        ui.separator();
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
         for (align, tip) in [
             (AxisAlign::Start, tr!("Top")),
             (AxisAlign::Center, tr!("Middle")),
@@ -526,7 +534,7 @@ pub fn text_format_bar(
                 changed = true;
             }
         }
-        ui.separator();
+        ui.add_space(6.0);
         changed |= egui::color_picker::color_edit_button_srgb(ui, &mut format.color)
             .on_hover_text(tr!("Text color"))
             .changed();
