@@ -348,37 +348,209 @@ fn family_label(family: &str) -> String {
     }
 }
 
-/// Font choice with a filter field. Returns whether the family changed.
-fn font_combo(ui: &mut Ui, family: &mut String) -> bool {
+/// How many recently chosen fonts the font list shows first.
+pub const RECENT_FONTS_MAX: usize = 6;
+
+/// Puts `family` first in `recent` (the app keeps the list, e.g. in its settings).
+pub fn remember_font(recent: &mut Vec<String>, family: &str) {
+    recent.retain(|f| !f.eq_ignore_ascii_case(family));
+    recent.insert(0, family.to_string());
+    recent.truncate(RECENT_FONTS_MAX);
+}
+
+/// Font name previews in their own font, rasterized once per family and screen scale.
+#[derive(Clone, Default)]
+struct FontPreviews(std::sync::Arc<std::sync::Mutex<FontPreviewCache>>);
+
+#[derive(Default)]
+struct FontPreviewCache {
+    textures: std::collections::HashMap<(String, u32), Option<egui::TextureHandle>>,
+    frame: u64,
+    built_this_frame: usize,
+}
+
+/// New previews per frame: a long font list opens without stalling and fills in quickly.
+const PREVIEWS_PER_FRAME: usize = 6;
+/// Size of the font names in the list, in UI points.
+const PREVIEW_SIZE_PT: f32 = 14.0;
+
+/// `label` set in `family` as a white texture (tint when painting), or `None` while it is not
+/// built yet (or the font cannot set it).
+fn font_preview(ctx: &egui::Context, family: &str, label: &str) -> Option<egui::TextureHandle> {
+    let ppp = ctx.pixels_per_point();
+    let previews = ctx.data_mut(|d| {
+        d.get_temp_mut_or_default::<FontPreviews>(Id::new("lumaprint_ui_kit::font_previews"))
+            .clone()
+    });
+    let mut cache = previews
+        .0
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let key = (family.to_lowercase(), ppp.to_bits());
+    if let Some(done) = cache.textures.get(&key) {
+        return done.clone();
+    }
+    let frame = ctx.cumulative_pass_nr();
+    if cache.frame != frame {
+        cache.frame = frame;
+        cache.built_this_frame = 0;
+    }
+    if cache.built_this_frame >= PREVIEWS_PER_FRAME {
+        ctx.request_repaint();
+        return None;
+    }
+    cache.built_this_frame += 1;
+    let texture = rasterize_preview(ctx, family, label, ppp);
+    cache.textures.insert(key, texture.clone());
+    texture
+}
+
+fn rasterize_preview(
+    ctx: &egui::Context,
+    family: &str,
+    label: &str,
+    ppp: f32,
+) -> Option<egui::TextureHandle> {
+    let style = lumaprint_text::TextStyle {
+        family: family.to_string(),
+        size_pt: PREVIEW_SIZE_PT,
+        ..lumaprint_text::TextStyle::default()
+    };
+    // One typographic point = one UI point.
+    let px_per_mm = ppp * 72.0 / 25.4;
+    let (w_mm, h_mm) = lumaprint_text::measure(label, &style, 1000.0);
+    let w = (w_mm * px_per_mm).ceil() as usize + 2;
+    let h = (h_mm * px_per_mm).ceil() as usize + 1;
+    if w < 3 || h < 2 || w > 4000 || h > 1000 {
+        return None;
+    }
+    let mut alpha = vec![0.0_f32; w * h];
+    lumaprint_text::rasterize(
+        label,
+        &style,
+        (w as f32 / px_per_mm, h as f32 / px_per_mm),
+        px_per_mm,
+        |x, y, c| {
+            if let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
+                && x < w
+                && y < h
+            {
+                let a = &mut alpha[y * w + x];
+                *a = (*a + c).min(1.0);
+            }
+        },
+    );
+    let pixels = alpha
+        .into_iter()
+        .map(|a| Color32::from_white_alpha((a * 255.0).round() as u8))
+        .collect();
+    let image = egui::ColorImage {
+        size: [w, h],
+        pixels,
+    };
+    Some(ctx.load_texture(
+        format!("font_preview_{family}"),
+        image,
+        egui::TextureOptions::LINEAR,
+    ))
+}
+
+/// A row of the font list: the name set in its own font (the UI font until the preview is
+/// ready).
+fn font_row(ui: &mut Ui, t: &Tokens, family: &str, selected: bool) -> egui::Response {
+    let label = family_label(family);
+    let width = ui.available_width().max(200.0);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, 26.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let p = ui.painter();
+        if selected {
+            p.rect_filled(
+                rect,
+                CornerRadius::same(t.radius_sm),
+                SELECTION_COLOR.gamma_multiply(0.45),
+            );
+        } else if resp.hovered() {
+            p.rect_filled(rect, CornerRadius::same(t.radius_sm), t.hover);
+        }
+        let ink = if selected { Color32::WHITE } else { t.text };
+        let inner = rect.shrink2(Vec2::new(6.0, 2.0));
+        match font_preview(ui.ctx(), family, &label) {
+            Some(tex) => {
+                let ppp = ui.ctx().pixels_per_point();
+                let size = tex.size_vec2() / ppp;
+                // Fonts with tall ascenders are scaled into the row.
+                let fit = (inner.height() / size.y).min(1.0);
+                let size = size * fit;
+                let img = Rect::from_min_size(
+                    Pos2::new(inner.left(), inner.center().y - size.y * 0.5),
+                    size,
+                );
+                p.with_clip_rect(rect).image(
+                    tex.id(),
+                    img,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    ink,
+                );
+            }
+            None => {
+                p.text(
+                    inner.left_center(),
+                    egui::Align2::LEFT_CENTER,
+                    &label,
+                    egui::FontId::proportional(13.0),
+                    ink,
+                );
+            }
+        }
+    }
+    resp.on_hover_text(label)
+}
+
+/// Font choice with a filter field: the recently used fonts first, every name set in its own
+/// font. Returns whether the family changed.
+fn font_combo(ui: &mut Ui, t: &Tokens, family: &mut String, recent: &[String]) -> bool {
     let mut changed = false;
     let filter_id = Id::new("lumaprint_ui_kit::text_font_filter");
     egui::ComboBox::from_id_salt("text_font_family")
         .selected_text(family_label(family))
         .width(170.0)
-        .height(360.0)
+        .height(420.0)
         .show_ui(ui, |ui| {
+            ui.set_min_width(240.0);
             let mut filter: String = ui.data(|d| d.get_temp(filter_id)).unwrap_or_default();
             ui.add(
                 egui::TextEdit::singleline(&mut filter)
                     .hint_text(tr!("Search font…"))
-                    .desired_width(160.0),
+                    .desired_width(f32::INFINITY),
             );
             ui.data_mut(|d| d.insert_temp(filter_id, filter.clone()));
             let needle = filter.to_lowercase();
-            ui.separator();
-            let generic = ["Sans", "Serif", "Mono"].map(String::from);
-            for f in generic.iter().chain(families()) {
-                let label = family_label(f);
-                if !needle.is_empty() && !label.to_lowercase().contains(&needle) {
-                    continue;
-                }
-                if ui
-                    .selectable_label(family.eq_ignore_ascii_case(f), label)
-                    .clicked()
-                {
+            let mut row = |ui: &mut Ui, f: &String| {
+                if font_row(ui, t, f, family.eq_ignore_ascii_case(f)).clicked() {
                     *family = f.clone();
                     changed = true;
                 }
+            };
+            let heading = |ui: &mut Ui, text: &str| {
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new(text).small().color(t.text_dim));
+            };
+            if needle.is_empty() && !recent.is_empty() {
+                heading(ui, tr!("Recently used"));
+                for f in recent {
+                    row(ui, f);
+                }
+                ui.separator();
+                heading(ui, tr!("All fonts"));
+            } else {
+                ui.separator();
+            }
+            let generic = ["Sans", "Serif", "Mono"].map(String::from);
+            for f in generic.iter().chain(families()) {
+                if !needle.is_empty() && !family_label(f).to_lowercase().contains(&needle) {
+                    continue;
+                }
+                row(ui, f);
             }
         });
     changed
@@ -442,17 +614,20 @@ fn align_button(
 /// Format bar of a text box: font, cut, size, *Fit to frame*, horizontal and vertical alignment,
 /// color. `fitted_size_pt` is the size *Fit to frame* currently gives. Returns whether the
 /// format changed. Call inside a horizontal layout: one row in an action strip, or
-/// `horizontal_wrapped` in a narrow panel (the groups wrap as a whole).
+/// `horizontal_wrapped` in a narrow panel (the groups wrap as a whole). `recent_fonts` are shown
+/// first in the font list; a chosen font moves to its front ([`remember_font`]).
 pub fn text_format_bar(
     ui: &mut Ui,
     t: &Tokens,
     format: &mut TextFormat,
     fitted_size_pt: Option<f32>,
+    recent_fonts: &mut Vec<String>,
 ) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        if font_combo(ui, &mut format.family) {
+        if font_combo(ui, t, &mut format.family, recent_fonts) {
+            remember_font(recent_fonts, &format.family);
             // The new family's cut closest to the current one.
             let cuts = faces(&format.family);
             if let Some(cut) =
@@ -541,3 +716,41 @@ pub fn text_format_bar(
     });
     changed
 }
+
+#[cfg(test)]
+mod font_list_tests {
+    use super::*;
+
+    #[test]
+    fn recent_fonts_move_to_the_front_without_duplicates() {
+        let mut recent = vec!["Serif".to_string(), "Noto Sans".to_string()];
+        remember_font(&mut recent, "noto sans");
+        assert_eq!(recent, ["noto sans", "Serif"]);
+        for i in 0..10 {
+            remember_font(&mut recent, &format!("Font {i}"));
+        }
+        assert_eq!(recent.len(), RECENT_FONTS_MAX);
+        assert_eq!(recent[0], "Font 9");
+    }
+
+    #[test]
+    fn font_previews_are_built_a_few_per_frame() {
+        if lumaprint_text::font_families().is_empty() {
+            return; // no fonts installed
+        }
+        let ctx = egui::Context::default();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            let built: Vec<_> = (0..PREVIEWS_PER_FRAME + 3)
+                .map(|i| font_preview(ctx, &format!("Sans {i}"), "Sans"))
+                .collect();
+            assert!(built[..PREVIEWS_PER_FRAME].iter().all(Option::is_some));
+            assert!(built[PREVIEWS_PER_FRAME..].iter().all(Option::is_none));
+        });
+        // The next frame continues.
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            assert!(font_preview(ctx, "Sans 0", "Sans").is_some(), "cached");
+            assert!(font_preview(ctx, &format!("Sans {PREVIEWS_PER_FRAME}"), "Sans").is_some());
+        });
+    }
+}
+

@@ -111,6 +111,8 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Middle", "Mittig"),
     ("Font size", "Schriftgröße"),
     ("Font style", "Schriftschnitt"),
+    ("Recently used", "Zuletzt verwendet"),
+    ("All fonts", "Alle Schriften"),
     ("Text color", "Textfarbe"),
     ("Search font…", "Schrift suchen…"),
     ("Sans-serif (system)", "Serifenlos (System)"),

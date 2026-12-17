@@ -76,13 +76,84 @@ fn engine() -> MutexGuard<'static, Engine> {
     static ENGINE: OnceLock<Mutex<Engine>> = OnceLock::new();
     ENGINE
         .get_or_init(|| {
+            let mut fonts = FontSystem::new();
+            set_generic_families(fonts.db_mut());
             Mutex::new(Engine {
-                fonts: FontSystem::new(),
+                fonts,
                 glyphs: SwashCache::new(),
             })
         })
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Generic families (`Sans`, `Serif`, `Mono`) as the system configures them (`fc-match`),
+/// otherwise the first installed of some common fonts. Without this the font database falls
+/// back to *Times New Roman* / *Arial* / *Courier New*, which Linux systems often lack.
+fn set_generic_families(db: &mut cosmic_text::fontdb::Database) {
+    let installed = |db: &cosmic_text::fontdb::Database, name: &str| {
+        db.faces()
+            .any(|f| f.families.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)))
+    };
+    let generics: [(&str, &[&str]); 3] = [
+        (
+            "sans-serif",
+            &[
+                "Noto Sans",
+                "DejaVu Sans",
+                "Liberation Sans",
+                "Cantarell",
+                "Arial",
+            ],
+        ),
+        (
+            "serif",
+            &[
+                "Noto Serif",
+                "DejaVu Serif",
+                "Liberation Serif",
+                "FreeSerif",
+                "Times New Roman",
+            ],
+        ),
+        (
+            "monospace",
+            &[
+                "Noto Sans Mono",
+                "DejaVu Sans Mono",
+                "Liberation Mono",
+                "Courier New",
+            ],
+        ),
+    ];
+    for (generic, fallbacks) in generics {
+        let configured = std::process::Command::new("fc-match")
+            .args(["-f", "%{family[0]}", generic])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string());
+        let Some(name) = configured.filter(|n| installed(db, n)).or_else(|| {
+            fallbacks
+                .iter()
+                .find(|n| installed(db, n))
+                .map(|n| (*n).to_string())
+        }) else {
+            continue;
+        };
+        match generic {
+            "serif" => db.set_serif_family(name),
+            "monospace" => db.set_monospace_family(name),
+            _ => db.set_sans_serif_family(name),
+        }
+    }
+}
+
+/// Font family that `name` resolves to (the generic names to the system's font).
+#[must_use]
+pub fn resolved_family(name: &str) -> String {
+    let e = engine();
+    e.fonts.db().family_name(&family(name)).to_string()
 }
 
 fn family(name: &str) -> Family<'_> {
@@ -565,5 +636,25 @@ mod tests {
         assert_eq!(nearest_face(&cuts, 400, true, 5), Some(&cuts[2]));
         assert_eq!(nearest_face(&cuts, 400, false, 3), Some(&cuts[3]));
         assert_eq!(nearest_face(&[], 400, false, 5), None);
+    }
+
+    #[test]
+    fn generic_families_resolve_to_installed_fonts() {
+        if !fonts_available() {
+            return;
+        }
+        let names: Vec<String> = font_families();
+        for generic in ["Sans", "Serif", "Mono"] {
+            let resolved = resolved_family(generic);
+            let installed = names.iter().any(|n| n.eq_ignore_ascii_case(&resolved));
+            // Only when the system has a font of that kind at all.
+            let kind = generic.to_lowercase();
+            if names.iter().any(|n| n.to_lowercase().contains(&kind)) {
+                assert!(
+                    installed,
+                    "{generic} resolves to {resolved}, which is not installed"
+                );
+            }
+        }
     }
 }

@@ -52,8 +52,8 @@ pub use pool::{
 };
 pub use softproof::{softproof_menu_entries, softproof_toolbar};
 pub use text_box::{
-    TextBoxOnScreen, TextEditOutput, TextFormat, paint_text_cursor, text_box_keyboard,
-    text_box_pointer, text_format_bar,
+    RECENT_FONTS_MAX, TextBoxOnScreen, TextEditOutput, TextFormat, paint_text_cursor,
+    remember_font, text_box_keyboard, text_box_pointer, text_format_bar,
 };
 pub use theme::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
