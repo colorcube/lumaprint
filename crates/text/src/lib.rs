@@ -216,9 +216,10 @@ impl FontFace {
     }
 }
 
-/// Name of a cut from its weight and style, for fonts without names.
-fn face_name(weight: u16, italic: bool) -> String {
-    let w = match weight {
+/// Usual name of a weight: *Thin* (100) … *Regular* (400) … *Black* (900).
+#[must_use]
+pub fn weight_name(weight: u16) -> &'static str {
+    match weight {
         0..=149 => "Thin",
         150..=249 => "ExtraLight",
         250..=349 => "Light",
@@ -228,8 +229,12 @@ fn face_name(weight: u16, italic: bool) -> String {
         650..=749 => "Bold",
         750..=849 => "ExtraBold",
         _ => "Black",
-    };
-    match (w, italic) {
+    }
+}
+
+/// Name of a cut from its weight and style, for fonts without names.
+fn face_name(weight: u16, italic: bool) -> String {
+    match (weight_name(weight), italic) {
         ("Regular", true) => "Italic".to_string(),
         (w, true) => format!("{w} Italic"),
         (w, false) => w.to_string(),

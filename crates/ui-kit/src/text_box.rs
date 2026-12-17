@@ -311,32 +311,212 @@ fn faces(family: &str) -> Vec<lumaprint_text::FontFace> {
         .clone()
 }
 
-/// Cut choice (*Light*, *Regular*, *SemiBold Italic* …) of the format's family. Returns whether
-/// the cut changed.
-fn face_combo(ui: &mut Ui, format: &mut TextFormat) -> bool {
+/// Name of a width (1 ultra-condensed … 5 normal … 9 ultra-expanded).
+fn stretch_label(stretch: u16) -> &'static str {
+    match stretch {
+        0 | 1 => tr!("Ultra-condensed"),
+        2 => tr!("Extra-condensed"),
+        3 => tr!("Condensed"),
+        4 => tr!("Semi-condensed"),
+        5 => tr!("Normal width"),
+        6 => tr!("Semi-expanded"),
+        7 => tr!("Expanded"),
+        8 => tr!("Extra-expanded"),
+        _ => tr!("Ultra-expanded"),
+    }
+}
+
+/// Weights of `cuts` at `stretch`, named as the font names its upright normal-width cuts.
+fn weights_at(cuts: &[lumaprint_text::FontFace], stretch: u16) -> Vec<(u16, String)> {
+    let mut weights: Vec<u16> = cuts
+        .iter()
+        .filter(|c| c.stretch == stretch)
+        .map(|c| c.weight)
+        .collect();
+    weights.sort_unstable();
+    weights.dedup();
+    weights
+        .into_iter()
+        .map(|w| {
+            let name = cuts
+                .iter()
+                .find(|c| c.weight == w && c.stretch == 5 && !c.italic)
+                .map_or_else(
+                    || lumaprint_text::weight_name(w).to_string(),
+                    |c| c.name.clone(),
+                );
+            (w, name)
+        })
+        .collect()
+}
+
+/// Takes the cut of `cuts` closest to the wanted one into `format`.
+fn take_cut(
+    cuts: &[lumaprint_text::FontFace],
+    format: &mut TextFormat,
+    weight: u16,
+    italic: bool,
+    stretch: u16,
+) {
+    if let Some(cut) = lumaprint_text::nearest_face(cuts, weight, italic, stretch) {
+        format.weight = cut.weight;
+        format.italic = cut.italic;
+        format.stretch = cut.stretch;
+    }
+}
+
+/// Cut of the format's family: weight (*Thin* … *Black*), width (only for families with several),
+/// and the toggles bold and italic. Returns whether the cut changed.
+fn cut_controls(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
     let cuts = faces(&format.family);
-    let current = lumaprint_text::nearest_face(&cuts, format.weight, format.italic, format.stretch);
-    let mut changed = false;
-    egui::ComboBox::from_id_salt("text_font_face")
-        .selected_text(current.map_or_else(String::new, |c| c.name.clone()))
-        .width(130.0)
+    let Some(current) =
+        lumaprint_text::nearest_face(&cuts, format.weight, format.italic, format.stretch).cloned()
+    else {
+        return false;
+    };
+    let before = (format.weight, format.italic, format.stretch);
+    let weights = weights_at(&cuts, current.stretch);
+    let weight_label = weights
+        .iter()
+        .find(|(w, _)| *w == current.weight)
+        .map_or_else(String::new, |(_, n)| n.clone());
+    egui::ComboBox::from_id_salt("text_font_weight")
+        .selected_text(weight_label)
+        .width(110.0)
         .height(360.0)
         .show_ui(ui, |ui| {
-            for cut in &cuts {
-                if ui
-                    .selectable_label(current == Some(cut), &cut.name)
-                    .clicked()
-                {
-                    format.weight = cut.weight;
-                    format.italic = cut.italic;
-                    format.stretch = cut.stretch;
-                    changed = true;
+            for (w, name) in &weights {
+                if ui.selectable_label(*w == current.weight, name).clicked() {
+                    take_cut(&cuts, format, *w, current.italic, current.stretch);
                 }
             }
         })
         .response
-        .on_hover_text(tr!("Font style"));
-    changed
+        .on_hover_text(tr!("Font weight"));
+
+    let mut stretches: Vec<u16> = cuts.iter().map(|c| c.stretch).collect();
+    stretches.sort_unstable();
+    stretches.dedup();
+    if stretches.len() > 1 {
+        egui::ComboBox::from_id_salt("text_font_stretch")
+            .selected_text(stretch_label(current.stretch))
+            .width(120.0)
+            .show_ui(ui, |ui| {
+                for s in &stretches {
+                    if ui
+                        .selectable_label(*s == current.stretch, stretch_label(*s))
+                        .clicked()
+                    {
+                        take_cut(&cuts, format, current.weight, current.italic, *s);
+                    }
+                }
+            })
+            .response
+            .on_hover_text(tr!("Font width"));
+    }
+
+    // Bold: Regular ↔ Bold (the nearest cuts the family has at this width).
+    let bold = current.weight >= 600;
+    let target = if bold { 400 } else { 700 };
+    let toggled = lumaprint_text::nearest_face(&cuts, target, current.italic, current.stretch)
+        .filter(|c| c.stretch == current.stretch && (c.weight >= 600) != bold)
+        .cloned();
+    if style_toggle(ui, t, bold, toggled.is_some(), StyleToggle::Bold)
+        .on_hover_text(tr!("Bold"))
+        .clicked()
+        && let Some(c) = &toggled
+    {
+        take_cut(&cuts, format, c.weight, c.italic, c.stretch);
+    }
+    let slanted =
+        lumaprint_text::nearest_face(&cuts, current.weight, !current.italic, current.stretch)
+            .filter(|c| c.italic != current.italic && c.stretch == current.stretch)
+            .cloned();
+    if style_toggle(
+        ui,
+        t,
+        current.italic,
+        slanted.is_some(),
+        StyleToggle::Italic,
+    )
+    .on_hover_text(tr!("Italic"))
+    .clicked()
+        && let Some(c) = &slanted
+    {
+        take_cut(&cuts, format, c.weight, c.italic, c.stretch);
+    }
+    before != (format.weight, format.italic, format.stretch)
+}
+
+#[derive(Clone, Copy)]
+enum StyleToggle {
+    Bold,
+    Italic,
+}
+
+/// Toggle button *B* / *I*, looking like the alignment buttons.
+fn style_toggle(
+    ui: &mut Ui,
+    t: &Tokens,
+    selected: bool,
+    enabled: bool,
+    kind: StyleToggle,
+) -> egui::Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(24.0, 22.0), sense);
+    let p = ui.painter();
+    let (fill, border, ink) = if !enabled {
+        (t.field, t.field_border, t.text_dim.gamma_multiply(0.4))
+    } else if selected {
+        (SELECTION_COLOR, SELECTION_COLOR, Color32::WHITE)
+    } else if resp.hovered() {
+        (t.hover, SELECTION_COLOR, t.text)
+    } else {
+        (t.field, t.field_border, t.text_dim)
+    };
+    p.rect_filled(rect, CornerRadius::same(t.radius_sm), fill);
+    p.rect_stroke(
+        rect,
+        CornerRadius::same(t.radius_sm),
+        Stroke::new(1.0_f32, border),
+        StrokeKind::Inside,
+    );
+    let font = egui::FontId::proportional(14.0);
+    match kind {
+        StyleToggle::Bold => {
+            // Bold by painting the letter slightly shifted.
+            for dx in [-0.45_f32, 0.0, 0.45] {
+                p.text(
+                    rect.center() + Vec2::new(dx, 0.0),
+                    egui::Align2::CENTER_CENTER,
+                    "B",
+                    font.clone(),
+                    ink,
+                );
+            }
+        }
+        StyleToggle::Italic => {
+            let mut job = egui::text::LayoutJob::default();
+            job.append(
+                "I",
+                0.0,
+                egui::TextFormat {
+                    font_id: font,
+                    color: ink,
+                    italics: true,
+                    ..Default::default()
+                },
+            );
+            let galley = ui.fonts(|f| f.layout_job(job));
+            let pos = rect.center() - galley.size() * 0.5;
+            p.galley(pos, galley, ink);
+        }
+    }
+    resp
 }
 
 fn family_label(family: &str) -> String {
@@ -639,7 +819,7 @@ pub fn text_format_bar(
             }
             changed = true;
         }
-        changed |= face_combo(ui, format);
+        changed |= cut_controls(ui, t, format);
     });
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
@@ -734,6 +914,55 @@ mod font_list_tests {
     }
 
     #[test]
+    fn weights_list_each_weight_once_with_the_fonts_names() {
+        let cut = |name: &str, weight, italic, stretch| lumaprint_text::FontFace {
+            name: name.to_string(),
+            weight,
+            italic,
+            stretch,
+        };
+        let cuts = [
+            cut("Book", 350, false, 5),
+            cut("Book Italic", 350, true, 5),
+            cut("Bold", 700, false, 5),
+            cut("Bold Italic", 700, true, 5),
+            cut("Condensed Bold", 700, false, 3),
+            cut("Condensed Thin", 100, false, 3),
+        ];
+        assert_eq!(
+            weights_at(&cuts, 5),
+            [(350, "Book".to_string()), (700, "Bold".to_string())]
+        );
+        // Condensed: the upright normal-width name, else the usual weight name.
+        assert_eq!(
+            weights_at(&cuts, 3),
+            [(100, "Thin".to_string()), (700, "Bold".to_string())]
+        );
+        // Changing the weight keeps italic where the family has it.
+        let mut format = TextFormat {
+            family: String::new(),
+            weight: 350,
+            italic: true,
+            stretch: 5,
+            size_pt: 10.0,
+            horizontal: AxisAlign::Start,
+            vertical: AxisAlign::Start,
+            auto_fit: false,
+            color: [0, 0, 0],
+        };
+        take_cut(&cuts, &mut format, 700, true, 5);
+        assert_eq!(
+            (format.weight, format.italic, format.stretch),
+            (700, true, 5)
+        );
+        take_cut(&cuts, &mut format, 700, true, 3);
+        assert_eq!(
+            (format.weight, format.italic, format.stretch),
+            (700, false, 3)
+        );
+    }
+
+    #[test]
     fn font_previews_are_built_a_few_per_frame() {
         if lumaprint_text::font_families().is_empty() {
             return; // no fonts installed
@@ -753,4 +982,3 @@ mod font_list_tests {
         });
     }
 }
-
