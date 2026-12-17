@@ -13,3 +13,4 @@ workspace = true
 [dependencies]
 lumaprint-geom = { workspace = true }
 cosmic-text = { workspace = true }
+skrifa = { workspace = true }

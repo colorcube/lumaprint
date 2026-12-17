@@ -14,10 +14,15 @@
     clippy::unreachable
 )]
 
+pub mod edit;
+
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
+pub use edit::{BoxRect, Motion, TextCursor, TextGeometry, geometry};
+
 use cosmic_text::{
-    Align, Attrs, Buffer, CacheKeyFlags, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap,
+    Align, Attrs, Buffer, CacheKeyFlags, Family, FontSystem, Metrics, Shaping, Stretch, Style,
+    SwashCache, Weight, Wrap,
 };
 pub use lumaprint_geom::AxisAlign;
 
@@ -33,6 +38,11 @@ pub struct TextStyle {
     /// Font family name; `Sans`, `Serif` and `Mono` (or an empty name) pick the system default.
     pub family: String,
     pub size_pt: f32,
+    /// Cut of the family: weight (100 thin … 400 regular … 900 black), italic, and width
+    /// (1 ultra-condensed … 5 normal … 9 ultra-expanded), see [`font_faces`].
+    pub weight: u16,
+    pub italic: bool,
+    pub stretch: u16,
     /// Line distance as a factor of the font size.
     pub line_spacing: f32,
     /// Left / center / right.
@@ -46,6 +56,9 @@ impl Default for TextStyle {
         Self {
             family: String::from("Sans"),
             size_pt: 10.0,
+            weight: 400,
+            italic: false,
+            stretch: 5,
             line_spacing: 1.2,
             horizontal: AxisAlign::Start,
             vertical: AxisAlign::Start,
@@ -85,6 +98,181 @@ fn family(name: &str) -> Family<'_> {
     }
 }
 
+fn stretch(n: u16) -> Stretch {
+    match n {
+        0 | 1 => Stretch::UltraCondensed,
+        2 => Stretch::ExtraCondensed,
+        3 => Stretch::Condensed,
+        4 => Stretch::SemiCondensed,
+        5 => Stretch::Normal,
+        6 => Stretch::SemiExpanded,
+        7 => Stretch::Expanded,
+        8 => Stretch::ExtraExpanded,
+        _ => Stretch::UltraExpanded,
+    }
+}
+
+fn stretch_number(s: Stretch) -> u16 {
+    match s {
+        Stretch::UltraCondensed => 1,
+        Stretch::ExtraCondensed => 2,
+        Stretch::Condensed => 3,
+        Stretch::SemiCondensed => 4,
+        Stretch::Normal => 5,
+        Stretch::SemiExpanded => 6,
+        Stretch::Expanded => 7,
+        Stretch::ExtraExpanded => 8,
+        Stretch::UltraExpanded => 9,
+    }
+}
+
+/// A cut of a font family, e.g. *Light Italic* or *SemiBold Condensed*.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FontFace {
+    /// Name of the cut as the font calls it (or built from weight and style).
+    pub name: String,
+    pub weight: u16,
+    pub italic: bool,
+    pub stretch: u16,
+}
+
+impl FontFace {
+    /// Distance to a wanted cut: width first, then italic, then weight.
+    fn distance(&self, weight: u16, italic: bool, stretch: u16) -> u32 {
+        u32::from(self.stretch.abs_diff(stretch)) * 10_000
+            + u32::from(self.italic != italic) * 1_000
+            + u32::from(self.weight.abs_diff(weight))
+    }
+}
+
+/// Name of a cut from its weight and style, for fonts without names.
+fn face_name(weight: u16, italic: bool) -> String {
+    let w = match weight {
+        0..=149 => "Thin",
+        150..=249 => "ExtraLight",
+        250..=349 => "Light",
+        350..=449 => "Regular",
+        450..=549 => "Medium",
+        550..=649 => "SemiBold",
+        650..=749 => "Bold",
+        750..=849 => "ExtraBold",
+        _ => "Black",
+    };
+    match (w, italic) {
+        ("Regular", true) => "Italic".to_string(),
+        (w, true) => format!("{w} Italic"),
+        (w, false) => w.to_string(),
+    }
+}
+
+/// The cuts a face offers: a static face is one cut; a variable face offers its named
+/// instances that differ only in weight (other axes cannot be rendered).
+fn faces_of(face: &cosmic_text::fontdb::FaceInfo, data: &[u8], index: u32) -> Vec<FontFace> {
+    use skrifa::MetadataProvider;
+    use skrifa::string::StringId;
+    let italic_face = face.style != Style::Normal;
+    let stretch = stretch_number(face.stretch);
+    let Ok(font) = skrifa::FontRef::from_index(data, index) else {
+        return Vec::new();
+    };
+    let english = |id: StringId| {
+        font.localized_strings(id)
+            .english_or_first()
+            .map(|s| s.to_string())
+            .filter(|s| !s.trim().is_empty())
+    };
+    let axes = font.axes();
+    let wght = axes
+        .iter()
+        .position(|a| a.tag() == skrifa::Tag::new(b"wght"));
+    if let Some(wght) = wght {
+        let mut cuts = Vec::new();
+        for inst in font.named_instances().iter() {
+            let coords: Vec<f32> = inst.user_coords().collect();
+            // Only instances that change the weight (and italic) can be rendered.
+            let other_axis_moved = axes.iter().zip(&coords).enumerate().any(|(i, (a, v))| {
+                i != wght
+                    && a.tag() != skrifa::Tag::new(b"ital")
+                    && (v - a.default_value()).abs() > 0.01
+            });
+            if other_axis_moved {
+                continue;
+            }
+            let weight = coords.get(wght).map_or(400.0, |v| *v).round() as u16;
+            let ital = axes
+                .iter()
+                .zip(&coords)
+                .any(|(a, v)| a.tag() == skrifa::Tag::new(b"ital") && *v > 0.5);
+            let italic = italic_face || ital;
+            let name =
+                english(inst.subfamily_name_id()).unwrap_or_else(|| face_name(weight, italic));
+            cuts.push(FontFace {
+                name,
+                weight,
+                italic,
+                stretch,
+            });
+        }
+        if !cuts.is_empty() {
+            return cuts;
+        }
+    }
+    let name = english(StringId::TYPOGRAPHIC_SUBFAMILY_NAME)
+        .or_else(|| english(StringId::SUBFAMILY_NAME))
+        .unwrap_or_else(|| face_name(face.weight.0, italic_face));
+    vec![FontFace {
+        name,
+        weight: face.weight.0,
+        italic: italic_face,
+        stretch,
+    }]
+}
+
+/// The cuts of a font family (`Sans`, `Serif`, `Mono` for the system defaults): normal width
+/// first, then by width, weight and italic. Empty when the family is not installed.
+#[must_use]
+pub fn font_faces(family_name: &str) -> Vec<FontFace> {
+    let mut e = engine();
+    let db = e.fonts.db_mut();
+    let wanted = db.family_name(&family(family_name)).to_lowercase();
+    let ids: Vec<_> = db
+        .faces()
+        .filter(|f| {
+            f.families
+                .iter()
+                .any(|(name, _)| name.to_lowercase() == wanted)
+        })
+        .map(|f| (f.id, f.clone()))
+        .collect();
+    let mut cuts: Vec<FontFace> = Vec::new();
+    for (id, info) in ids {
+        if let Some(found) = db.with_face_data(id, |data, index| faces_of(&info, data, index)) {
+            for cut in found {
+                if !cuts.iter().any(|c| {
+                    c.weight == cut.weight && c.italic == cut.italic && c.stretch == cut.stretch
+                }) {
+                    cuts.push(cut);
+                }
+            }
+        }
+    }
+    // Normal width first, then the narrower and wider widths.
+    cuts.sort_by_key(|c| (c.stretch != 5, c.stretch, c.weight, c.italic));
+    cuts
+}
+
+/// The cut of `cuts` closest to `weight`, `italic`, `stretch` (e.g. after changing the family).
+#[must_use]
+pub fn nearest_face(
+    cuts: &[FontFace],
+    weight: u16,
+    italic: bool,
+    stretch: u16,
+) -> Option<&FontFace> {
+    cuts.iter()
+        .min_by_key(|c| c.distance(weight, italic, stretch))
+}
+
 /// Lays out `text` in points for a box `width_pt` wide.
 fn layout(
     fonts: &mut FontSystem,
@@ -102,6 +290,13 @@ fn layout(
     buffer.set_size(Some(width_pt.max(1.0)), None);
     let attrs = Attrs::new()
         .family(family(&style.family))
+        .weight(Weight(style.weight.clamp(1, 1000)))
+        .style(if style.italic {
+            Style::Italic
+        } else {
+            Style::Normal
+        })
+        .stretch(stretch(style.stretch))
         .cache_key_flags(CacheKeyFlags::DISABLE_HINTING);
     let align = match style.horizontal {
         AxisAlign::Start => Align::Left,
@@ -320,5 +515,55 @@ mod tests {
         };
         let (w, h) = measure("Zine", &bigger, size.0 * 2.0);
         assert!(w > size.0 || h > size.1, "1 pt more no longer fits");
+    }
+
+    #[test]
+    fn faces_have_names_and_bold_is_darker() {
+        if !fonts_available() {
+            return;
+        }
+        let cuts = font_faces("Sans");
+        assert!(!cuts.is_empty());
+        assert!(cuts.iter().all(|c| !c.name.trim().is_empty()));
+        let Some(regular) = nearest_face(&cuts, 400, false, 5).cloned() else {
+            panic!("no regular cut");
+        };
+        let Some(bold) = nearest_face(&cuts, 700, false, 5).cloned() else {
+            panic!("no bold cut");
+        };
+        if bold.weight <= regular.weight {
+            return; // a family without a bold cut
+        }
+        let ink = |weight: u16| {
+            let style = TextStyle {
+                weight,
+                size_pt: 24.0,
+                ..TextStyle::default()
+            };
+            let mut sum = 0.0_f32;
+            rasterize("Weight", &style, (80.0, 20.0), 10.0, |_, _, c| sum += c);
+            sum
+        };
+        assert!(ink(bold.weight) > ink(regular.weight) * 1.15);
+    }
+
+    #[test]
+    fn nearest_face_prefers_width_then_italic_then_weight() {
+        let cut = |weight, italic, stretch| FontFace {
+            name: String::new(),
+            weight,
+            italic,
+            stretch,
+        };
+        let cuts = [
+            cut(300, false, 5),
+            cut(700, false, 5),
+            cut(400, true, 5),
+            cut(400, false, 3),
+        ];
+        assert_eq!(nearest_face(&cuts, 400, false, 5), Some(&cuts[0]));
+        assert_eq!(nearest_face(&cuts, 400, true, 5), Some(&cuts[2]));
+        assert_eq!(nearest_face(&cuts, 400, false, 3), Some(&cuts[3]));
+        assert_eq!(nearest_face(&[], 400, false, 5), None);
     }
 }

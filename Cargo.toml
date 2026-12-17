@@ -79,6 +79,8 @@ eframe = { version = "0.31.1", default-features = false, features = ["glow", "de
 winit = { version = "0.30.13", default-features = false, features = ["wayland", "x11"] }
 tempfile = "3"
 cosmic-text = "0.19"
+# Same version as cosmic-text uses: reads face names and variable font instances.
+skrifa = "0.40"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -54,7 +54,7 @@ Click the frame, then click **Crop** (`✂`) in the toolbar above the sheet. A p
 
 ![LumaPrint – Position in the frame popup, photo aligned top left](images/ui_align_popup.png)
 
-A **fitted** photo that does not fill its frame sits in the middle by default. The **Position in the frame** icon (frame with the image in a corner, right of *Fill*) or the image's context menu (*⊞ Position in the frame*) moves it to an edge or corner – e.g. to the top, so it lines up with the top grid line or frame edge instead of floating.
+A **fitted** photo that does not fill its frame sits in the middle by default. The **Position in the frame** icon (frame with the image in a corner, right of *Fill*) or the image's context menu (*⊞ Position in the frame*) moves it to an edge or corner – e.g. to the top, so it lines up with the top edge of the frame instead of floating.
 
 - Click one of the 3 × 3 cells to choose the position; the chosen cell is blue.
 - The position only acts in the direction in which space is left between image and frame (in the picture above: left/right).

@@ -23,6 +23,7 @@ pub mod image_section;
 pub mod page_cards;
 pub mod pool;
 pub mod softproof;
+pub mod text_box;
 pub mod theme;
 pub mod toolbar;
 pub mod widgets;
@@ -50,6 +51,10 @@ pub use pool::{
     PLACED_GREEN, PoolAction, PoolConfig, PoolEntry, PoolOutput, image_pool, truncate_label,
 };
 pub use softproof::{softproof_menu_entries, softproof_toolbar};
+pub use text_box::{
+    TextBoxOnScreen, TextEditOutput, TextFormat, paint_text_cursor, text_box_keyboard,
+    text_box_pointer, text_format_bar,
+};
 pub use theme::{
     KdeTypography, ThemeKind, Tokens, apply_theme_and_typography, install_kde_system_fonts,
     parse_kde_globals_tokens,

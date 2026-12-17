@@ -1524,6 +1524,7 @@ version = "0.1.5"
 dependencies = [
  "cosmic-text",
  "lumaprint-geom",
+ "skrifa 0.40.0",
 ]
 
 [[package]]
@@ -1558,6 +1559,7 @@ dependencies = [
  "lumaprint-doc",
  "lumaprint-geom",
  "lumaprint-i18n",
+ "lumaprint-text",
  "serde",
  "winit",
 ]

@@ -214,39 +214,68 @@ mod tests {
 
 /// Pause between wheel steps (seconds) after which a new wheel gesture starts.
 const WHEEL_GESTURE_GAP_S: f64 = 0.5;
+/// Typing with pauses shorter than this is one undo step.
+const TYPING_GESTURE_GAP_S: f64 = 1.0;
 
 #[derive(Clone, Copy, Default)]
 struct GestureState {
     id: u64,
     last_wheel: Option<f64>,
+    last_typing: Option<f64>,
 }
 
 /// The edit gesture in progress this frame, as a number that changes with every new gesture:
-/// a mouse button held (up to and including the frame it is released in) or a run of wheel
-/// steps less than half a second apart. Apps pass this to their engine's undo grouping each
-/// frame, so one slider drag, frame drag or run of wheel steps becomes a single undo step.
+/// a mouse button held (up to and including the frame it is released in), a run of wheel
+/// steps less than half a second apart, or a run of typing (text, paste, cut, delete) with
+/// pauses under a second. Apps pass this to their engine's undo grouping each frame, so one
+/// slider drag, frame drag, run of wheel steps or typed word becomes a single undo step.
 pub fn edit_gesture(ctx: &egui::Context) -> Option<u64> {
     let key = egui::Id::new("lumaprint_ui_kit::edit_gesture");
-    let (pressed, held, wheel, now) = ctx.input(|i| {
+    let (pressed, held, wheel, typing, now) = ctx.input(|i| {
+        let typing = i.events.iter().any(|e| {
+            matches!(
+                e,
+                egui::Event::Text(_)
+                    | egui::Event::Paste(_)
+                    | egui::Event::Cut
+                    | egui::Event::Key {
+                        key: egui::Key::Backspace | egui::Key::Delete | egui::Key::Enter,
+                        pressed: true,
+                        ..
+                    }
+            )
+        });
         (
             i.pointer.any_pressed(),
             i.pointer.any_down() || i.pointer.any_released(),
             i.raw_scroll_delta != egui::Vec2::ZERO,
+            typing,
             i.time,
         )
     });
     let mut st: GestureState = ctx.data(|d| d.get_temp(key)).unwrap_or_default();
     let wheel_running = st.last_wheel.is_some_and(|t| now - t < WHEEL_GESTURE_GAP_S);
-    if pressed || (wheel && !wheel_running) {
+    let typing_running = st
+        .last_typing
+        .is_some_and(|t| now - t < TYPING_GESTURE_GAP_S);
+    if pressed || (wheel && !wheel_running) || (typing && !typing_running) {
         st.id = st.id.wrapping_add(1);
     }
     if pressed {
         st.last_wheel = None;
+        st.last_typing = None;
     }
     if wheel {
         st.last_wheel = Some(now);
     }
-    let active = held || st.last_wheel.is_some_and(|t| now - t < WHEEL_GESTURE_GAP_S);
+    if typing {
+        st.last_typing = Some(now);
+    }
+    let active = held
+        || st.last_wheel.is_some_and(|t| now - t < WHEEL_GESTURE_GAP_S)
+        || st
+            .last_typing
+            .is_some_and(|t| now - t < TYPING_GESTURE_GAP_S);
     ctx.data_mut(|d| d.insert_temp(key, st));
     active.then_some(st.id)
 }
