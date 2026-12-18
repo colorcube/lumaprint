@@ -14,6 +14,19 @@ const VERTICAL_CARD_H: f32 = 96.0;
 const MIN_CARD_H: f32 = 60.0;
 const MAX_CARD_H: f32 = 260.0;
 
+/// Where [`paint_page_card`] puts a thumbnail of `thumb_size` in a card at `card_rect` (e.g. to
+/// hit-test frames on the thumbnail).
+#[must_use]
+pub fn page_card_thumb_rect(card_rect: Rect, thumb_size: Vec2) -> Rect {
+    let thumb_box = Rect::from_min_max(
+        Pos2::new(card_rect.min.x + 8.0, card_rect.min.y + 5.0),
+        Pos2::new(card_rect.max.x - 8.0, card_rect.max.y - CAPTION_H),
+    );
+    let sz = thumb_size.max(Vec2::splat(1.0));
+    let sc = (thumb_box.width() / sz.x).min(thumb_box.height() / sz.y);
+    Rect::from_center_size(thumb_box.center(), sz * sc)
+}
+
 /// Size of a sheet card. In the bottom dock (`horizontal`) the card fills the height
 /// `avail.y` and is `thumb_aspect` (width / height of the thumbnail) wide; in a side dock it
 /// fills the width.
@@ -60,14 +73,8 @@ pub fn paint_page_card(p: &Painter, t: &Tokens, rect: Rect, card: &PageCard<'_>)
     };
     p.rect_stroke(rect, CornerRadius::same(4), border, StrokeKind::Middle);
 
-    let thumb_box = Rect::from_min_max(
-        Pos2::new(rect.min.x + 8.0, rect.min.y + 5.0),
-        Pos2::new(rect.max.x - 8.0, rect.max.y - CAPTION_H),
-    );
     if let Some((tex, size)) = card.thumb {
-        let sz = size.max(Vec2::splat(1.0));
-        let sc = (thumb_box.width() / sz.x).min(thumb_box.height() / sz.y);
-        let r = Rect::from_center_size(thumb_box.center(), sz * sc);
+        let r = page_card_thumb_rect(rect, size);
         p.image(
             tex,
             r,
@@ -90,6 +97,10 @@ pub fn paint_page_card(p: &Painter, t: &Tokens, rect: Rect, card: &PageCard<'_>)
             );
         }
     } else {
+        let thumb_box = Rect::from_min_max(
+            Pos2::new(rect.min.x + 8.0, rect.min.y + 5.0),
+            Pos2::new(rect.max.x - 8.0, rect.max.y - CAPTION_H),
+        );
         p.rect_filled(thumb_box, CornerRadius::ZERO, Color32::WHITE);
     }
 

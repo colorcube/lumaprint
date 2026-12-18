@@ -45,7 +45,8 @@ pub use image_section::{
     frame_align_picker, image_section_controls,
 };
 pub use page_cards::{
-    PAGE_CARD_SPACING, PageCard, page_card_size, paint_add_card, paint_page_card,
+    PAGE_CARD_SPACING, PageCard, page_card_size, page_card_thumb_rect, paint_add_card,
+    paint_page_card,
 };
 pub use pool::{
     PLACED_GREEN, PoolAction, PoolConfig, PoolEntry, PoolOutput, image_pool, truncate_label,
