@@ -832,77 +832,137 @@ pub fn text_format_bar(
 ) -> bool {
     let mut changed = false;
     bar_group(ui, |ui| {
-        if font_combo(ui, t, &mut format.family, recent_fonts) {
-            remember_font(recent_fonts, &format.family);
-            // The new family's cut closest to the current one.
-            let cuts = faces(&format.family);
-            if let Some(cut) =
-                lumaprint_text::nearest_face(&cuts, format.weight, format.italic, format.stretch)
-            {
-                format.weight = cut.weight;
-                format.italic = cut.italic;
-                format.stretch = cut.stretch;
-            }
-            changed = true;
-        }
+        changed |= format_font(ui, t, format, recent_fonts);
         changed |= cut_controls(ui, t, format);
     });
     bar_group(ui, |ui| {
-        let mut size = if format.auto_fit {
-            fitted_size_pt.unwrap_or(format.size_pt)
-        } else {
-            format.size_pt
-        };
-        let resp = ui
-            .add_enabled(
-                !format.auto_fit,
-                locale_drag(&mut size)
-                    .range(4.0..=400.0)
-                    .speed(0.2)
-                    .max_decimals(1)
-                    .suffix(" pt"),
-            )
-            .on_hover_text(tr!("Font size"));
-        if resp.changed() {
-            format.size_pt = size;
-            changed = true;
-        }
-        if style_toggle(ui, t, format.auto_fit, true, StyleToggle::Fit)
-            .on_hover_text(tr!(
-                "Fit to frame: the largest font size at which the text fits"
-            ))
-            .clicked()
-        {
-            format.auto_fit = !format.auto_fit;
-            if !format.auto_fit
-                && let Some(fitted) = fitted_size_pt
-            {
-                format.size_pt = fitted;
-            }
-            changed = true;
-        }
+        changed |= format_size(ui, t, format, fitted_size_pt)
     });
     bar_group(ui, |ui| {
-        for (align, tip) in [
-            (AxisAlign::Start, tr!("Align left")),
-            (AxisAlign::Center, tr!("Center")),
-            (AxisAlign::End, tr!("Align right")),
-        ] {
-            if align_button(ui, t, format.horizontal == align, true, align)
-                .on_hover_text(tip)
-                .clicked()
-            {
-                format.horizontal = align;
-                changed = true;
-            }
-        }
-        changed |= vertical_align_choice(ui, t, &mut format.vertical);
+        changed |= format_alignment(ui, t, format);
         ui.add_space(4.0);
-        changed |= egui::color_picker::color_edit_button_srgb(ui, &mut format.color)
-            .on_hover_text(tr!("Text color"))
-            .changed();
+        changed |= format_color(ui, format);
     });
     changed
+}
+
+/// The format controls of [`text_format_bar`] as labelled rows of an [`egui::Grid`] with two
+/// columns (font, cut, size, alignment, colour), e.g. for editing a format style in a dock. Call
+/// inside the grid; the caller may add rows before or after.
+pub fn text_format_grid_rows(
+    ui: &mut Ui,
+    t: &Tokens,
+    format: &mut TextFormat,
+    recent_fonts: &mut Vec<String>,
+) -> bool {
+    let mut changed = false;
+    ui.label(tr!("Font:"));
+    bar_group(ui, |ui| changed |= format_font(ui, t, format, recent_fonts));
+    ui.end_row();
+    ui.label(tr!("Font style:"));
+    bar_group(ui, |ui| changed |= cut_controls(ui, t, format));
+    ui.end_row();
+    ui.label(tr!("Font size:"));
+    bar_group(ui, |ui| changed |= format_size(ui, t, format, None));
+    ui.end_row();
+    ui.label(tr!("Alignment:"));
+    bar_group(ui, |ui| changed |= format_alignment(ui, t, format));
+    ui.end_row();
+    ui.label(tr!("Color:"));
+    bar_group(ui, |ui| changed |= format_color(ui, format));
+    ui.end_row();
+    changed
+}
+
+/// Font family choice; a new family takes its cut closest to the current one.
+fn format_font(
+    ui: &mut Ui,
+    t: &Tokens,
+    format: &mut TextFormat,
+    recent_fonts: &mut Vec<String>,
+) -> bool {
+    if !font_combo(ui, t, &mut format.family, recent_fonts) {
+        return false;
+    }
+    remember_font(recent_fonts, &format.family);
+    let cuts = faces(&format.family);
+    if let Some(cut) =
+        lumaprint_text::nearest_face(&cuts, format.weight, format.italic, format.stretch)
+    {
+        format.weight = cut.weight;
+        format.italic = cut.italic;
+        format.stretch = cut.stretch;
+    }
+    true
+}
+
+/// Font size and the *fit to frame* toggle (`fitted_size_pt`: the size shown while fitting).
+fn format_size(
+    ui: &mut Ui,
+    t: &Tokens,
+    format: &mut TextFormat,
+    fitted_size_pt: Option<f32>,
+) -> bool {
+    let mut changed = false;
+    let mut size = if format.auto_fit {
+        fitted_size_pt.unwrap_or(format.size_pt)
+    } else {
+        format.size_pt
+    };
+    let resp = ui
+        .add_enabled(
+            !format.auto_fit,
+            locale_drag(&mut size)
+                .range(4.0..=400.0)
+                .speed(0.2)
+                .max_decimals(1)
+                .suffix(" pt"),
+        )
+        .on_hover_text(tr!("Font size"));
+    if resp.changed() {
+        format.size_pt = size;
+        changed = true;
+    }
+    if style_toggle(ui, t, format.auto_fit, true, StyleToggle::Fit)
+        .on_hover_text(tr!(
+            "Fit to frame: the largest font size at which the text fits"
+        ))
+        .clicked()
+    {
+        format.auto_fit = !format.auto_fit;
+        if !format.auto_fit
+            && let Some(fitted) = fitted_size_pt
+        {
+            format.size_pt = fitted;
+        }
+        changed = true;
+    }
+    changed
+}
+
+/// Horizontal alignment buttons and the vertical position choice.
+fn format_alignment(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
+    let mut changed = false;
+    for (align, tip) in [
+        (AxisAlign::Start, tr!("Align left")),
+        (AxisAlign::Center, tr!("Center")),
+        (AxisAlign::End, tr!("Align right")),
+    ] {
+        if align_button(ui, t, format.horizontal == align, true, align)
+            .on_hover_text(tip)
+            .clicked()
+        {
+            format.horizontal = align;
+            changed = true;
+        }
+    }
+    changed | vertical_align_choice(ui, t, &mut format.vertical)
+}
+
+fn format_color(ui: &mut Ui, format: &mut TextFormat) -> bool {
+    egui::color_picker::color_edit_button_srgb(ui, &mut format.color)
+        .on_hover_text(tr!("Text color"))
+        .changed()
 }
 
 /// One button showing the vertical alignment; a click offers top / middle / bottom.
