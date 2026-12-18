@@ -428,10 +428,11 @@ impl LumaPrintApp {
         total_pages: usize,
     ) {
         resp.context_menu(|ui| {
-            ui.label(RichText::new(tr!("Sheet {page}", page = page_index + 1)).strong());
+            menu_style(ui);
+            menu_heading(ui, &tr!("Sheet {page}", page = page_index + 1));
             ui.separator();
             if ui
-                .add_enabled(page_index > 0, egui::Button::new(tr!("◀ Move left")))
+                .add_enabled(page_index > 0, MenuItem::new(tr!("◀ Move left")))
                 .clicked()
             {
                 self.exec(EngineCommand::MovePage {
@@ -443,7 +444,7 @@ impl LumaPrintApp {
             if ui
                 .add_enabled(
                     page_index + 1 < total_pages,
-                    egui::Button::new(tr!("▶ Move right")),
+                    MenuItem::new(tr!("▶ Move right")),
                 )
                 .clicked()
             {
@@ -454,16 +455,18 @@ impl LumaPrintApp {
                 ui.close_menu();
             }
             ui.separator();
-            if ui.button(tr!("⧉ Duplicate sheet")).clicked() {
+            if ui.add(MenuItem::new(tr!("⧉ Duplicate sheet"))).clicked() {
                 self.exec(EngineCommand::DuplicatePage { page_index });
                 ui.close_menu();
             }
-            if ui.button(tr!("🧹 Clear all slots")).clicked() {
+            if ui.add(MenuItem::new(tr!("🧹 Clear all slots"))).clicked() {
                 self.exec(EngineCommand::ClearPageSlots { page_index });
                 ui.close_menu();
             }
             if ui
-                .button(tr!("🗑 Remove sheet (images stay in the pool)"))
+                .add(MenuItem::new(tr!(
+                    "🗑 Remove sheet (images stay in the pool)"
+                )))
                 .clicked()
             {
                 self.exec(EngineCommand::RemovePage { page_index });

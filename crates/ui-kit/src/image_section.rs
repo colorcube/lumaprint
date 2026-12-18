@@ -153,7 +153,7 @@ pub fn frame_align_picker(ui: &mut Ui, t: &Tokens, align: &mut FrameAlign, enabl
 /// `align` changed (the menu is closed then).
 pub fn frame_align_menu(ui: &mut Ui, t: &Tokens, align: &mut FrameAlign, enabled: bool) -> bool {
     let mut changed = false;
-    ui.menu_button(tr!("⊞ Position in the frame"), |ui| {
+    crate::menu_sub(ui, "", tr!("⊞ Position in the frame"), |ui| {
         changed = frame_align_controls(ui, t, align, enabled);
         if changed {
             ui.close_menu();

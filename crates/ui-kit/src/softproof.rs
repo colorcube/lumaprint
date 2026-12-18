@@ -53,14 +53,9 @@ pub fn softproof_toolbar(ui: &mut Ui, sp: &mut SoftproofConfig) -> bool {
 /// shortcuts. Returns whether `sp` changed.
 pub fn softproof_menu_entries(ui: &mut Ui, sp: &mut SoftproofConfig) -> bool {
     let mut changed = false;
-    changed |= menu_checkbox_with_shortcut(
-        ui,
-        true,
-        &mut sp.enabled,
-        tr!("👁 Soft proof"),
-        "Ctrl+Shift+S",
-    )
-    .changed();
+    changed |=
+        menu_checkbox_with_shortcut(ui, true, &mut sp.enabled, tr!("Soft proof"), "Ctrl+Shift+S")
+            .changed();
     changed |= menu_checkbox_with_shortcut(
         ui,
         sp.enabled,
@@ -73,7 +68,7 @@ pub fn softproof_menu_entries(ui: &mut Ui, sp: &mut SoftproofConfig) -> bool {
         ui,
         true,
         &mut sp.gamut_warning,
-        tr!("⚠ Gamut warning"),
+        tr!("Gamut warning"),
         "Ctrl+Shift+G",
     )
     .changed();

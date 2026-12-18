@@ -467,28 +467,20 @@ pub fn zoom_combo(ui: &mut Ui, view: &mut CanvasView) -> bool {
 /// zoom changed (the menu is closed then).
 pub fn zoom_menu_entries(ui: &mut Ui, view: &mut CanvasView) -> bool {
     let mut changed = false;
-    let entry = |ui: &mut Ui, label: &str, shortcut: &str| {
-        let clicked = ui
-            .add(egui::Button::new(label).shortcut_text(shortcut))
-            .clicked();
-        if clicked {
-            ui.close_menu();
-        }
-        clicked
-    };
-    if entry(ui, tr!("🔍+ Zoom in"), "Ctrl++") {
+    let entry = crate::menu_entry;
+    if entry(ui, "➕", tr!("Zoom in"), "Ctrl++") {
         view.zoom_in();
         changed = true;
     }
-    if entry(ui, tr!("🔍− Zoom out"), "Ctrl+-") {
+    if entry(ui, "➖", tr!("Zoom out"), "Ctrl+-") {
         view.zoom_out();
         changed = true;
     }
-    if entry(ui, tr!("Fit to window"), "Ctrl+0") {
+    if entry(ui, "", tr!("Fit to window"), "Ctrl+0") {
         view.fit();
         changed = true;
     }
-    if entry(ui, tr!("Actual size (100 %)"), "") {
+    if entry(ui, "", tr!("Actual size (100 %)"), "") {
         view.set_real(1.0, None);
         changed = true;
     }

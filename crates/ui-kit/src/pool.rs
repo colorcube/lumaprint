@@ -335,7 +335,7 @@ fn pool_item(
 
     resp.context_menu(|ui| {
         let mut item = |ui: &mut Ui, text: &str, action: PoolAction| {
-            if ui.button(text).clicked() {
+            if ui.add(crate::MenuItem::new(text)).clicked() {
                 actions.push(action);
                 ui.close_menu();
             }

@@ -843,6 +843,7 @@ impl LumaPrintApp {
                 }
 
                 resp.context_menu(|ui| {
+                    menu_style(ui);
                     self.session.doc.active_slot_index = slot.slot_index;
                     self.slot_selected = true;
 
@@ -882,8 +883,10 @@ impl LumaPrintApp {
                             _ => true,
                         };
 
-                        ui.menu_button(
-                            tr!(
+                        menu_sub(
+                            ui,
+                            "",
+                            &tr!(
                                 "📏 Image size ({width} × {height} mm)…",
                                 width = format!("{:.0}", cur_size.width_mm),
                                 height = format!("{:.0}", cur_size.height_mm)
@@ -1042,7 +1045,9 @@ impl LumaPrintApp {
                                 if is_sammel {
                                     ui.separator();
                                     if ui
-                                        .button(tr!("📦 Apply size to all images on the sheet"))
+                                        .add(MenuItem::new(tr!(
+                                            "📦 Apply size to all images on the sheet"
+                                        )))
                                         .clicked()
                                     {
                                         pending_cmd = Some(EngineCommand::SetComposerSlotSize {
@@ -1059,7 +1064,7 @@ impl LumaPrintApp {
 
                         if is_sammel
                             && ui
-                                .button(tr!("➕ Add image to the gang sheet again"))
+                                .add(MenuItem::new(tr!("➕ Add image to the gang sheet again")))
                                 .clicked()
                         {
                             pending_cmd = Some(EngineCommand::PlacePoolImageOnSheet {
@@ -1072,11 +1077,14 @@ impl LumaPrintApp {
                         ui.separator();
                     }
 
-                    if ui.button(tr!("📐 Fit image (default)")).clicked() {
+                    if ui
+                        .add(MenuItem::new(tr!("📐 Fit image (default)")))
+                        .clicked()
+                    {
                         self.set_image_fit_mode(img_id, false);
                         ui.close_menu();
                     }
-                    if ui.button(tr!("⬛ Fill area")).clicked() {
+                    if ui.add(MenuItem::new(tr!("⬛ Fill area"))).clicked() {
                         self.set_image_fit_mode(img_id, true);
                         ui.close_menu();
                     }
@@ -1095,28 +1103,31 @@ impl LumaPrintApp {
                         }
                     }
                     ui.separator();
-                    if ui.button(tr!("✂ Crop image…")).clicked() {
+                    if ui.add(MenuItem::new(tr!("✂ Crop image…"))).clicked() {
                         open_crop_for_id = Some(img_id);
                         ui.close_menu();
                     }
-                    if ui.button(tr!("↺ Rotate 90° left")).clicked() {
+                    if ui.add(MenuItem::new(tr!("↺ Rotate 90° left"))).clicked() {
                         self.rotate_image_by(img_id, -90);
                         ui.close_menu();
                     }
-                    if ui.button(tr!("↻ Rotate 90° right")).clicked() {
+                    if ui.add(MenuItem::new(tr!("↻ Rotate 90° right"))).clicked() {
                         self.rotate_image_by(img_id, 90);
                         ui.close_menu();
                     }
-                    if ui.button(tr!("↔ Flip horizontally")).clicked() {
+                    if ui.add(MenuItem::new(tr!("↔ Flip horizontally"))).clicked() {
                         self.toggle_flip_horizontal(img_id);
                         ui.close_menu();
                     }
-                    if ui.button(tr!("↕ Flip vertically")).clicked() {
+                    if ui.add(MenuItem::new(tr!("↕ Flip vertically"))).clicked() {
                         self.toggle_flip_vertical(img_id);
                         ui.close_menu();
                     }
                     ui.separator();
-                    if ui.button(tr!("🗑 Remove image from this slot")).clicked() {
+                    if ui
+                        .add(MenuItem::new(tr!("🗑 Remove image from this slot")))
+                        .clicked()
+                    {
                         pending_cmd = Some(EngineCommand::AssignImageToPageSlot {
                             page_index,
                             slot_index: slot.slot_index,
@@ -1166,7 +1177,10 @@ impl LumaPrintApp {
                         .get(self.session.doc.active_image_index)
                     {
                         if ui
-                            .button(tr!("📥 Place '{name}' here", name = pool_img.display_name))
+                            .add(MenuItem::new(tr!(
+                                "📥 Place '{name}' here",
+                                name = pool_img.display_name
+                            )))
                             .clicked()
                         {
                             pending_cmd = Some(EngineCommand::AssignImageToPageSlot {

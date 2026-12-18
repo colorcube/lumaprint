@@ -238,22 +238,22 @@ impl DockLayout {
     /// Radio entries to place the pool and the page list (context menu of the dock tabs and
     /// *View → Arrange docks*).
     pub fn placement_menu(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new(tr!("Image pool position")).strong());
+        crate::menu_heading(ui, tr!("Image pool position"));
         for pos in [
             FilmstripPosition::Left,
             FilmstripPosition::RightTabbed,
             FilmstripPosition::Bottom,
             FilmstripPosition::BottomFullWidth,
         ] {
-            if ui.radio(self.pool == pos, pos.label()).clicked() {
+            if crate::menu_radio(ui, self.pool == pos, pos.label(), "") {
                 self.set_pool_position(pos);
                 ui.close_menu();
             }
         }
         ui.separator();
-        ui.label(RichText::new(tr!("Sheet list position")).strong());
+        crate::menu_heading(ui, tr!("Sheet list position"));
         for pos in PageListPosition::ALL {
-            if ui.radio(self.page_list == pos, pos.label()).clicked() {
+            if crate::menu_radio(ui, self.page_list == pos, pos.label(), "") {
                 self.set_page_list_position(pos);
                 ui.close_menu();
             }
@@ -288,7 +288,9 @@ impl DockLayout {
         {
             self.bottom_collapsed = !show_bottom;
         }
-        ui.menu_button(tr!("◫ Arrange docks"), |ui| self.placement_menu(ui));
+        crate::menu_sub(ui, "◫", tr!("Arrange docks"), |ui| {
+            self.placement_menu(ui)
+        });
     }
 
     /// Drop zones for moving `item` (a dragged dock tab).

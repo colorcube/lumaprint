@@ -20,6 +20,7 @@ pub mod dock;
 pub mod guides;
 pub mod handles;
 pub mod image_section;
+pub mod menu;
 pub mod page_cards;
 pub mod pool;
 pub mod printer_settings;
@@ -44,6 +45,10 @@ pub use handles::{
 pub use image_section::{
     IMAGE_SECTION_POPUP_WIDTH, ImageSection, frame_align_controls, frame_align_menu,
     frame_align_picker, image_section_controls,
+};
+pub use menu::{
+    MENU_ICON_COLUMN, MenuItem, menu_check, menu_entry, menu_heading, menu_note, menu_radio,
+    menu_style, menu_sub, shortcut_label,
 };
 pub use page_cards::{
     PAGE_CARD_SPACING, PageCard, page_card_size, page_card_thumb_rect, paint_add_card,

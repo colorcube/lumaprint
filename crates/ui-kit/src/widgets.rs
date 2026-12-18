@@ -1,6 +1,6 @@
 //! Locale-aware number/length inputs and menu helpers.
 
-use egui::{RichText, Ui};
+use egui::Ui;
 use lumaprint_geom::DisplayUnit;
 use std::ops::RangeInclusive;
 
@@ -143,25 +143,22 @@ pub fn add_length_slider(
     resp
 }
 
-/// Radio menu entry with a right-aligned, dimmed keyboard shortcut.
+/// Radio menu entry with a right-aligned, dimmed keyboard shortcut (see [`crate::MenuItem`]).
 pub fn menu_radio_with_shortcut(
     ui: &mut Ui,
     checked: bool,
     label: impl Into<egui::WidgetText>,
     shortcut: &str,
 ) -> egui::Response {
-    ui.horizontal(|ui| {
-        let resp = ui.radio(checked, label);
-        ui.add_space(16.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(RichText::new(shortcut).color(ui.visuals().weak_text_color()));
-        });
-        resp
-    })
-    .inner
+    ui.add(
+        crate::MenuItem::new(label)
+            .radio(checked)
+            .shortcut(shortcut),
+    )
 }
 
-/// Checkbox menu entry with a right-aligned, dimmed keyboard shortcut.
+/// Check box menu entry with a right-aligned, dimmed keyboard shortcut (see
+/// [`crate::MenuItem`]); a click toggles `checked` and reports a change.
 pub fn menu_checkbox_with_shortcut(
     ui: &mut Ui,
     enabled: bool,
@@ -169,18 +166,17 @@ pub fn menu_checkbox_with_shortcut(
     label: impl Into<egui::WidgetText>,
     shortcut: &str,
 ) -> egui::Response {
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.horizontal(|ui| {
-            let resp = ui.checkbox(checked, label);
-            ui.add_space(16.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(RichText::new(shortcut).color(ui.visuals().weak_text_color()));
-            });
-            resp
-        })
-        .inner
-    })
-    .inner
+    let mut resp = ui.add_enabled(
+        enabled,
+        crate::MenuItem::new(label)
+            .check(*checked)
+            .shortcut(shortcut),
+    );
+    if resp.clicked() {
+        *checked = !*checked;
+        resp.mark_changed();
+    }
+    resp
 }
 
 #[cfg(test)]

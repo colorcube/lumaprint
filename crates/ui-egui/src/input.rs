@@ -22,6 +22,7 @@ impl LumaPrintApp {
         let mut toggle_gamut_warning = false;
         let mut delete_pressed = false;
         let mut open_help = false;
+        let mut quit = false;
         let mut pasted_paths: Vec<std::path::PathBuf> = Vec::new();
 
         ctx.input(|i| {
@@ -116,7 +117,14 @@ impl LumaPrintApp {
             if i.key_pressed(egui::Key::Y) {
                 do_redo = true;
             }
+            if !i.modifiers.shift && i.key_pressed(egui::Key::Q) {
+                quit = true;
+            }
         });
+
+        if quit {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
 
         if !pasted_paths.is_empty() {
             let pos = ctx
