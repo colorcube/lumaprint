@@ -502,6 +502,88 @@ impl Default for PrinterSettings {
     }
 }
 
+/// Changes of the printer settings shared by LumaPrint and LumaZine (no colour management, no
+/// printer lookup: the caller passes what the selected CUPS queue offers).
+impl PrinterSettings {
+    /// A newly selected queue with the defaults of its driver.
+    pub fn select_queue(
+        &mut self,
+        queue: String,
+        page_size: String,
+        media_type: String,
+        input_slot: String,
+        resolution: String,
+    ) {
+        self.printer_queue = queue;
+        self.paper_size_key = page_size;
+        self.media_key = media_type;
+        self.input_slot_key = input_slot;
+        self.resolution_key = resolution;
+    }
+
+    /// A built-in media type: its key and default paper feed.
+    pub fn set_builtin_media(&mut self, media: &MediaTypeSpec) {
+        self.media_key = media.key.to_string();
+        self.paper_source = media.default_feed;
+        self.input_slot_key = media.default_feed.cups_slot_code().to_string();
+    }
+
+    /// Paper source and borderless flag (the slot follows a changed or missing source).
+    pub fn set_paper_source(&mut self, source: PaperSource, borderless: bool) {
+        if self.paper_source != source || self.input_slot_key.is_empty() {
+            self.input_slot_key = source.cups_slot_code().to_string();
+        }
+        self.paper_source = source;
+        self.borderless = borderless;
+    }
+
+    /// A PPD `InputSlot` choice; the paper source follows it.
+    pub fn set_input_slot_key(&mut self, slot: String) {
+        self.paper_source = match slot.to_ascii_lowercase().as_str() {
+            "roll" => PaperSource::RollPaper,
+            "frontposterboard" => PaperSource::FrontPosterBoard,
+            "frontthick" => PaperSource::FrontThick,
+            "frontnoejectroller" | "frontglossy" => PaperSource::FrontGlossyNoRoller,
+            "frontfineart" => PaperSource::FrontFineArt,
+            _ => PaperSource::RearFeed,
+        };
+        self.input_slot_key = slot;
+    }
+
+    /// A generic print quality (without PPD): quality and its resolution code.
+    pub fn set_print_quality(&mut self, quality: PrintQuality) {
+        self.quality = quality;
+        self.resolution_key = quality.cups_resolution_code().to_string();
+    }
+
+    /// Drops what the media `base_media_key` cannot do: Carbon Black quality (falls back to
+    /// `fallback_resolution()`, a PPD resolution of the queue), Black Enhance Overcoat, gloss
+    /// smoothing. Unknown media change nothing.
+    pub fn apply_media_constraints(
+        &mut self,
+        base_media_key: &str,
+        fallback_resolution: impl FnOnce() -> String,
+    ) {
+        let Some(media) = find_media_type(base_media_key) else {
+            return;
+        };
+        if !media.supports_carbon_black {
+            if self.quality == PrintQuality::CarbonBlack5760x1440 {
+                self.quality = PrintQuality::MaxQuality2880x1440;
+            }
+            if self.resolution_key.eq_ignore_ascii_case("CarbonBlack") {
+                self.resolution_key = fallback_resolution();
+            }
+        }
+        if !media.supports_black_enhance_overcoat {
+            self.detailed.black_enhance_overcoat = false;
+        }
+        if !media.supports_gloss_smoothing {
+            self.detailed.gloss_smoothing = false;
+        }
+    }
+}
+
 /// Centering mode in Standard layout (`Zentrieren`, EPL manual p. 25).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum CenteringMode {

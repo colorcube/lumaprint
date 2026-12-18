@@ -21,7 +21,7 @@ use lumaprint_color::{
 use lumaprint_cups::{
     CupsError, CupsSpoolRequest, DriverColorControl, SYSTEM_CUSTOM_ICC_DIR, SystemPrinter,
     VIRTUAL_EXPORT_QUEUE, discover_custom_media_json, discover_system_printers,
-    sn_id_to_base_media_key, submit_cups_job, verify_printer_reachable,
+    set_sheet_raster_options, sn_id_to_base_media_key, submit_cups_job, verify_printer_reachable,
 };
 use lumaprint_doc::{
     CanvasViewMode, CenteringMode, ColorManagementMode, CropSpec, CustomMediaSpec,
@@ -831,38 +831,20 @@ impl Session {
             .map(|cm| cm.base_media_key.clone())
             .unwrap_or_else(|| self.doc.printer.media_key.clone());
 
-        if let Some(media) = find_media_type(&lookup_key) {
-            if !media.supports_carbon_black {
-                if self.doc.printer.quality == PrintQuality::CarbonBlack5760x1440 {
-                    self.doc.printer.quality = PrintQuality::MaxQuality2880x1440;
-                }
-                if self
-                    .doc
-                    .printer
-                    .resolution_key
-                    .eq_ignore_ascii_case("CarbonBlack")
-                {
-                    let fallback_res = self
-                        .active_system_printer()
-                        .and_then(|sp| {
-                            sp.capabilities
-                                .resolutions
-                                .iter()
-                                .find(|r| r.code.eq_ignore_ascii_case("Max"))
-                                .map(|r| r.code.clone())
-                                .or_else(|| Some(sp.capabilities.default_resolution()))
-                        })
-                        .unwrap_or_else(|| String::from("Max"));
-                    self.doc.printer.resolution_key = fallback_res;
-                }
-            }
-            if !media.supports_black_enhance_overcoat {
-                self.doc.printer.detailed.black_enhance_overcoat = false;
-            }
-            if !media.supports_gloss_smoothing {
-                self.doc.printer.detailed.gloss_smoothing = false;
-            }
-        }
+        let fallback = self
+            .active_system_printer()
+            .and_then(|sp| {
+                sp.capabilities
+                    .resolutions
+                    .iter()
+                    .find(|r| r.code.eq_ignore_ascii_case("Max"))
+                    .map(|r| r.code.clone())
+                    .or_else(|| Some(sp.capabilities.default_resolution()))
+            })
+            .unwrap_or_else(|| String::from("Max"));
+        self.doc
+            .printer
+            .apply_media_constraints(&lookup_key, || fallback);
     }
 
     fn resolve_icc_by_path_or_basename(&self, path_or_name: &str) -> Option<&IccProfile> {
@@ -1202,11 +1184,13 @@ impl Session {
                     .find(|p| p.queue_name == queue)
                     .cloned()
                 {
-                    self.doc.printer.printer_queue = sp.queue_name.clone();
-                    self.doc.printer.paper_size_key = sp.capabilities.default_page_size();
-                    self.doc.printer.media_key = sp.capabilities.default_media_type();
-                    self.doc.printer.input_slot_key = sp.capabilities.default_input_slot();
-                    self.doc.printer.resolution_key = sp.capabilities.default_resolution();
+                    self.doc.printer.select_queue(
+                        sp.queue_name.clone(),
+                        sp.capabilities.default_page_size(),
+                        sp.capabilities.default_media_type(),
+                        sp.capabilities.default_input_slot(),
+                        sp.capabilities.default_resolution(),
+                    );
                     self.sync_paper_size_from_active_printer();
                     self.status_message = tr!("Printer '{name}' selected.", name = sp.display_name);
                 } else {
@@ -1255,10 +1239,7 @@ impl Session {
                         );
                     }
                 } else if let Some(media) = find_media_type(&key) {
-                    self.doc.printer.media_key = media.key.to_string();
-                    self.doc.printer.paper_source = media.default_feed;
-                    self.doc.printer.input_slot_key =
-                        media.default_feed.cups_slot_code().to_string();
+                    self.doc.printer.set_builtin_media(media);
                     if let Some(ppd_icc) = self
                         .active_system_printer()
                         .and_then(|sp| sp.capabilities.icc_profile_for_media(media.key))
@@ -1298,32 +1279,17 @@ impl Session {
                 self.sync_paper_size_from_active_printer();
             }
             EngineCommand::SetPaperSource { source, borderless } => {
-                if self.doc.printer.paper_source != source
-                    || self.doc.printer.input_slot_key.is_empty()
-                {
-                    self.doc.printer.input_slot_key = source.cups_slot_code().to_string();
-                }
-                self.doc.printer.paper_source = source;
-                self.doc.printer.borderless = borderless;
+                self.doc.printer.set_paper_source(source, borderless);
             }
             EngineCommand::SetInputSlotKey(slot) => {
-                self.doc.printer.paper_source = match slot.to_ascii_lowercase().as_str() {
-                    "roll" => PaperSource::RollPaper,
-                    "frontposterboard" => PaperSource::FrontPosterBoard,
-                    "frontthick" => PaperSource::FrontThick,
-                    "frontnoejectroller" | "frontglossy" => PaperSource::FrontGlossyNoRoller,
-                    "frontfineart" => PaperSource::FrontFineArt,
-                    _ => PaperSource::RearFeed,
-                };
-                self.doc.printer.input_slot_key = slot;
+                self.doc.printer.set_input_slot_key(slot);
             }
             EngineCommand::SetResolutionKey(res) => {
                 self.doc.printer.resolution_key = res;
                 self.apply_media_constraints();
             }
             EngineCommand::SetPrintQuality(q) => {
-                self.doc.printer.quality = q;
-                self.doc.printer.resolution_key = q.cups_resolution_code().to_string();
+                self.doc.printer.set_print_quality(q);
                 self.apply_media_constraints();
             }
             EngineCommand::SetDetailedPrinterSettings(d) => {
@@ -3150,26 +3116,11 @@ impl Session {
             save_png8_with_dpi(buf.width, buf.height, &rgb8, dpi, tmp.path())?;
 
             let mut req = self.build_cups_spool_request();
-            let ppd_has_borderless_page_size = self.active_system_printer().is_some_and(|sp| {
-                let bl_code = format!("{}.Borderless", req.page_size);
-                let fb_code = format!("{}.FB", req.page_size);
-                sp.capabilities.page_sizes.iter().any(|c| {
-                    c.code.eq_ignore_ascii_case(&bl_code) || c.code.eq_ignore_ascii_case(&fb_code)
-                })
-            });
-            if req.borderless && !ppd_has_borderless_page_size {
-                // Standard PPDs have an 8.40 pt ImageableArea margin; passing `ppi=720` with a full-bleed
-                // image causes `cfFilterImageToRaster` to see `img > ImageableArea` and split the page 2x2.
-                req.extra_options
-                    .insert(String::from("scaling"), String::from("100"));
-            } else {
-                if req.borderless && ppd_has_borderless_page_size {
-                    let bl_code = format!("{}.Borderless", req.page_size);
-                    req.page_size = bl_code;
-                }
-                req.extra_options
-                    .insert(String::from("ppi"), dpi.max(72).to_string());
-            }
+            let ppd_page_sizes = self
+                .active_system_printer()
+                .map(|sp| sp.capabilities.page_sizes.as_slice())
+                .unwrap_or_default();
+            set_sheet_raster_options(&mut req, ppd_page_sizes, dpi);
             if page_indices.len() > 1 {
                 req.job_title = format!("LumaPrint FineArt Sheet ({})", pi + 1);
             }

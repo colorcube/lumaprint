@@ -1493,6 +1493,41 @@ fn parse_lp_job_id(lp_stdout: &str) -> Option<String> {
     }
 }
 
+/// Page size and raster options for a sheet image rendered at `dpi` (used by LumaPrint and
+/// LumaZine before [`submit_cups_job`]):
+///
+/// - bordered: `ppi=<dpi>`;
+/// - borderless with a `<size>.Borderless` (or `.FB`) page size in the PPD (`ppd_page_sizes`):
+///   page size `<size>.Borderless` and `ppi=<dpi>`;
+/// - borderless without one: `scaling=100` instead of `ppi`. Standard PPDs keep an 8.40 pt
+///   ImageableArea; with `ppi` the full-bleed image is larger than that area and
+///   `cfFilterImageToRaster` splits it onto 2×2 pages.
+pub fn set_sheet_raster_options(
+    req: &mut CupsSpoolRequest,
+    ppd_page_sizes: &[PrinterOptionChoice],
+    dpi: u32,
+) {
+    let ppi = dpi.max(72).to_string();
+    req.extra_options.remove("ppi");
+    req.extra_options.remove("scaling");
+    if !req.borderless {
+        req.extra_options.insert(String::from("ppi"), ppi);
+        return;
+    }
+    let bl_code = format!("{}.Borderless", req.page_size);
+    let fb_code = format!("{}.FB", req.page_size);
+    let ppd_has_borderless_page_size = ppd_page_sizes
+        .iter()
+        .any(|c| c.code.eq_ignore_ascii_case(&bl_code) || c.code.eq_ignore_ascii_case(&fb_code));
+    if ppd_has_borderless_page_size {
+        req.page_size = bl_code;
+        req.extra_options.insert(String::from("ppi"), ppi);
+    } else {
+        req.extra_options
+            .insert(String::from("scaling"), String::from("100"));
+    }
+}
+
 /// Submits a rendered print file (e.g. 16-bit TIFF or PNG) to CUPS using `lp`.
 pub fn submit_cups_job(req: &CupsSpoolRequest, file_path: &Path) -> Result<String, CupsError> {
     if req.queue_name == VIRTUAL_EXPORT_QUEUE {
@@ -1797,5 +1832,59 @@ StpColorCorrection/Color Correction: *Default None
         let sz = dims.get("CustomPhoto12x18").unwrap();
         assert!((sz.width_mm - 304.8).abs() < 0.2);
         assert!((sz.height_mm - 457.2).abs() < 0.2);
+    }
+
+    #[test]
+    fn sheet_raster_options_follow_borderless_and_the_ppd() {
+        let choice = |code: &str| PrinterOptionChoice {
+            code: code.to_string(),
+            label: code.to_string(),
+            is_default: false,
+        };
+        let mut req = CupsSpoolRequest {
+            queue_name: "Epson_SC_P900".into(),
+            job_title: "Sheet".into(),
+            copies: 1,
+            page_size: "A4".into(),
+            media_type: "Baryta".into(),
+            input_slot: "Rear".into(),
+            resolution: "Max".into(),
+            resolution_option_key: "PrintQuality".into(),
+            borderless: false,
+            app_manages_color: true,
+            driver_color_control: DriverColorControl::EpsonEscpr {
+                supports_advanced_bw: true,
+            },
+            user_media_id: None,
+            print_duty: None,
+            drying_time: None,
+            bottom_edge_priority: None,
+            rubbing_reduction: None,
+            overcoat: None,
+            extra_options: BTreeMap::new(),
+        };
+
+        set_sheet_raster_options(&mut req, &[], 720);
+        assert_eq!(
+            req.extra_options.get("ppi").map(String::as_str),
+            Some("720")
+        );
+
+        req.borderless = true;
+        set_sheet_raster_options(&mut req, &[choice("A4")], 720);
+        assert_eq!(req.page_size, "A4");
+        assert_eq!(
+            req.extra_options.get("scaling").map(String::as_str),
+            Some("100")
+        );
+        assert!(!req.extra_options.contains_key("ppi"));
+
+        set_sheet_raster_options(&mut req, &[choice("A4"), choice("A4.Borderless")], 720);
+        assert_eq!(req.page_size, "A4.Borderless");
+        assert_eq!(
+            req.extra_options.get("ppi").map(String::as_str),
+            Some("720")
+        );
+        assert!(!req.extra_options.contains_key("scaling"));
     }
 }

@@ -22,6 +22,7 @@ pub mod handles;
 pub mod image_section;
 pub mod page_cards;
 pub mod pool;
+pub mod printer_settings;
 pub mod softproof;
 pub mod text_box;
 pub mod theme;
@@ -51,6 +52,7 @@ pub use page_cards::{
 pub use pool::{
     PLACED_GREEN, PoolAction, PoolConfig, PoolEntry, PoolOutput, image_pool, truncate_label,
 };
+pub use printer_settings::{PrinterSettingsAction, PrinterSettingsView, printer_settings_section};
 pub use softproof::{softproof_menu_entries, softproof_toolbar};
 pub use text_box::{
     RECENT_FONTS_MAX, TEXT_FORMAT_CONTROL_HEIGHT, TextBoxOnScreen, TextEditOutput, TextFormat,

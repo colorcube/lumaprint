@@ -17,6 +17,7 @@ lumaprint-color = { workspace = true }
 lumaprint-cms = { workspace = true }
 lumaprint-i18n = { workspace = true }
 lumaprint-doc = { workspace = true }
+lumaprint-cups = { workspace = true }
 egui = { workspace = true }
 serde = { workspace = true }
 

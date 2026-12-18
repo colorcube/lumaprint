@@ -22,18 +22,17 @@ use lumaprint_doc::{
     CanvasBackdropTone, CanvasViewMode, CenteringMode, ColorManagementMode, CropSpec,
     DisplayColorSpaceMode, ExportColorSpace, ExportFileFormat, ExportSettings, FilmstripPosition,
     FrameLineSpec, FreeComposerSpec, GalleryWrapEffect, GalleryWrapSpec, LayoutMode,
-    LayoutTemplate, MEDIA_TYPES, OutputSharpening, PageListPosition, PaperSource,
-    PersistentSettings, PrintJobDocument, PrintQuality, PrintScope, SPOOL_DITHERING_OPTION,
-    SizingCriterion, SlotCaptionMode, SourceImageEntry, StandardLayoutSpec, TemplateLayoutSpec,
-    find_media_type,
+    LayoutTemplate, OutputSharpening, PageListPosition, PersistentSettings, PrintJobDocument,
+    PrintScope, SPOOL_DITHERING_OPTION, SizingCriterion, SlotCaptionMode, SourceImageEntry,
+    StandardLayoutSpec, TemplateLayoutSpec,
 };
 use lumaprint_engine::{
     EngineCommand, Session, SettingsLoad, load_settings_file, save_settings_file,
     scan_folder_for_images, settings_file_path,
 };
 use lumaprint_geom::{
-    AxisAlign, BorderlessExpandLevel, DisplayUnit, FrameAlign, MarginsMm, Orientation, PAPER_SIZES,
-    RectMm, SizeMm, frame_pan_after_drag, frame_zoom_after_wheel,
+    AxisAlign, BorderlessExpandLevel, DisplayUnit, FrameAlign, MarginsMm, Orientation, RectMm,
+    SizeMm, frame_pan_after_drag, frame_zoom_after_wheel,
 };
 use lumaprint_i18n::tr;
 use lumaprint_layout::{
