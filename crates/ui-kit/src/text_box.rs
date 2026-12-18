@@ -290,6 +290,10 @@ pub struct TextFormat {
     /// The font size follows the frame (largest size that fits).
     pub auto_fit: bool,
     pub color: [u8; 3],
+    /// Line distance as a factor of the font size (1.2 normal).
+    pub line_spacing: f32,
+    /// Extra space between paragraphs in lines (0 none, 0.5 half a line).
+    pub paragraph_spacing: f32,
 }
 
 fn families() -> &'static [String] {
@@ -365,9 +369,9 @@ fn take_cut(
     }
 }
 
-/// Cut of the format's family: weight (*Thin* … *Black*), width (only for families with several),
-/// and the toggles bold and italic. Returns whether the cut changed.
-fn cut_controls(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
+/// Cut of the format's family: weight (*Thin* … *Black*) and width (only for families with
+/// several). Returns whether the cut changed.
+fn cut_controls(ui: &mut Ui, format: &mut TextFormat) -> bool {
     let cuts = faces(&format.family);
     let Some(current) =
         lumaprint_text::nearest_face(&cuts, format.weight, format.italic, format.stretch).cloned()
@@ -414,7 +418,18 @@ fn cut_controls(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
             .response
             .on_hover_text(tr!("Font width"));
     }
+    before != (format.weight, format.italic, format.stretch)
+}
 
+/// Bold and italic toggles: the nearest cuts the family has at the current width.
+fn bold_italic(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
+    let cuts = faces(&format.family);
+    let Some(current) =
+        lumaprint_text::nearest_face(&cuts, format.weight, format.italic, format.stretch).cloned()
+    else {
+        return false;
+    };
+    let before = (format.weight, format.italic, format.stretch);
     // Bold: Regular ↔ Bold (the nearest cuts the family has at this width).
     let bold = current.weight >= 600;
     let target = if bold { 400 } else { 700 };
@@ -818,11 +833,13 @@ pub fn bar_group<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     .inner
 }
 
-/// Format bar of a text box: font, cut, size, *Fit to frame*, horizontal and vertical alignment,
-/// color. `fitted_size_pt` is the size *Fit to frame* currently gives. Returns whether the
-/// format changed. Call inside a horizontal layout: one row in an action strip, or
-/// `horizontal_wrapped` in a narrow panel (the groups wrap as a whole). `recent_fonts` are shown
-/// first in the font list; a chosen font moves to its front ([`remember_font`]).
+/// Format bar of a text box with the quick changes of one box: bold / italic, size and
+/// *Fit to frame*, horizontal and vertical alignment, color, and *Aa…*, which opens all format
+/// controls ([`text_format_grid_rows`]: font, cut, spacing …). `fitted_size_pt` is the size
+/// *Fit to frame* currently gives. Returns whether the format changed. Call inside a horizontal
+/// layout: one row in an action strip, or `horizontal_wrapped` in a narrow panel (the groups
+/// wrap as a whole). `recent_fonts` are shown first in the font list; a chosen font moves to its
+/// front ([`remember_font`]).
 pub fn text_format_bar(
     ui: &mut Ui,
     t: &Tokens,
@@ -832,27 +849,32 @@ pub fn text_format_bar(
 ) -> bool {
     let mut changed = false;
     bar_group(ui, |ui| {
-        changed |= format_font(ui, t, format, recent_fonts);
-        changed |= cut_controls(ui, t, format);
-    });
-    bar_group(ui, |ui| {
-        changed |= format_size(ui, t, format, fitted_size_pt)
+        changed |= bold_italic(ui, t, format);
+        ui.add_space(4.0);
+        changed |= format_size(ui, t, format, fitted_size_pt);
     });
     bar_group(ui, |ui| {
         changed |= format_alignment(ui, t, format);
         ui.add_space(4.0);
+        changed |= format_vertical(ui, t, format);
+    });
+    bar_group(ui, |ui| {
         changed |= format_color(ui, format);
+        ui.add_space(4.0);
+        changed |= more_format_button(ui, t, format, fitted_size_pt, recent_fonts);
     });
     changed
 }
 
-/// The format controls of [`text_format_bar`] as labelled rows of an [`egui::Grid`] with two
-/// columns (font, cut, size, alignment, colour), e.g. for editing a format style in a dock. Call
-/// inside the grid; the caller may add rows before or after.
+/// All format controls as labelled rows of an [`egui::Grid`] with two columns (font, cut, size,
+/// line and paragraph spacing, alignment, vertical position, colour), e.g. for editing a format
+/// style in a dock. `fitted_size_pt` as in [`text_format_bar`]. Call inside the grid; the caller
+/// may add rows before or after.
 pub fn text_format_grid_rows(
     ui: &mut Ui,
     t: &Tokens,
     format: &mut TextFormat,
+    fitted_size_pt: Option<f32>,
     recent_fonts: &mut Vec<String>,
 ) -> bool {
     let mut changed = false;
@@ -860,18 +882,142 @@ pub fn text_format_grid_rows(
     bar_group(ui, |ui| changed |= format_font(ui, t, format, recent_fonts));
     ui.end_row();
     ui.label(tr!("Font style:"));
-    bar_group(ui, |ui| changed |= cut_controls(ui, t, format));
+    bar_group(ui, |ui| {
+        changed |= cut_controls(ui, format);
+        changed |= bold_italic(ui, t, format);
+    });
     ui.end_row();
     ui.label(tr!("Font size:"));
-    bar_group(ui, |ui| changed |= format_size(ui, t, format, None));
+    bar_group(ui, |ui| {
+        changed |= format_size(ui, t, format, fitted_size_pt);
+    });
+    ui.end_row();
+    ui.label(tr!("Line spacing:"));
+    bar_group(ui, |ui| changed |= format_line_spacing(ui, format));
+    ui.end_row();
+    ui.label(tr!("Paragraph spacing:"));
+    bar_group(ui, |ui| changed |= format_paragraph_spacing(ui, format));
     ui.end_row();
     ui.label(tr!("Alignment:"));
     bar_group(ui, |ui| changed |= format_alignment(ui, t, format));
+    ui.end_row();
+    ui.label(tr!("Vertical position:"));
+    bar_group(ui, |ui| changed |= format_vertical(ui, t, format));
     ui.end_row();
     ui.label(tr!("Color:"));
     bar_group(ui, |ui| changed |= format_color(ui, format));
     ui.end_row();
     changed
+}
+
+/// Line distance as a factor of the font size.
+fn format_line_spacing(ui: &mut Ui, format: &mut TextFormat) -> bool {
+    ui.add(
+        locale_drag(&mut format.line_spacing)
+            .range(0.6..=4.0)
+            .speed(0.01)
+            .max_decimals(2)
+            .suffix(" ×"),
+    )
+    .on_hover_text(tr!(
+        "Line distance as a multiple of the font size (1.2 is normal)"
+    ))
+    .changed()
+}
+
+/// Extra space between paragraphs, in lines.
+fn format_paragraph_spacing(ui: &mut Ui, format: &mut TextFormat) -> bool {
+    let suffix = format!(" {}", tr!("lines"));
+    ui.add(
+        locale_drag(&mut format.paragraph_spacing)
+            .range(0.0..=5.0)
+            .speed(0.01)
+            .max_decimals(2)
+            .suffix(suffix),
+    )
+    .on_hover_text(tr!("Extra space after each paragraph, in lines"))
+    .changed()
+}
+
+/// *Aa…*: a panel below the button with all format controls ([`text_format_grid_rows`]). It
+/// stays open while its choice lists are used and closes on a click outside, *Escape* or the
+/// button.
+fn more_format_button(
+    ui: &mut Ui,
+    t: &Tokens,
+    format: &mut TextFormat,
+    fitted_size_pt: Option<f32>,
+    recent_fonts: &mut Vec<String>,
+) -> bool {
+    let id = more_format_panel_id();
+    let mut open = ui.data(|d| d.get_temp::<bool>(id).unwrap_or(false));
+    let resp = text_toggle(ui, t, open, "Aa…").on_hover_text(tr!("All format settings"));
+    if resp.clicked() {
+        open = !open;
+    }
+    let mut changed = false;
+    if open {
+        let area = egui::Area::new(id.with("panel"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::RIGHT_TOP)
+            .fixed_pos(resp.rect.right_bottom() + Vec2::new(0.0, 4.0))
+            .show(ui.ctx(), |ui| {
+                egui::Frame::popup(ui.style()).show(ui, |ui| {
+                    egui::Grid::new(id.with("grid"))
+                        .num_columns(2)
+                        .spacing(Vec2::new(10.0, 6.0))
+                        .show(ui, |ui| {
+                            changed =
+                                text_format_grid_rows(ui, t, format, fitted_size_pt, recent_fonts);
+                        });
+                });
+            });
+        // A choice list or colour picker of the panel is a popup of its own: a click there is
+        // not outside.
+        let pressed_outside = ui.input(|i| {
+            i.pointer.any_pressed()
+                && i.pointer
+                    .interact_pos()
+                    .is_some_and(|p| !area.response.rect.contains(p) && !resp.rect.contains(p))
+        }) && !ui.memory(|m| m.any_popup_open());
+        if pressed_outside || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            open = false;
+        }
+    }
+    ui.data_mut(|d| d.insert_temp(id, open));
+    changed
+}
+
+/// Memory id of the *Aa…* panel state (one format bar is shown at a time).
+fn more_format_panel_id() -> egui::Id {
+    egui::Id::new("lumaprint_text_format_more")
+}
+
+/// Opens or closes the *Aa…* panel of the format bar (e.g. for a screenshot).
+pub fn set_more_format_panel_open(ctx: &egui::Context, open: bool) {
+    ctx.data_mut(|d| d.insert_temp(more_format_panel_id(), open));
+}
+
+/// A toggle button with a short text, looking like the other format buttons.
+fn text_toggle(ui: &mut Ui, t: &Tokens, selected: bool, text: &str) -> egui::Response {
+    let h = ui.spacing().interact_size.y.max(TEXT_FORMAT_CONTROL_HEIGHT);
+    let font = egui::FontId::proportional(13.0);
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font, egui::Color32::PLACEHOLDER);
+    let w = (galley.size().x + 12.0).max(h);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
+    let p = ui.painter();
+    let (fill, border, ink) = t.toggle_colors(selected, resp.hovered(), true);
+    p.rect_filled(rect, CornerRadius::same(t.radius_sm), fill);
+    p.rect_stroke(
+        rect,
+        CornerRadius::same(t.radius_sm),
+        Stroke::new(1.0_f32, border),
+        StrokeKind::Inside,
+    );
+    p.galley_with_override_text_color(rect.center() - galley.size() * 0.5, galley, ink);
+    resp
 }
 
 /// Font family choice; a new family takes its cut closest to the current one.
@@ -940,7 +1086,7 @@ fn format_size(
     changed
 }
 
-/// Horizontal alignment buttons and the vertical position choice.
+/// Horizontal alignment buttons.
 fn format_alignment(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
     let mut changed = false;
     for (align, tip) in [
@@ -956,7 +1102,26 @@ fn format_alignment(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
             changed = true;
         }
     }
-    changed | vertical_align_choice(ui, t, &mut format.vertical)
+    changed
+}
+
+/// Vertical position buttons: top, middle, bottom.
+fn format_vertical(ui: &mut Ui, t: &Tokens, format: &mut TextFormat) -> bool {
+    let mut changed = false;
+    for (align, tip) in [
+        (AxisAlign::Start, tr!("Top")),
+        (AxisAlign::Center, tr!("Middle")),
+        (AxisAlign::End, tr!("Bottom")),
+    ] {
+        if align_button(ui, t, format.vertical == align, false, align)
+            .on_hover_text(tip)
+            .clicked()
+        {
+            format.vertical = align;
+            changed = true;
+        }
+    }
+    changed
 }
 
 fn format_color(ui: &mut Ui, format: &mut TextFormat) -> bool {
@@ -965,40 +1130,76 @@ fn format_color(ui: &mut Ui, format: &mut TextFormat) -> bool {
         .changed()
 }
 
-/// One button showing the vertical alignment; a click offers top / middle / bottom.
-fn vertical_align_choice(ui: &mut Ui, t: &Tokens, vertical: &mut AxisAlign) -> bool {
-    let popup = ui.make_persistent_id("text_vertical_align");
-    let open = ui.memory(|m| m.is_popup_open(popup));
-    let resp = align_button(ui, t, open, false, *vertical).on_hover_text(tr!("Vertical position"));
-    if resp.clicked() {
-        ui.memory_mut(|m| m.toggle_popup(popup));
-    }
-    let mut changed = false;
-    egui::popup_below_widget(
-        ui,
-        popup,
-        &resp,
-        egui::PopupCloseBehavior::CloseOnClick,
-        |ui| {
-            ui.horizontal(|ui| {
-                bar_spacing(ui);
-                for (align, tip) in [
-                    (AxisAlign::Start, tr!("Top")),
-                    (AxisAlign::Center, tr!("Middle")),
-                    (AxisAlign::End, tr!("Bottom")),
-                ] {
-                    if align_button(ui, t, *vertical == align, false, align)
-                        .on_hover_text(tip)
-                        .clicked()
-                    {
-                        *vertical = align;
-                        changed = true;
-                    }
-                }
+#[cfg(test)]
+mod more_panel_tests {
+    use super::*;
+
+    #[test]
+    fn the_more_panel_stays_open_for_clicks_inside_and_closes_outside() {
+        let ctx = egui::Context::default();
+        let t = Tokens::for_kind(crate::ThemeKind::default());
+        let mut format = TextFormat {
+            family: String::from("Sans"),
+            weight: 400,
+            italic: false,
+            stretch: 5,
+            size_pt: 10.0,
+            horizontal: AxisAlign::Start,
+            vertical: AxisAlign::Start,
+            auto_fit: false,
+            color: [0, 0, 0],
+            line_spacing: 1.2,
+            paragraph_spacing: 0.0,
+        };
+        let mut recent = Vec::new();
+        let mut run = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(1200.0, 800.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.horizontal(|ui| {
+                        text_format_bar(ui, &t, &mut format, None, &mut recent);
+                    });
+                });
             });
-        },
-    );
-    changed
+        };
+        let is_open = |ctx: &egui::Context| {
+            ctx.data(|d| d.get_temp::<bool>(more_format_panel_id()).unwrap_or(false))
+        };
+        let press = |pos: egui::Pos2| {
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                },
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]
+        };
+        set_more_format_panel_open(&ctx, true);
+        run(vec![]);
+        run(vec![]);
+        let Some(panel) = ctx.memory(|m| m.area_rect(more_format_panel_id().with("panel"))) else {
+            panic!("panel shown");
+        };
+        run(press(panel.left_bottom() + Vec2::new(4.0, -4.0)));
+        assert!(is_open(&ctx), "a click inside keeps it open");
+        run(press(egui::pos2(1190.0, 790.0)));
+        assert!(!is_open(&ctx), "a click outside closes it");
+    }
 }
 
 #[cfg(test)]
@@ -1053,6 +1254,8 @@ mod font_list_tests {
             vertical: AxisAlign::Start,
             auto_fit: false,
             color: [0, 0, 0],
+            line_spacing: 1.2,
+            paragraph_spacing: 0.0,
         };
         take_cut(&cuts, &mut format, 700, true, 5);
         assert_eq!(

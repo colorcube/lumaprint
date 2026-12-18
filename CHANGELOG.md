@@ -13,6 +13,8 @@
 - **German wording:** *Lineale anzeigen* (instead of *Zeige Lineal*), *90° nach links/rechts drehen*, and the UI size options in lower case (*90 % (kompakt)*), matching LumaZine.
 
 ### Internal
+- **Text: paragraph spacing.** `lumaprint_text::TextStyle::paragraph_spacing` (in lines, default 0) adds space between paragraphs; layout, rasterizing, measuring, *fit to frame* and the editing geometry all include it.
+- **Kit format bar (used by LumaZine):** slimmer bar – bold / italic, size and *Fit*, horizontal alignment, vertical alignment as three buttons (no popup), colour, and *Aa…* with all settings (`text_format_grid_rows`, now with line and paragraph spacing and the vertical position). `TextFormat` gains `line_spacing` and `paragraph_spacing`; `text_format_grid_rows` takes `fitted_size_pt`. No functional change in LumaPrint (it does not show the format bar; paragraph spacing 0 lays out as before).
 - Screenshot generator: each scene settles 0.4 s before its shot, so popups are fully faded in.
 - `lumaprint-i18n`: applications built on the LumaPrint crates register their own German table (`set_app_translations`); shared texts are translated once by LumaPrint. `tr_literals` is shared for translation tests. LumaZine now uses `lumaprint_i18n::tr!`.
 - New crate **`lumaprint-text`** (on `cosmic-text`): text boxes in millimeters with system fonts, word wrap, horizontal/vertical alignment and automatic font size. Text is laid out once in points without hinting, so every resolution (screen, print) gets the same line breaks. Used by LumaZine for its text boxes; LumaPrint's bitmap captions can move to it later.

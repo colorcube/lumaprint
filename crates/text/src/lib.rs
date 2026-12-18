@@ -45,6 +45,8 @@ pub struct TextStyle {
     pub stretch: u16,
     /// Line distance as a factor of the font size.
     pub line_spacing: f32,
+    /// Extra space between paragraphs (after a line break) in lines: `0.5` adds half a line.
+    pub paragraph_spacing: f32,
     /// Left / center / right.
     pub horizontal: AxisAlign,
     /// Top / middle / bottom.
@@ -60,6 +62,7 @@ impl Default for TextStyle {
             italic: false,
             stretch: 5,
             line_spacing: 1.2,
+            paragraph_spacing: 0.0,
             horizontal: AxisAlign::Start,
             vertical: AxisAlign::Start,
         }
@@ -384,12 +387,19 @@ fn layout(
     buffer
 }
 
+/// Extra space in points above the `paragraph`-th paragraph (counted from 0) of `style`.
+pub(crate) fn paragraph_offset(style: &TextStyle, paragraph: usize) -> f32 {
+    let line = style.size_pt.max(0.5) * style.line_spacing.max(0.5);
+    paragraph as f32 * line * style.paragraph_spacing.max(0.0)
+}
+
 /// Height and widest line of a laid-out buffer, in points.
-fn extent(buffer: &Buffer) -> (f32, f32) {
+fn extent(buffer: &Buffer, style: &TextStyle) -> (f32, f32) {
     buffer
         .layout_runs()
         .fold((0.0_f32, 0.0_f32), |(h, w), run| {
-            (h.max(run.line_top + run.line_height), w.max(run.line_w))
+            let top = run.line_top + paragraph_offset(style, run.line_i);
+            (h.max(top + run.line_height), w.max(run.line_w))
         })
 }
 
@@ -404,7 +414,7 @@ pub fn measure(text: &str, style: &TextStyle, width_mm: f32) -> (f32, f32) {
         width_mm * PT_PER_MM,
         Wrap::WordOrGlyph,
     );
-    let (h, w) = extent(&buffer);
+    let (h, w) = extent(&buffer, style);
     (w / PT_PER_MM, h / PT_PER_MM)
 }
 
@@ -430,7 +440,7 @@ pub fn rasterize(
         w_mm * PT_PER_MM,
         Wrap::WordOrGlyph,
     );
-    let (content_h, _) = extent(&buffer);
+    let (content_h, _) = extent(&buffer, style);
     let free = (h_mm * PT_PER_MM - content_h).max(0.0);
     let offset_y = free * style.vertical.factor() as f32;
     let (w_px, h_px) = (
@@ -440,7 +450,8 @@ pub fn rasterize(
     let black = cosmic_text::Color::rgb(0, 0, 0);
     for run in buffer.layout_runs() {
         for glyph in run.glyphs {
-            let physical = glyph.physical((0.0, (run.line_y + offset_y) * scale), scale);
+            let y = run.line_y + paragraph_offset(style, run.line_i) + offset_y;
+            let physical = glyph.physical((0.0, y * scale), scale);
             e.glyphs
                 .with_pixels(&mut e.fonts, physical.cache_key, black, |x, y, color| {
                     let (px, py) = (physical.x + x, physical.y + y);
@@ -467,7 +478,7 @@ pub fn fit_font_size(text: &str, style: &TextStyle, size_mm: (f32, f32)) -> f32 
             ..style.clone()
         };
         let buffer = layout(&mut e.fonts, text, &trial, w_pt, Wrap::Word);
-        let (h, w) = extent(&buffer);
+        let (h, w) = extent(&buffer, &trial);
         h <= h_pt + 0.01 && w <= w_pt + 0.01
     };
     let (mut lo, mut hi) = (FIT_MIN_PT, FIT_MAX_PT);

@@ -7,7 +7,7 @@
 
 use cosmic_text::Wrap;
 
-use crate::{PT_PER_MM, TextStyle, engine, extent, layout};
+use crate::{PT_PER_MM, TextStyle, engine, extent, layout, paragraph_offset};
 
 /// A rectangle in millimeters relative to the top-left corner of the text box.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -62,7 +62,7 @@ pub fn geometry(text: &str, style: &TextStyle, size_mm: (f32, f32)) -> TextGeome
     let width_pt = size_mm.0 * PT_PER_MM;
     let mut e = engine();
     let buffer = layout(&mut e.fonts, text, style, width_pt, Wrap::WordOrGlyph);
-    let (content_h, _) = extent(&buffer);
+    let (content_h, _) = extent(&buffer, style);
     let offset_y = (size_mm.1 * PT_PER_MM - content_h).max(0.0) * style.vertical.factor() as f32;
     let empty_x = width_pt * style.horizontal.factor() as f32;
 
@@ -96,7 +96,7 @@ pub fn geometry(text: &str, style: &TextStyle, size_mm: (f32, f32)) -> TextGeome
             end,
             wrapped: end < p_end,
             continues: false,
-            top: to_mm(run.line_top + offset_y),
+            top: to_mm(run.line_top + paragraph_offset(style, run.line_i) + offset_y),
             height: to_mm(run.line_height),
             edges: edges.into_iter().map(|(i, x)| (i, to_mm(x))).collect(),
             x_start: to_mm(x_start),
@@ -571,6 +571,35 @@ mod tests {
         // Selecting everything covers several lines.
         assert!(geo.selection(0, text.len()).len() >= 3);
         assert!(geo.selection(5, 5).is_empty());
+    }
+
+    #[test]
+    fn paragraph_spacing_moves_later_paragraphs_down() {
+        if !fonts_available() {
+            return;
+        }
+        let text = "One\nTwo\nThree";
+        let plain = TextStyle::default();
+        let spaced = TextStyle {
+            paragraph_spacing: 0.5,
+            ..TextStyle::default()
+        };
+        let line_mm = plain.size_pt * plain.line_spacing / PT_PER_MM;
+        let (a, b) = (
+            geometry(text, &plain, (50.0, 40.0)),
+            geometry(text, &spaced, (50.0, 40.0)),
+        );
+        // The caret in "Three" (paragraph 2) sits one line lower: two half-line gaps.
+        let three = text.find("Three").unwrap_or_default();
+        let dy = b.caret(three).y - a.caret(three).y;
+        assert!((dy - line_mm).abs() < 0.05, "{dy} vs {line_mm}");
+        assert!(
+            (b.caret(0).y - a.caret(0).y).abs() < 0.01,
+            "first paragraph stays"
+        );
+        let (_, h_plain) = crate::measure(text, &plain, 50.0);
+        let (_, h_spaced) = crate::measure(text, &spaced, 50.0);
+        assert!((h_spaced - h_plain - line_mm).abs() < 0.05);
     }
 
     #[test]
