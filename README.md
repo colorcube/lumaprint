@@ -111,6 +111,10 @@ cargo run -p lumaprint-cli -- status --host 192.168.178.50
 
 ---
 
+## Sibling App: LumaZine
+
+**[LumaZine](https://github.com/colorcube/lumazine)** is an experimental sibling of LumaPrint for **photo zines and saddle-stitched booklets**: spreads with image and text frames, imposition for saddle stitching, cover and inner paper, guided manual duplex. It is built on LumaPrint's color management, CUPS printing, text layout and shared user interface parts (`lumaprint-ui-kit`), so both apps look and work alike. Use LumaPrint for single fine-art prints, LumaZine for printed booklets.
+
 ## Companion Projects & Version Compatibility
 
 While **LumaPrint** works with any CUPS printer (Gutenprint, TurboPrint, vendor PPDs, IPP Everywhere), it forms a complete Fine-Art printing suite on Linux together with two companion Rust projects for Epson SureColor printers:

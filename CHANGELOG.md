@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **README:** new section on the sibling app LumaZine (photo zines and booklets).
 - **Menus like in KDE apps:** every entry has an icon column on the left (icon, check box or radio mark, or empty, so all texts start at the same place), the text, and the shortcut right-aligned and dimmed, with translated modifier names (*Strg+Umschalt+S*). Submenus and headings line up; context menus (sheet, image slot, pool) too. *Distribute pool onto sheets* moved from *File* to *Edit*, *Reset all settings* to *Settings*; new *File → Quit* (`Ctrl+Q`). Shared with LumaZine as `lumaprint_ui_kit::MenuItem` / `menu_entry` / `menu_check` / `menu_radio` / `menu_sub` / `menu_heading`.
 - **Active states look alike:** every on/off control (toolbar toggles, alignment and bold/italic buttons, the position picker) shows "on" like a selected choice – filled with the theme's accent – and "off" in the normal text colour; only unavailable controls are faint.
 - **Image action strip:** a little taller (46 pt) with a separator line to the canvas and icon-high dividers (the strip keeps its height), in the theme's toolbar colour (it was a fixed dark tint that turned icons black on light themes); without an image it stays empty instead of showing greyed icons. Icons stay in the text colour (equally bright with a grey accent): the active mode is underlined in the accent, hover shows a background, *remove* turns the danger colour.
