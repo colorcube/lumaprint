@@ -1511,6 +1511,7 @@ version = "0.1.5"
 dependencies = [
  "lumaprint-cms",
  "lumaprint-color",
+ "lumaprint-cups",
  "lumaprint-doc",
  "lumaprint-geom",
  "lumaprint-layout",

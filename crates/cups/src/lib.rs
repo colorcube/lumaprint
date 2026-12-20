@@ -1528,6 +1528,76 @@ pub fn set_sheet_raster_options(
     }
 }
 
+/// Returns `(min_dim_dots, max_dim_dots)` of the CUPS PPD `*ImageableArea` (`paper_pt - 16.80 pt`)
+/// at `target_dpi`, ensuring `cfFilterImageToRaster` (`ppi=target_dpi`) always formats `xpages=1, ypages=1`.
+#[must_use]
+pub fn ppd_max_imageable_dots(paper_size_key: &str, target_dpi: u32) -> Option<(u32, u32)> {
+    let trimmed = paper_size_key
+        .trim()
+        .trim_end_matches(".FB")
+        .trim_end_matches(".Borderless");
+    let (w_pt, h_pt) = match trimmed.to_ascii_lowercase().as_str() {
+        "a4" => (595.28_f64, 841.89_f64),
+        "a3" => (841.89, 1190.55),
+        "a3plus" | "a3+" | "superb" | "13x19" | "w936h1368" => (932.60, 1369.13),
+        "a2" => (1190.55, 1683.78),
+        "a5" => (419.53, 595.28),
+        "a6" => (297.64, 419.53),
+        "letter" => (612.00, 792.00),
+        "legal" => (612.00, 1008.00),
+        "4x6" | "4x6in" | "w288h432" => (288.00, 432.00),
+        "5x7" | "5x7in" | "w360h504" => (360.00, 504.00),
+        "8x10" | "8x10in" | "w576h720" => (576.00, 720.00),
+        "10x12" => (720.00, 864.00),
+        "11x14" => (792.00, 1008.00),
+        "12x12" => (864.00, 864.00),
+        "11x17" => (792.00, 1224.00),
+        "16x20" => (1152.00, 1440.00),
+        "17x22" | "usc_17x22" | "usc" | "w1224h1584" => (1224.00, 1584.00),
+        _ => return None,
+    };
+    let dpi_f = f64::from(target_dpi);
+    let img_w = (((w_pt - 16.80).max(1.0) * dpi_f) / 72.0).floor() as u32;
+    let img_h = (((h_pt - 16.80).max(1.0) * dpi_f) / 72.0).floor() as u32;
+    Some((img_w.min(img_h), img_w.max(img_h)))
+}
+
+/// The part of a bordered sheet image (`full_w × full_h` pixels at `dpi`, the whole sheet) to
+/// send to CUPS, as `(x, y, width, height)` in pixels: the sheet without the `8.40 pt` (`84 px`
+/// at `720 dpi` = `2.9633 mm`) PPD `ImageableArea` margin on all 4 sides, clamped to the
+/// PPD's whole-dot limit of `page_size_key`. With `ppi=<dpi>` (see [`set_sheet_raster_options`])
+/// `cfFilterImageToRaster` then prints it 1:1 at its place on one page; the full sheet is larger
+/// than the imageable area and gets split onto 2×2 or 1×2 pages. `None` for a sheet too small
+/// to crop (sent as it is). Used by LumaPrint and LumaZine.
+#[must_use]
+pub fn bordered_spool_crop(
+    page_size_key: &str,
+    full_w: u32,
+    full_h: u32,
+    dpi: u32,
+) -> Option<(u32, u32, u32, u32)> {
+    // CUPS PPD ImageableArea margin is 8.40 pt = 84 dots at 720 dpi on all 4 sides.
+    let m_px = ((84u64 * u64::from(dpi) + 360) / 720) as u32;
+    if full_w <= 2 * m_px + 16 || full_h <= 2 * m_px + 16 {
+        return None;
+    }
+    let mut crop_w = full_w - 2 * m_px;
+    let mut crop_h = full_h - 2 * m_px;
+    // Clamp to the exact integer CUPS PPD ImageableArea dot limit (`floor((pt - 16.80) * dpi / 72.0)`)
+    // so `cfFilterImageToRaster` with `-o ppi=720` never overflows by 0.2..4.0 px and never splits
+    // a sheet (such as A2, A3, A3+, A5, A6, 5x7) into 2x2 or 1x2 tiled pages.
+    if let Some((max_short, max_long)) = ppd_max_imageable_dots(page_size_key, dpi) {
+        if crop_w <= crop_h {
+            crop_w = crop_w.min(max_short);
+            crop_h = crop_h.min(max_long);
+        } else {
+            crop_w = crop_w.min(max_long);
+            crop_h = crop_h.min(max_short);
+        }
+    }
+    Some((m_px, m_px, crop_w, crop_h))
+}
+
 /// Submits a rendered print file (e.g. 16-bit TIFF or PNG) to CUPS using `lp`.
 pub fn submit_cups_job(req: &CupsSpoolRequest, file_path: &Path) -> Result<String, CupsError> {
     if req.queue_name == VIRTUAL_EXPORT_QUEUE {

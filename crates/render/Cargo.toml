@@ -14,6 +14,7 @@ workspace = true
 lumaprint-geom = { workspace = true }
 lumaprint-color = { workspace = true }
 lumaprint-cms = { workspace = true }
+lumaprint-cups = { workspace = true }
 lumaprint-doc = { workspace = true }
 lumaprint-layout = { workspace = true }
 rayon = { workspace = true }

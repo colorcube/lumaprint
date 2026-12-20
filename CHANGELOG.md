@@ -15,6 +15,7 @@
 - **German wording:** *Lineale anzeigen* (instead of *Zeige Lineal*), *90° nach links/rechts drehen*, and the UI size options in lower case (*90 % (kompakt)*), matching LumaZine.
 
 ### Internal
+- **Bordered spool crop shared:** cutting a bordered sheet to the PPD's imageable area before `lp` moved from `lumaprint-render` to `lumaprint_cups::bordered_spool_crop` / `ppd_max_imageable_dots` (unchanged), so LumaZine sends its sheets the same way.
 - **Text: paragraph spacing.** `lumaprint_text::TextStyle::paragraph_spacing` (in lines, default 0) adds space between paragraphs; layout, rasterizing, measuring, *fit to frame* and the editing geometry all include it.
 - **Kit format bar (used by LumaZine):** slimmer bar – bold / italic, size and *Fit*, horizontal alignment, vertical alignment as three buttons (no popup), colour, and *Aa…* with all settings (`text_format_grid_rows`, now with line and paragraph spacing and the vertical position). `TextFormat` gains `line_spacing` and `paragraph_spacing`; `text_format_grid_rows` takes `fitted_size_pt`. No functional change in LumaPrint (it does not show the format bar; paragraph spacing 0 lays out as before).
 - Screenshot generator: each scene settles 0.4 s before its shot, so popups are fully faded in.
