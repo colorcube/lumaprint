@@ -238,6 +238,8 @@ pub struct LumaPrintApp {
     /// Pool area of the previous frame (`last_pool_rect` is rebuilt while drawing).
     prev_pool_rect: Rect,
     last_canvas_rect: Rect,
+    /// Messages shown over the bottom centre of the canvas.
+    notices: lumaprint_ui_kit::Notices,
     last_slot_screen_rects: Vec<(usize, usize, Rect)>,
     last_nav_card_rects: Vec<(usize, Rect)>,
     last_nav_add_rect: Option<Rect>,
@@ -316,6 +318,7 @@ impl LumaPrintApp {
             last_pool_rect: Rect::NOTHING,
             prev_pool_rect: Rect::NOTHING,
             last_canvas_rect: Rect::NOTHING,
+            notices: lumaprint_ui_kit::Notices::default(),
             last_slot_screen_rects: Vec::new(),
             last_nav_card_rects: Vec::new(),
             last_nav_add_rect: None,
@@ -389,7 +392,7 @@ impl LumaPrintApp {
             }
             SettingsLoad::Missing => {}
             SettingsLoad::Invalid { backup, reason } => {
-                self.session.status_message = match backup {
+                let message = match backup {
                     Some(b) => tr!(
                         "Saved settings are unreadable ({reason}); backed up as {backup}. Using defaults.",
                         reason = reason,
@@ -400,6 +403,7 @@ impl LumaPrintApp {
                         reason = reason
                     ),
                 };
+                self.notices.error(message);
             }
         }
         self.saved_settings = Some(self.current_settings());
@@ -452,7 +456,8 @@ impl LumaPrintApp {
             return;
         }
         if let Err(e) = save_settings_file(&path, &current) {
-            self.session.status_message = tr!("Could not save settings: {error}", error = e);
+            self.notices
+                .error(tr!("Could not save settings: {error}", error = e));
         }
         // Also on error, so a failing save is reported once per change instead of every second.
         self.saved_settings = Some(current);
@@ -497,7 +502,7 @@ impl LumaPrintApp {
             _ => {}
         }
         if let Err(e) = self.session.execute(cmd) {
-            self.session.status_message = tr!("Note: {error}", error = e);
+            self.notices.error(e.to_string());
         }
         self.dirty_preview = true;
     }
@@ -554,6 +559,29 @@ impl LumaPrintApp {
         self.finish_active_drag_if_released(ctx);
         self.draw_drag_tooltip(ctx);
         self.draw_modals(ctx);
+        self.draw_notices(ctx);
+    }
+
+    /// Notices from the engine and the UI over the bottom centre of the canvas (not in the
+    /// documentation screenshots).
+    fn draw_notices(&mut self, ctx: &Context) {
+        for notice in self.session.take_notices() {
+            match notice {
+                lumaprint_engine::EngineNotice::Info(text) => self.notices.info(text),
+                lumaprint_engine::EngineNotice::Error(text) => self.notices.error(text),
+            }
+        }
+        if self.screenshot_step.is_some() {
+            self.notices.clear();
+            return;
+        }
+        let area = if self.last_canvas_rect.is_positive() {
+            self.last_canvas_rect
+        } else {
+            ctx.screen_rect()
+        };
+        let t = self.tokens;
+        lumaprint_ui_kit::notices_overlay(ctx, &t, area, &mut self.notices);
     }
 }
 

@@ -21,6 +21,7 @@ pub mod guides;
 pub mod handles;
 pub mod image_section;
 pub mod menu;
+pub mod notices;
 pub mod page_cards;
 pub mod pool;
 pub mod printer_settings;
@@ -50,6 +51,7 @@ pub use menu::{
     MENU_ICON_COLUMN, MenuItem, menu_check, menu_entry, menu_heading, menu_note, menu_radio,
     menu_style, menu_sub, shortcut_label,
 };
+pub use notices::{INFO_SECONDS, MAX_NOTICES, Notice, NoticeKind, Notices, notices_overlay};
 pub use page_cards::{
     PAGE_CARD_SPACING, PageCard, page_card_size, page_card_thumb_rect, paint_add_card,
     paint_page_card,

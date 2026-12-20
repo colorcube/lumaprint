@@ -548,14 +548,12 @@ impl LumaPrintApp {
     pub(crate) fn open_user_guide(&mut self) {
         let target = resolve_user_guide_target(lumaprint_i18n::language());
         match std::process::Command::new("xdg-open").arg(&target).spawn() {
-            Ok(_) => {
-                self.session.status_message = tr!("Opened user guide: {target}", target = target);
-            }
+            Ok(_) => {}
             Err(_) => {
-                self.session.status_message = tr!(
+                self.notices.error(tr!(
                     "Could not open browser (xdg-open): {target}",
                     target = target
-                );
+                ));
             }
         }
     }

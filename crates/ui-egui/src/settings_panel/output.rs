@@ -183,7 +183,6 @@ impl LumaPrintApp {
                         lumaprint_engine::EngineError::InvalidParam(msg) => msg,
                         other => tr!("Print error: {error}", error = other),
                     };
-                    self.session.status_message = err_msg.clone();
                     self.print_job_ui_state = PrintJobUiState::Error(err_msg);
                 }
             }

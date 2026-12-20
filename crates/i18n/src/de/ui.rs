@@ -57,7 +57,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Could not save settings: {error}",
         "Einstellungen konnten nicht gespeichert werden: {error}",
     ),
-    ("Note: {error}", "Hinweis: {error}"),
     (
         "Add images or folders to the image pool",
         "Bilder oder Ordner zum Bilder-Pool hinzufügen",
@@ -990,11 +989,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "📖 Benutzerhandbuch öffnen  (F1)",
     ),
     (
-        "Opened user guide: {target}",
-        "Benutzerhandbuch geöffnet: {target}",
-    ),
-    (
         "Could not open browser (xdg-open): {target}",
         "Browser konnte nicht geöffnet werden (xdg-open): {target}",
     ),
+    ("Close", "Schließen"),
+    ("Copy message", "Meldung kopieren"),
+    ("Copy", "Kopieren"),
 ];

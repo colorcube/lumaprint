@@ -353,12 +353,10 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                                     dpi = exp_dpi,
                                     path = p_str
                                 );
-                                self.session.status_message = msg.clone();
                                 self.print_job_ui_state = PrintJobUiState::Success(msg);
                             }
                             Err(e) => {
                                 let err_msg = tr!("Export error: {error}", error = e);
-                                self.session.status_message = err_msg.clone();
                                 self.print_job_ui_state = PrintJobUiState::Error(err_msg);
                             }
                         }
@@ -382,10 +380,10 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
     pub(crate) fn import_folder_with_guard(&mut self, folder_path: &Path) {
         let paths = scan_folder_for_images(folder_path);
         if paths.is_empty() {
-            self.session.status_message = tr!(
+            self.notices.info(tr!(
                 "No supported image files found in '{folder}'.",
                 folder = folder_path.display()
-            );
+            ));
         } else if paths.len() > 50 {
             self.pending_folder_import = Some(paths);
         } else {

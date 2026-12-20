@@ -453,7 +453,16 @@ pub struct Session {
     pub icc_search_dirs: Vec<PathBuf>,
     pub system_printers: Vec<SystemPrinter>,
     pub printer_status: PrinterStatus,
-    pub status_message: String,
+    /// Messages for the user from commands, oldest first; the app takes them
+    /// ([`Session::take_notices`]) and shows them as notices.
+    pub notices: Vec<EngineNotice>,
+}
+
+/// A message for the user from a command: an outcome worth knowing, or a failure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EngineNotice {
+    Info(String),
+    Error(String),
 }
 
 impl Default for Session {
@@ -463,6 +472,23 @@ impl Default for Session {
 }
 
 impl Session {
+    fn notify(&mut self, notice: EngineNotice) {
+        self.notices.push(notice);
+    }
+
+    fn notify_info(&mut self, text: impl Into<String>) {
+        self.notify(EngineNotice::Info(text.into()));
+    }
+
+    fn notify_error(&mut self, text: impl Into<String>) {
+        self.notify(EngineNotice::Error(text.into()));
+    }
+
+    /// The messages since the last call, oldest first.
+    pub fn take_notices(&mut self) -> Vec<EngineNotice> {
+        std::mem::take(&mut self.notices)
+    }
+
     pub fn new() -> Self {
         let mut icc_search_dirs = vec![
             PathBuf::from("/usr/share/color/icc"),
@@ -507,7 +533,7 @@ impl Session {
             icc_search_dirs,
             system_printers,
             printer_status: PrinterStatus::default(),
-            status_message: tr!("LumaPrint ready.").to_string(),
+            notices: Vec::new(),
         };
         session.discover_icc_profiles();
         session.discover_custom_media();
@@ -953,7 +979,6 @@ impl Session {
                 if let Some(prev) = self.undo_stack.pop() {
                     self.redo_stack.push(self.doc.clone());
                     self.doc = prev;
-                    self.status_message = tr!("Undone.").to_string();
                 }
                 return Ok(());
             }
@@ -962,7 +987,6 @@ impl Session {
                 if let Some(next) = self.redo_stack.pop() {
                     self.undo_stack.push(self.doc.clone());
                     self.doc = next;
-                    self.status_message = tr!("Redone.").to_string();
                 }
                 return Ok(());
             }
@@ -983,10 +1007,6 @@ impl Session {
                 {
                     self.doc.printer.printer_queue = dp.queue_name.clone();
                 }
-                self.status_message = tr!(
-                    "{count} system printer/export profile(s) loaded.",
-                    count = self.system_printers.len()
-                );
                 return Ok(());
             }
             _ => {
@@ -1003,11 +1023,7 @@ impl Session {
 
         match cmd {
             EngineCommand::AddImageFile { path } => {
-                let (_id, fname) = self.import_single_image_into_pool(&path)?;
-                self.status_message = tr!(
-                    "Image '{name}' added to the image pool (16-bit).",
-                    name = fname
-                );
+                self.import_single_image_into_pool(&path)?;
             }
             EngineCommand::ImportImageFiles { paths } => {
                 let mut count = 0usize;
@@ -1030,7 +1046,8 @@ impl Session {
                     self.discard_failed_undo();
                     return Err(err);
                 }
-                self.status_message = if let Some(err) = first_err {
+                let any_failed = first_err.is_some();
+                let message = if let Some(err) = first_err {
                     tr!(
                         "{count} image(s) imported into the image pool ({failed} failed: {error}).",
                         count = count,
@@ -1043,6 +1060,11 @@ impl Session {
                         count = count
                     )
                 };
+                if any_failed {
+                    self.notify(EngineNotice::Error(message));
+                } else {
+                    self.notify(EngineNotice::Info(message));
+                }
             }
             EngineCommand::ImportAndPlaceOnSheet { paths, target_slot } => {
                 self.doc.sync_active_page_to_list();
@@ -1091,7 +1113,8 @@ impl Session {
                     self.doc.active_slot_index = placed_slot;
                 }
                 self.doc.load_active_page_from_list();
-                self.status_message = if let Some(err) = first_err {
+                let any_failed = first_err.is_some();
+                let message = if let Some(err) = first_err {
                     tr!(
                         "{count} image(s) imported and placed on sheets ({pages} sheet(s) in total; {failed} failed: {error}).",
                         count = imported_ids.len(),
@@ -1106,6 +1129,11 @@ impl Session {
                         pages = self.doc.pages.len()
                     )
                 };
+                if any_failed {
+                    self.notify(EngineNotice::Error(message));
+                } else {
+                    self.notify(EngineNotice::Info(message));
+                }
                 return Ok(());
             }
             EngineCommand::PlacePoolImageOnSheet {
@@ -1119,7 +1147,7 @@ impl Session {
                 self.doc.active_page_index = placed_page;
                 self.doc.active_slot_index = placed_slot;
                 self.doc.load_active_page_from_list();
-                if let Some((idx, img)) = self
+                if let Some((idx, _)) = self
                     .doc
                     .images
                     .iter()
@@ -1127,12 +1155,6 @@ impl Session {
                     .find(|(_, i)| i.id == image_id)
                 {
                     self.doc.active_image_index = idx;
-                    self.status_message = tr!(
-                        "Image '{name}' placed on sheet {page} (slot {slot}).",
-                        name = img.display_name,
-                        page = placed_page + 1,
-                        slot = placed_slot + 1
-                    );
                 }
                 return Ok(());
             }
@@ -1157,7 +1179,6 @@ impl Session {
                 if self.doc.active_image_index >= self.doc.images.len() {
                     self.doc.active_image_index = self.doc.images.len().saturating_sub(1);
                 }
-                self.status_message = tr!("Image removed from the image pool.").to_string();
             }
             EngineCommand::SelectActiveImage { index } => {
                 if index < self.doc.images.len() {
@@ -1175,7 +1196,7 @@ impl Session {
                     self.doc.printer.printer_queue = dp.queue_name.clone();
                 }
                 self.seed_starter_presets();
-                self.status_message = tr!("All settings reset to defaults.").to_string();
+                self.notify_info(tr!("All settings reset to defaults.").to_string());
             }
             EngineCommand::SelectPrinterQueue(queue) => {
                 if let Some(sp) = self
@@ -1192,7 +1213,6 @@ impl Session {
                         sp.capabilities.default_resolution(),
                     );
                     self.sync_paper_size_from_active_printer();
-                    self.status_message = tr!("Printer '{name}' selected.", name = sp.display_name);
                 } else {
                     self.doc.printer.printer_queue = queue;
                 }
@@ -1225,18 +1245,12 @@ impl Session {
                         self.doc.color.rendering_intent = RenderingIntent::RelativeColorimetric;
                         self.doc.color.black_point_compensation = true;
                         self.apply_media_constraints();
-                        self.status_message = tr!(
+                        self.notify_info(tr!(
                             "Custom media '{name}' selected (switched to ICC paper profile automatically for third-party paper).",
                             name = cm.name
-                        );
+                        ));
                     } else {
                         self.apply_media_constraints();
-                        self.status_message = tr!(
-                            "Custom media '{name}' (base: {base}, slot: {id}) selected.",
-                            name = cm.name,
-                            base = cm.base_media_key,
-                            id = cm.user_media_id
-                        );
                     }
                 } else if let Some(media) = find_media_type(&key) {
                     self.doc.printer.set_builtin_media(media);
@@ -1248,7 +1262,6 @@ impl Session {
                         self.ensure_icc_loaded(&ppd_icc);
                     }
                     self.apply_media_constraints();
-                    self.status_message = tr!("Media '{name}' selected.", name = media.name);
                 } else {
                     // Check if the active system printer supports this PPD media code
                     let allowed_by_ppd = self
@@ -1271,7 +1284,6 @@ impl Session {
                         self.ensure_icc_loaded(&ppd_icc);
                     }
                     self.doc.printer.media_key = key.clone();
-                    self.status_message = tr!("Driver media '{key}' selected.", key = key);
                 }
             }
             EngineCommand::SetPaperSizeKey(key) => {
@@ -1335,11 +1347,11 @@ impl Session {
                 for page in &mut self.doc.pages {
                     page.layout = current_layout.clone();
                 }
-                self.status_message = tr!(
+                self.notify_info(tr!(
                     "Layout '{layout}' applied to all {count} sheets.",
                     layout = current_layout.kind_label(),
                     count = self.doc.page_count()
-                );
+                ));
             }
             EngineCommand::SetOrientation(ori) => match &mut self.doc.layout {
                 LayoutMode::Standard(s) => s.orientation = ori,
@@ -1393,24 +1405,13 @@ impl Session {
                         .user_backup
                         .custom_frame_colors
                         .push((label.clone(), color));
-                    self.status_message = tr!(
-                        "Frame color '{name}' added to the color list.",
-                        name = label
-                    );
                 }
             }
             EngineCommand::RemoveCustomFrameColor(color) => {
-                let before = self.doc.user_backup.custom_frame_colors.len();
                 self.doc
                     .user_backup
                     .custom_frame_colors
                     .retain(|(_, c)| *c != color);
-                if self.doc.user_backup.custom_frame_colors.len() < before {
-                    self.status_message = tr!(
-                        "Custom frame color {hex} removed from the color list.",
-                        hex = format!("#{:02X}{:02X}{:02X}", color.r, color.g, color.b)
-                    );
-                }
             }
             EngineCommand::SetGalleryWrap(gw) => {
                 self.doc.layout = LayoutMode::GalleryWrap(gw);
@@ -1501,11 +1502,11 @@ impl Session {
                     self.doc.slot_assignments.resize(slot_count, None);
                 }
                 self.doc.sync_active_page_to_list();
-                self.status_message = tr!(
+                self.notify_info(tr!(
                     "Template '{name}' ({count} slots) saved in the template studio and activated.",
                     name = tpl_name,
                     count = slot_count
-                );
+                ));
             }
             EngineCommand::SetComposerSlotSize {
                 page_index,
@@ -1558,11 +1559,11 @@ impl Session {
                         };
                     }
                     self.rebalance_sammel_pages();
-                    self.status_message = tr!(
+                    self.notify_info(tr!(
                         "Image size {width} × {height} mm applied to all images of the gang sheet.",
                         width = format!("{:.1}", clamped.width_mm),
                         height = format!("{:.1}", clamped.height_mm)
-                    );
+                    ));
                 } else if let Some(page) = self.doc.pages.get_mut(pi) {
                     match &mut page.layout {
                         LayoutMode::FreeComposer(comp) => {
@@ -1595,13 +1596,6 @@ impl Session {
                                 {
                                     img.composer_size_mm = eff;
                                 }
-                                self.status_message = tr!(
-                                    "Image size set to {width} × {height} mm (sheet {page}, slot {slot}).",
-                                    width = format!("{:.1}", eff.width_mm),
-                                    height = format!("{:.1}", eff.height_mm),
-                                    page = pi + 1,
-                                    slot = si + 1
-                                );
                             }
                         }
                         LayoutMode::Standard(std_spec) => {
@@ -1631,11 +1625,6 @@ impl Session {
                             };
                             std_spec.manual_rect_mm.width_mm = eff.width_mm;
                             std_spec.manual_rect_mm.height_mm = eff.height_mm;
-                            self.status_message = tr!(
-                                "Image size set to {width} × {height} mm.",
-                                width = format!("{:.1}", eff.width_mm),
-                                height = format!("{:.1}", eff.height_mm)
-                            );
                         }
                         _ => {}
                     }
@@ -1702,24 +1691,11 @@ impl Session {
                     slot_index.saturating_sub(1)
                 };
                 self.doc.load_active_page_from_list();
-                if let Some(id) = image_id {
-                    if let Some((idx, img)) =
+                if let Some(id) = image_id
+                    && let Some((idx, _)) =
                         self.doc.images.iter().enumerate().find(|(_, i)| i.id == id)
-                    {
-                        self.doc.active_image_index = idx;
-                        self.status_message = tr!(
-                            "Image '{name}' placed on sheet {page} (slot {slot}).",
-                            name = img.display_name,
-                            page = self.doc.active_page_index + 1,
-                            slot = self.doc.active_slot_index + 1
-                        );
-                    }
-                } else {
-                    self.status_message = tr!(
-                        "Slot {slot} on sheet {page} cleared.",
-                        slot = slot_index + 1,
-                        page = page_index + 1
-                    );
+                {
+                    self.doc.active_image_index = idx;
                 }
                 return Ok(());
             }
@@ -1823,7 +1799,6 @@ impl Session {
                 if let Some(id) = initial_image_id {
                     self.auto_orient_image_for_slot(id, new_pi, 0);
                 }
-                self.status_message = tr!("New sheet {page} added.", page = self.doc.pages.len());
                 return Ok(());
             }
             EngineCommand::DuplicatePage { page_index } => {
@@ -1839,7 +1814,6 @@ impl Session {
                     self.doc.pages.insert(insert_idx, dup);
                     self.doc.active_page_index = insert_idx;
                     self.doc.load_active_page_from_list();
-                    self.status_message = tr!("Sheet {page} duplicated.", page = page_index + 1);
                 }
                 return Ok(());
             }
@@ -1851,18 +1825,12 @@ impl Session {
                     }
                     self.doc.active_page_index = 0;
                     self.doc.load_active_page_from_list();
-                    self.status_message =
-                        tr!("Sheet 1 cleared (images stay in the image pool).").to_string();
                 } else if page_index < self.doc.pages.len() {
                     self.doc.pages.remove(page_index);
                     if self.doc.active_page_index >= self.doc.pages.len() {
                         self.doc.active_page_index = self.doc.pages.len() - 1;
                     }
                     self.doc.load_active_page_from_list();
-                    self.status_message = tr!(
-                        "Sheet {page} removed (images stay in the image pool).",
-                        page = page_index + 1
-                    );
                 }
                 return Ok(());
             }
@@ -1872,8 +1840,6 @@ impl Session {
                     p.slot_assignments = vec![None; 25];
                 }
                 self.doc.load_active_page_from_list();
-                self.status_message =
-                    tr!("All slots on sheet {page} cleared.", page = page_index + 1);
                 return Ok(());
             }
             EngineCommand::MovePage {
@@ -1887,11 +1853,6 @@ impl Session {
                     self.doc.pages.insert(to_index, page);
                     self.doc.active_page_index = to_index;
                     self.doc.load_active_page_from_list();
-                    self.status_message = tr!(
-                        "Sheet moved from position {from} to {to}.",
-                        from = from_index + 1,
-                        to = to_index + 1
-                    );
                 }
                 return Ok(());
             }
@@ -1934,10 +1895,6 @@ impl Session {
                     self.doc.active_slot_index = si;
                 }
                 self.doc.load_active_page_from_list();
-                self.status_message = tr!(
-                    "Pool images distributed across {count} sheet(s).",
-                    count = self.doc.pages.len()
-                );
                 return Ok(());
             }
             EngineCommand::SetCanvasViewMode(mode) => {
@@ -2066,7 +2023,6 @@ impl Session {
                     {
                         cm.icc_profile_path = Some(path.clone());
                     }
-                    self.status_message = tr!("ICC profile '{name}' loaded.", name = path);
                 }
             }
             EngineCommand::SetRenderingIntent(intent) => {
@@ -2098,10 +2054,10 @@ impl Session {
                     self.doc.color.auto_select_icc_for_media = true;
                     self.doc.color.rendering_intent = RenderingIntent::RelativeColorimetric;
                     self.doc.color.black_point_compensation = true;
-                    self.status_message = tr!(
+                    self.notify_info(tr!(
                         "Soft proof enabled: switched to ICC paper profile automatically for a color-accurate preview."
                     )
-                    .to_string();
+                    .to_string());
                 }
             }
             EngineCommand::SetOutputSharpening(sh) => {
@@ -2143,7 +2099,7 @@ impl Session {
                     color: self.doc.color.clone(),
                 });
                 self.doc.active_preset_name = Some(clean.clone());
-                self.status_message = tr!("Preset '{name}' saved.", name = clean);
+                self.notify_info(tr!("Preset '{name}' saved.", name = clean));
             }
             EngineCommand::LoadPreset { name } => {
                 let Some(preset) = self
@@ -2163,7 +2119,7 @@ impl Session {
                     self.ensure_icc_loaded(&custom_icc);
                 }
                 self.doc.active_preset_name = Some(preset.name.clone());
-                self.status_message = tr!("Preset '{name}' loaded.", name = preset.name);
+                self.notify_info(tr!("Preset '{name}' loaded.", name = preset.name));
             }
             EngineCommand::DeletePreset { name } => {
                 self.doc
@@ -2619,7 +2575,6 @@ impl Session {
             composer_pos_mm: (15.0, 105.0),
         });
         self.doc.active_image_index = self.doc.images.len().saturating_sub(1);
-        self.status_message = tr!("2 test images loaded into the image pool.").to_string();
         Ok(())
     }
 
@@ -2639,18 +2594,14 @@ impl Session {
         match query_printer_status_ipp(&uri, timeout_ms) {
             Ok(st) => {
                 self.printer_status = st;
-                self.status_message = tr!(
-                    "IPP ink levels of '{queue}' queried successfully.",
-                    queue = self.doc.printer.printer_queue
-                );
             }
             Err(e) => {
                 self.printer_status.online = false;
-                self.status_message = tr!(
+                self.notify_error(tr!(
                     "IPP query for '{uri}' failed: {reason}",
                     uri = uri,
                     reason = e
-                );
+                ));
             }
         }
     }
@@ -3135,7 +3086,6 @@ impl Session {
         } else {
             last_msg
         };
-        self.status_message = summary.clone();
         Ok(summary)
     }
 }
