@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.6 – 2026-12-23
 
 ### Fixes & Improvements
 - **Borderless with Gutenprint (#7):** the driver's own borderless option is sent (e.g. `StpFullBleed=True` instead of `Borderless=True`); without a borderless page size in the PPD the sheet goes out with `print-scaling=fill` instead of `scaling=100`; paper sizes use the exact PPD dimensions (e.g. SuperB 330.2 × 482.6 mm).
