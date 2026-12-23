@@ -1933,6 +1933,50 @@ ColorModel/Color Model: *RGB Gray
     }
 
     #[test]
+    fn gutenprint_r3000_superb_borderless_uses_stpfullbleed_and_exact_ppd_size() {
+        // Output reported in issue #7 (Epson Stylus Photo R3000, CUPS + Gutenprint).
+        let lpoptions =
+            "PageSize/Media Size: Letter A3 A4 *TabloidExtra SuperB A3plus Custom.WIDTHxHEIGHT
+StpiShrinkOutput/Shrink Page If Necessary to Fit Borders: *Shrink Crop Expand
+StpFullBleed/Borderless: *False True
+";
+        let ppd = "*ImageableArea SuperB/Super B 13x19:\t\"0.000 0.000 936.000 1368.000\"
+*PaperDimension SuperB/Super B 13x19:\t\"936.000 1368.000\"
+";
+        let caps = parse_lpoptions_and_ppd(lpoptions, Some(ppd));
+        assert_eq!(caps.borderless_option_key.as_deref(), Some("StpFullBleed"));
+        let sz = caps.ppd_page_dimension_mm("SuperB").unwrap();
+        assert!((sz.width_mm - 330.2).abs() < 0.05);
+        assert!((sz.height_mm - 482.6).abs() < 0.05);
+
+        let req = CupsSpoolRequest {
+            queue_name: "R3000".into(),
+            job_title: "LumaPrint FineArt Sheet".into(),
+            copies: 1,
+            page_size: "SuperB".into(),
+            media_type: String::new(),
+            input_slot: String::new(),
+            resolution: String::new(),
+            resolution_option_key: String::new(),
+            borderless: true,
+            borderless_option_key: caps.borderless_option_key.clone(),
+            app_manages_color: true,
+            driver_color_control: DriverColorControl::Gutenprint,
+            user_media_id: None,
+            print_duty: None,
+            drying_time: None,
+            bottom_edge_priority: None,
+            rubbing_reduction: None,
+            overcoat: None,
+            extra_options: BTreeMap::new(),
+        };
+        let args = build_lp_command_args(&req, Path::new("/tmp/sheet.png"));
+        assert!(args.contains(&String::from("StpFullBleed=True")));
+        assert!(!args.contains(&String::from("Borderless=True")));
+        assert!(args.contains(&String::from("PageSize=SuperB")));
+    }
+
+    #[test]
     fn resolves_gutenprint_and_pwg_paper_sizes_with_and_without_ppd() {
         // Without PPD (e.g. unreadable /etc/cups/ppd and CUPS HTTP unavailable):
         let lpoptions_gutenprint = "\

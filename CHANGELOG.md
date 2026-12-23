@@ -37,6 +37,11 @@
 - Canvas zoom (`CanvasView`, `zoom_combo`, `zoom_menu_entries`), monitor size from EDID (`ScreenScale`, `detect_screen`) and the calibration window live in `lumaprint-ui-kit` and are shared with LumaZine. `PersistentSettings` gained `screen_pixels_per_mm`.
 - Soft proof toolbar controls and *View* menu entries moved to `lumaprint-ui-kit` (`softproof_toolbar`, `softproof_menu_entries`) and shared with LumaZine.
 
+## 0.1.6 – 2026-12-23
+
+### Fixes & Improvements
+- **Borderless with Gutenprint (#7):** the driver's own borderless option is sent (e.g. `StpFullBleed=True` instead of `Borderless=True`); without a borderless page size in the PPD the sheet goes out with `print-scaling=fill` instead of `scaling=100`; paper sizes use the exact PPD dimensions (e.g. SuperB 330.2 × 482.6 mm).
+
 ## 0.1.5 – 2026-12-16
 
 ### Fixes & Improvements
