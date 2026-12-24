@@ -63,6 +63,7 @@ private:
     void refresh();
     void refreshZoom();
     void updateScreenScale();
+    void placeNotice();
     void showNotice(bool error, const QString& text);
     void forwardKey(QKeyEvent* event);
 

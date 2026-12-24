@@ -81,6 +81,8 @@ add_executable(lumaprint-kde
     kde-shell/src/FrameSizeDialog.cpp
     kde-shell/src/PrinterPanel.h
     kde-shell/src/PrinterPanel.cpp
+    kde-shell/src/LayoutIcons.h
+    kde-shell/src/LayoutIcons.cpp
     kde-shell/src/LayoutPanel.h
     kde-shell/src/LayoutPanel.cpp
     kde-shell/src/ColorPanel.h

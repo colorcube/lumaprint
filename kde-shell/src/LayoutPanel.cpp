@@ -1,5 +1,7 @@
 #include "LayoutPanel.h"
 
+#include "LayoutIcons.h"
+
 #include "Widgets.h"
 
 #include <QAbstractButton>
@@ -26,8 +28,9 @@ namespace {
 
 // Order of the layout type buttons and of the pages in the stacked widget.
 const char* const kTypeKeys[] = {"standard", "template", "gallery", "panorama", "gang"};
-const char* const kTypeIcons[] = {"image-x-generic", "view-grid", "draw-rectangle", "zoom-fit-width",
-                                  "distribute-graph"};
+const LayoutIconKind kTypeIcons[] = {LayoutIconKind::Standard, LayoutIconKind::Template,
+                                     LayoutIconKind::GalleryWrap, LayoutIconKind::Panorama,
+                                     LayoutIconKind::GangSheet};
 constexpr int kTypeCount = 5;
 
 // Centering modes (serde names of CenteringMode) with their button icons.
@@ -129,8 +132,10 @@ LayoutPanel::LayoutPanel(Bridge* bridge, QWidget* parent) : QWidget(parent), m_b
     m_typeGroup = new QButtonGroup(this);
     m_typeGroup->setExclusive(true);
     for (int i = 0; i < kTypeCount; ++i) {
-        auto* b = checkableTool(QString(), QString::fromLatin1(kTypeIcons[i]));
-        b->setIconSize(QSize(24, 24));
+        auto* b = checkableTool(QString());
+        b->setIcon(layoutTypeIcon(kTypeIcons[i]));
+        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        b->setIconSize(QSize(36, 27));
         b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         m_typeGroup->addButton(b, i);
         typeRow->addWidget(b);

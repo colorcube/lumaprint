@@ -43,10 +43,10 @@ immer den aktiven Farbraum (*Arbeitsfläche: …*).
 | egui | KDE-Oberfläche |
 |---|---|
 | Dock Bilder-Pool | Dock **Bilder-Pool** (Liste oder Symbolraster, je nach Andockposition) |
-| Bogenliste | Dock **Bogenliste** |
+| Bogenliste | Dock **Bogenliste** (links oder rechts in Spalten umbrechend, oben oder unten eine Reihe zum Scrollen) |
 | Einstellungsspalte, Abschnitte 1–4 | Docks **Drucker**, **Bogen-Layout**, **Farbmanagement**, **Drucken & Exportieren** als Reiter am rechten Rand |
 | Bildleiste über dem Bogen | Menü **Bild** und **Bild-Werkzeugleiste** |
-| Hinweise über der Arbeitsfläche | Meldungsleiste über der Arbeitsfläche |
+| Hinweise über der Arbeitsfläche | Meldungsleiste, die über dem oberen Rand der Arbeitsfläche schwebt (der Bogen verschiebt sich nicht) |
 | Layout-Warnung über dem Bogen | Statusleiste (rot: verhindert den Druck, orange: Hinweis) |
 
 Jedes Dock lässt sich verschieben, abtrennen, schließen und wieder öffnen (*Ansicht →
@@ -114,6 +114,9 @@ besser passen:
   Inspektor, Magnetfang und Tastaturverhalten entsprechen egui.
 - **Miniaturen** im Pool und in der Bogenliste sind sRGB (sie gehören zum sRGB-Fenster); nur die
   Arbeitsfläche ist farbverwaltet.
+- **Meldungen:** Bestätigungen von ohnehin Sichtbarem (z. B. „3 Bilder importiert“) entfallen;
+  Hinweise und Fehler erscheinen. Hinweise schließen sich nach einigen Sekunden, Fehler bleiben
+  stehen, bis man sie schließt.
 - **Große Ordner** (mehr als 50 Bilder) fragen vor dem Import in einem KDE-Dialog nach.
 - **Drucken** läuft im Vordergrund; das Fenster zeigt einen Wartezeiger und das Ergebnis als
   Meldung.

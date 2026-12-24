@@ -68,6 +68,11 @@ public:
     /// empty to clear.
     void setDropHover(const QString& kind, const QPointF& pos, int srcPage = -1, int srcSlot = -1);
 
+    /// Drag events over the canvas (also forwarded from its window container). Drags that are
+    /// not LumaPrint payloads or files, such as a dock being moved, go on to `fallback`.
+    bool handleDragEvent(QEvent* ev);
+    void setDragFallback(class QWidget* fallback) { m_dragFallback = fallback; }
+
     /// Re-reads the model (called on Bridge::changed()).
     void refreshFromModel();
     /// Saves the next frame as PNG (developer aid): read back before the buffer swap, since
@@ -103,6 +108,9 @@ protected:
     void keyReleaseEvent(QKeyEvent* event) override;
 
 private:
+    bool forwardDrag(QEvent* ev);
+    class QWidget* m_dragFallback = nullptr;
+
     struct SheetTexture {
         GLuint tex = 0;
         int width = 0;
@@ -136,7 +144,6 @@ private:
                              double delta = 0.0);
     void applyCursor(const QString& name);
     QSizeF paperSize(int page) const;
-    bool handleDragEvent(QEvent* ev);
     const Card* cardAt(const QPointF& pos) const;
 
     Bridge* m_bridge;

@@ -7,6 +7,7 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QPainter>
+#include <QStyle>
 
 namespace lumaprint {
 
@@ -27,6 +28,24 @@ QIcon cardIcon(const QImage& img) {
     }
     return QIcon(pm);
 }
+
+/// The "new sheet" card: a dashed blank sheet with a small plus (same size as a sheet card).
+QIcon addCardIcon(const QPalette& pal) {
+    const qreal dpr = 2.0;
+    QPixmap pm(QSize(kThumb, kThumb) * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF sheet(kThumb * 0.5 - 30, kThumb * 0.5 - 40, 60, 80);
+    QPen pen(pal.color(QPalette::Mid), 1.5, Qt::DashLine);
+    p.setPen(pen);
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(sheet, 3, 3);
+    const QIcon plus = QIcon::fromTheme(QStringLiteral("list-add"));
+    plus.paint(&p, QRectF(sheet.center() - QPointF(11, 11), QSizeF(22, 22)).toRect());
+    return QIcon(pm);
+}
 } // namespace
 
 SheetsDock::SheetsDock(Bridge* bridge, QWidget* parent) : QListWidget(parent), m_bridge(bridge) {
@@ -34,9 +53,9 @@ SheetsDock::SheetsDock(Bridge* bridge, QWidget* parent) : QListWidget(parent), m
     setIconSize(QSize(kThumb, kThumb));
     setMovement(QListView::Static);
     setResizeMode(QListView::Adjust);
-    setWrapping(true);
-    setSpacing(4);
+    setUniformItemSizes(true);
     setWordWrap(true);
+    setHorizontal(false);
     setDragEnabled(true);
     setAcceptDrops(true);
     setDropIndicatorShown(false);
@@ -79,10 +98,16 @@ SheetsDock::SheetsDock(Bridge* bridge, QWidget* parent) : QListWidget(parent), m
 
 void SheetsDock::setHorizontal(bool horizontal) {
     m_horizontal = horizontal;
-    setFlow(horizontal ? QListView::LeftToRight : QListView::TopToBottom);
-    setWrapping(!horizontal ? false : false);
-    setGridSize(QSize(kThumb + 24, kThumb + 40));
-    refresh();
+    // Docked left or right the cards wrap into as many columns as fit; at the top or bottom they
+    // form one row that scrolls sideways.
+    setFlow(QListView::LeftToRight);
+    setWrapping(!horizontal);
+    setHorizontalScrollBarPolicy(horizontal ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+    const int text = fontMetrics().lineSpacing() * 2;
+    setGridSize(QSize(kThumb + 24, kThumb + text + 12));
+    setMinimumHeight(horizontal ? gridSize().height() + 2 * frameWidth() +
+                                      style()->pixelMetric(QStyle::PM_ScrollBarExtent) + 4
+                                : 0);
 }
 
 void SheetsDock::fillPageMenu(QMenu* menu, Bridge* bridge, int page) {
@@ -134,25 +159,43 @@ void SheetsDock::refresh() {
         m_renderKey = key;
         m_thumbTimer.start();
     }
+    // Cards are updated in place while the number of sheets stays the same, so a running click,
+    // double-click or drag keeps its item.
     const QSignalBlocker block(this);
-    clear();
+    if (count() != pages.size() + 1) {
+        clear();
+        for (int i = 0; i < pages.size(); ++i) {
+            auto* item = new QListWidgetItem(this);
+            item->setData(kPageRole, i);
+            item->setTextAlignment(Qt::AlignHCenter | Qt::AlignTop);
+        }
+        auto* add = new QListWidgetItem(addCardIcon(palette()), T("New sheet"), this);
+        add->setData(kPageRole, kAddCard);
+        add->setTextAlignment(Qt::AlignHCenter | Qt::AlignTop);
+        add->setToolTip(T("Add an empty sheet (or drag an image from the pool here)"));
+        add->setFlags(add->flags() & ~Qt::ItemIsDragEnabled);
+    }
     for (const QJsonValue& v : pages) {
         const QJsonObject pg = v.toObject();
         const int index = pg.value(QStringLiteral("index")).toInt();
-        auto* item = new QListWidgetItem(index < m_thumbs.size() ? m_thumbs.at(index) : QIcon(),
-                                         pg.value(QStringLiteral("caption")).toString(), this);
-        item->setData(kPageRole, index);
-        item->setTextAlignment(Qt::AlignHCenter);
+        QListWidgetItem* it = item(index);
+        if (!it || index >= pages.size()) {
+            continue;
+        }
+        const QString caption = pg.value(QStringLiteral("caption")).toString();
+        if (it->text() != caption) {
+            it->setText(caption);
+        }
+        if (index < m_thumbs.size()) {
+            it->setIcon(m_thumbs.at(index));
+        }
         if (pg.value(QStringLiteral("active")).toBool()) {
-            item->setSelected(true);
-            setCurrentItem(item);
+            if (currentItem() != it) {
+                setCurrentItem(it);
+            }
+            it->setSelected(true);
         }
     }
-    auto* add = new QListWidgetItem(QIcon::fromTheme(QStringLiteral("list-add")), T("New sheet"), this);
-    add->setData(kPageRole, kAddCard);
-    add->setTextAlignment(Qt::AlignHCenter);
-    add->setToolTip(T("Add an empty sheet (or drag an image from the pool here)"));
-    add->setFlags(add->flags() & ~Qt::ItemIsDragEnabled);
 }
 
 void SheetsDock::rebuildThumbnails() {
@@ -166,6 +209,16 @@ void SheetsDock::rebuildThumbnails() {
         const int page = it->data(kPageRole).toInt();
         if (page >= 0 && page < m_thumbs.size()) {
             it->setIcon(m_thumbs.at(page));
+        }
+    }
+}
+
+void SheetsDock::changeEvent(QEvent* event) {
+    QListWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && count() > 0) {
+        QListWidgetItem* add = item(count() - 1);
+        if (add->data(kPageRole).toInt() == kAddCard) {
+            add->setIcon(addCardIcon(palette()));
         }
     }
 }

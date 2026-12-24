@@ -135,7 +135,7 @@ PoolDock::PoolDock(Bridge* bridge, QWidget* parent)
         m_bridge->action("SelectPoolImage",
                          QJsonObject{{QStringLiteral("image_id"), item->data(kIdRole).toLongLong()}});
     });
-    connect(m_list, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
+    connect(m_list, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) {
         const QJsonObject st = m_bridge->queryObject("state");
         m_bridge->exec("PlacePoolImageOnSheet",
                        QJsonObject{{QStringLiteral("image_id"), item->data(kIdRole).toLongLong()},
@@ -173,9 +173,16 @@ void PoolDock::refresh() {
     }
     m_distribute->setEnabled(!pool.isEmpty());
 
+    struct Entry {
+        quint64 id;
+        QIcon icon;
+        QString text;
+        QString tip;
+        bool placed;
+        bool selected;
+    };
+    QVector<Entry> entries;
     QHash<quint64, QIcon> thumbs;
-    const QSignalBlocker block(m_list);
-    m_list->clear();
     for (const QJsonValue& v : pool) {
         const QJsonObject img = v.toObject();
         const auto id = static_cast<quint64>(img.value(QStringLiteral("id")).toDouble());
@@ -188,24 +195,56 @@ void PoolDock::refresh() {
         if (unplacedOnly && placed) {
             continue;
         }
-        auto* item = new QListWidgetItem(icon,
-                                         img.value(QStringLiteral("name")).toString() + QLatin1Char('\n') +
-                                             img.value(QStringLiteral("detail")).toString() +
-                                             QLatin1Char('\n') + img.value(QStringLiteral("usage")).toString(),
-                                         m_list);
-        item->setData(kIdRole, static_cast<qulonglong>(id));
-        item->setToolTip(img.value(QStringLiteral("path")).toString());
-        if (!placed) {
-            QFont f = item->font();
-            f.setItalic(true);
-            item->setFont(f);
-        }
-        if (img.value(QStringLiteral("selected")).toBool() && st.value(QStringLiteral("pool_selected")).toBool()) {
-            item->setSelected(true);
-            m_list->setCurrentItem(item);
-        }
+        entries.append(Entry{id, icon,
+                             img.value(QStringLiteral("name")).toString() + QLatin1Char('\n') +
+                                 img.value(QStringLiteral("detail")).toString() + QLatin1Char('\n') +
+                                 img.value(QStringLiteral("usage")).toString(),
+                             img.value(QStringLiteral("path")).toString(), placed,
+                             img.value(QStringLiteral("selected")).toBool() &&
+                                 st.value(QStringLiteral("pool_selected")).toBool()});
     }
     m_thumbs = thumbs;
+
+    // Items are updated in place while the images stay the same: rebuilding the list on every
+    // change would cancel a running double-click or drag (the pressed item would vanish).
+    bool sameIds = m_list->count() == entries.size();
+    for (int row = 0; sameIds && row < entries.size(); ++row) {
+        sameIds = m_list->item(row)->data(kIdRole).toULongLong() == entries.at(row).id;
+    }
+    const QSignalBlocker block(m_list);
+    if (!sameIds) {
+        m_list->clear();
+        for (const Entry& e : std::as_const(entries)) {
+            auto* item = new QListWidgetItem(m_list);
+            item->setData(kIdRole, static_cast<qulonglong>(e.id));
+        }
+    }
+    QListWidgetItem* current = nullptr;
+    for (int row = 0; row < entries.size(); ++row) {
+        const Entry& e = entries.at(row);
+        QListWidgetItem* item = m_list->item(row);
+        if (item->text() != e.text) {
+            item->setText(e.text);
+        }
+        item->setIcon(e.icon);
+        item->setToolTip(e.tip);
+        QFont f = m_list->font();
+        f.setItalic(!e.placed);
+        if (item->font() != f) {
+            item->setFont(f);
+        }
+        if (e.selected) {
+            current = item;
+        }
+    }
+    if (current) {
+        if (m_list->currentItem() != current) {
+            m_list->setCurrentItem(current);
+        }
+        current->setSelected(true);
+    } else {
+        m_list->clearSelection();
+    }
 }
 
 void PoolDock::showContextMenu(const QPoint& pos) {

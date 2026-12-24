@@ -2,8 +2,10 @@
 
 #include "Widgets.h"
 
+#include <QCoreApplication>
 #include <QCursor>
 #include <QDrag>
+#include <QFontInfo>
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QDropEvent>
@@ -17,6 +19,7 @@
 #include <QStyleHints>
 #include <QSurfaceFormat>
 #include <QWheelEvent>
+#include <QWidget>
 
 #include <algorithm>
 #include <cmath>
@@ -59,6 +62,38 @@ QColor backdropColor(const QString& tone) {
         return QColor(245, 245, 247);
     }
     return QColor(34, 36, 40);
+}
+
+/// Text on the GL canvas, drawn in device pixels with a whole-pixel font size and position.
+/// With a fractional scale (e.g. 1.15) the GL paint engine would otherwise place the glyphs
+/// between pixels: blurred and unevenly spaced ("1 00").
+void crispText(QPainter& p, qreal dpr, const QRectF& r, int flags, const QString& text, double px) {
+    const QRectF lr = p.worldTransform().mapRect(r);
+    const QRectF dr(std::round(lr.x() * dpr), std::round(lr.y() * dpr), std::round(lr.width() * dpr),
+                    std::round(lr.height() * dpr));
+    p.save();
+    p.setWorldTransform(QTransform::fromScale(1.0 / dpr, 1.0 / dpr));
+    QFont f = p.font();
+    f.setPixelSize(std::max(1, static_cast<int>(std::lround(px * dpr))));
+    p.setFont(f);
+    p.drawText(dr, flags, text);
+    p.restore();
+}
+
+void crispText(QPainter& p, qreal dpr, const QPointF& baseline, const QString& text, double px) {
+    const QPointF lp = p.worldTransform().map(baseline);
+    p.save();
+    p.setWorldTransform(QTransform::fromScale(1.0 / dpr, 1.0 / dpr));
+    QFont f = p.font();
+    f.setPixelSize(std::max(1, static_cast<int>(std::lround(px * dpr))));
+    p.setFont(f);
+    p.drawText(QPointF(std::round(lp.x() * dpr), std::round(lp.y() * dpr)), text);
+    p.restore();
+}
+
+/// Pixel size (logical) of the general GUI font: labels on the canvas match the rest of the window.
+double uiTextPx() {
+    return std::max(9, QFontInfo(QGuiApplication::font()).pixelSize());
 }
 
 /// Dashed outline; `skipCovered` leaves out edges that lie under `cover` (the photo).
@@ -528,10 +563,8 @@ void CanvasWindow::paintScene() {
             p.setPen(QPen(green, 2.0));
             p.setBrush(Qt::NoBrush);
             p.drawRect(ts);
-            QFont f = p.font();
-            f.setPixelSize(11);
-            p.setFont(f);
-            p.drawText(ts.topLeft() + QPointF(4, 13), T("1:1 TEST STRIP"));
+            crispText(p, devicePixelRatio(), ts.topLeft() + QPointF(4, 13), T("1:1 TEST STRIP"),
+                      uiTextPx() - 1);
         }
         return;
     }
@@ -539,8 +572,8 @@ void CanvasWindow::paintScene() {
     // Overview: one card per sheet plus the "new sheet" card.
     const QColor cardBg = m_palette.color(QPalette::Window);
     const QColor text = m_palette.color(QPalette::WindowText);
-    QFont capFont = p.font();
-    capFont.setPixelSize(13);
+    const double capPx = uiTextPx();
+    const qreal dpr = devicePixelRatio();
     for (const Card& c : std::as_const(m_cards)) {
         if (c.card.bottom() < 0 || c.card.top() > height()) {
             continue;
@@ -551,12 +584,11 @@ void CanvasWindow::paintScene() {
         p.fillPath(path, cardBg);
         p.setPen(active ? QPen(highlight, 2.0) : QPen(m_palette.color(QPalette::Mid), 1.0));
         p.drawPath(path);
-        p.setFont(capFont);
         p.setPen(active ? highlight : text);
         const QString caption =
             m_pages.at(c.page).toObject().value(QStringLiteral("overview_caption")).toString();
-        p.drawText(QRectF(c.card.left() + 10, c.card.top() + 4, c.card.width() - 20, 22),
-                   Qt::AlignLeft | Qt::AlignVCenter, caption);
+        crispText(p, dpr, QRectF(c.card.left() + 10, c.card.top() + 4, c.card.width() - 20, 22),
+                  Qt::AlignLeft | Qt::AlignVCenter, caption, capPx);
         p.fillRect(c.sheet, Qt::white);
         const auto it = m_textures.constFind(c.page);
         if (it != m_textures.constEnd() && it->tex != 0) {
@@ -575,8 +607,8 @@ void CanvasWindow::paintScene() {
         dashedRect(p, m_addCard.adjusted(6, 6, -6, -6), m_palette.color(QPalette::Mid), 1.5);
         const bool hot = m_dropKind == QStringLiteral("image") && m_addCard.contains(m_dropPos);
         p.setPen(hot ? highlight : m_palette.color(QPalette::PlaceholderText));
-        p.setFont(capFont);
-        p.drawText(m_addCard, Qt::AlignCenter, T("+ New sheet\n(click or drag an image here)"));
+        crispText(p, dpr, m_addCard, Qt::AlignCenter, T("+ New sheet\n(click or drag an image here)"),
+                  capPx);
     }
 }
 
@@ -588,23 +620,22 @@ void CanvasWindow::paintRulers(QPainter& p, const QRectF& sheet, double wMm, dou
                                .lightness() > 128
                            ? QColor(70, 74, 80)
                            : QColor(170, 175, 182);
-    QFont f = p.font();
-    f.setPixelSize(10);
-    p.setFont(f);
+    const qreal dpr = devicePixelRatio();
+    const double px = std::max(9.0, uiTextPx() - 2.0);
     p.setPen(QPen(col, 1.0));
-    p.drawText(QRectF(sheet.left() - 40, sheet.top() - 18, 36, 14), Qt::AlignRight | Qt::AlignTop,
-               inch ? QStringLiteral("in") : QStringLiteral("mm"));
+    crispText(p, dpr, QRectF(sheet.left() - 40, sheet.top() - 18, 36, 14), Qt::AlignRight | Qt::AlignTop,
+              inch ? QStringLiteral("in") : QStringLiteral("mm"), px);
     for (double x = 0.0; x <= wMm + 0.01; x += step) {
         const double sx = sheet.left() + x * scale;
         p.drawLine(QPointF(sx, sheet.top() - 14), QPointF(sx, sheet.top() - 3));
-        p.drawText(QPointF(sx + 2, sheet.top() - 6),
-                   QString::number(qRound(inch ? x / 25.4 : x)));
+        crispText(p, dpr, QPointF(sx + 2, sheet.top() - 6), QString::number(qRound(inch ? x / 25.4 : x)),
+                  px);
     }
     for (double y = 0.0; y <= hMm + 0.01; y += step) {
         const double sy = sheet.top() + y * scale;
         p.drawLine(QPointF(sheet.left() - 14, sy), QPointF(sheet.left() - 3, sy));
-        p.drawText(QRectF(sheet.left() - 52, sy - 7, 36, 14), Qt::AlignRight | Qt::AlignVCenter,
-                   QString::number(qRound(inch ? y / 25.4 : y)));
+        crispText(p, dpr, QRectF(sheet.left() - 52, sy - 7, 36, 14), Qt::AlignRight | Qt::AlignVCenter,
+                  QString::number(qRound(inch ? y / 25.4 : y)), px);
     }
 }
 
@@ -646,12 +677,9 @@ void CanvasWindow::paintOverlays(QPainter& p, int page, const QRectF& sheet, dou
         const QString caption = slot.value(QStringLiteral("caption_text")).toString();
         if (!caption.isEmpty()) {
             const double capY = std::min(imgR.bottom() + 1.5 * scale, slotR.bottom() - 4.0);
-            QFont f = p.font();
-            f.setPixelSize(static_cast<int>(std::clamp(2.5 * scale, 8.5, 13.0)));
-            p.setFont(f);
             p.setPen(QColor(50, 54, 62));
-            p.drawText(QRectF(slotR.left(), capY, slotR.width(), 40), Qt::AlignHCenter | Qt::AlignTop,
-                       caption);
+            crispText(p, devicePixelRatio(), QRectF(slotR.left(), capY, slotR.width(), 40),
+                      Qt::AlignHCenter | Qt::AlignTop, caption, std::clamp(2.5 * scale, 8.5, 13.0));
         }
         if (!hasImage && guides && slotR.width() > 54 && slotR.height() > 28) {
             const QJsonObject r = slot.value(QStringLiteral("slot_rect_mm")).toObject();
@@ -661,11 +689,8 @@ void CanvasWindow::paintOverlays(QPainter& p, int page, const QRectF& sheet, dou
                          {{"width", QString::number(qRound(num(r, "width_mm")))},
                           {"height", QString::number(qRound(num(r, "height_mm")))}})
                     : Tf("Slot {slot}", {{"slot", QString::number(index + 1)}});
-            QFont f = p.font();
-            f.setPixelSize(11);
-            p.setFont(f);
-            p.setPen(QColor(135, 142, 152));
-            p.drawText(slotR, Qt::AlignCenter, hint);
+            p.setPen(QColor(105, 111, 121));
+            crispText(p, devicePixelRatio(), slotR, Qt::AlignCenter, hint, uiTextPx());
         }
         if (isActive && slotSelected && hasImage) {
             p.setBrush(Qt::NoBrush);
@@ -805,9 +830,44 @@ void CanvasWindow::applyCursor(const QString& name) {
 
 // ------------------------------------------------------------------------------- events
 
+bool CanvasWindow::forwardDrag(QEvent* ev) {
+    // The canvas is a native window: drags over it never reach the main window on their own.
+    // Moving a dock (Qt uses a platform drag for that on Wayland) needs those events to show
+    // and choose the drop area below or beside the canvas.
+    if (!m_dragFallback) {
+        return false;
+    }
+    if (ev->type() == QEvent::DragLeave) {
+        QDragLeaveEvent leave;
+        QCoreApplication::sendEvent(m_dragFallback, &leave);
+        return true;
+    }
+    auto* de = static_cast<QDropEvent*>(ev);
+    const QPointF pos = m_dragFallback->mapFromGlobal(mapToGlobal(de->position()));
+    if (ev->type() == QEvent::Drop) {
+        QDropEvent drop(pos, de->possibleActions(), de->mimeData(), de->buttons(), de->modifiers());
+        QCoreApplication::sendEvent(m_dragFallback, &drop);
+        de->setAccepted(drop.isAccepted());
+        return true;
+    }
+    QDragMoveEvent move(pos, de->possibleActions(), de->mimeData(), de->buttons(), de->modifiers());
+    move.setAccepted(false);
+    QCoreApplication::sendEvent(m_dragFallback, &move);
+    if (move.isAccepted()) {
+        de->acceptProposedAction();
+    } else if (ev->type() == QEvent::DragEnter) {
+        // Keep receiving moves: the main window decides per position.
+        de->acceptProposedAction();
+    } else {
+        de->ignore();
+    }
+    return true;
+}
+
 bool CanvasWindow::handleDragEvent(QEvent* ev) {
     if (ev->type() == QEvent::DragLeave) {
         setDropHover(QString(), QPointF());
+        forwardDrag(ev);
         return true;
     }
     auto* de = static_cast<QDropEvent*>(ev);
@@ -826,6 +886,8 @@ bool CanvasWindow::handleDragEvent(QEvent* ev) {
         srcSlot = ps.value(QStringLiteral("slot_index")).toInt(-1);
     } else if (!files.isEmpty()) {
         kind = QStringLiteral("files");
+    } else {
+        return forwardDrag(ev);
     }
     const auto sp = sheetPointAt(pos);
     const bool onAdd = isOnAddCard(pos);

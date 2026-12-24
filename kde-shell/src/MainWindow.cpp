@@ -154,12 +154,15 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
     auto* centralLayout = new QVBoxLayout(m_central);
     centralLayout->setContentsMargins(0, 0, 0, 0);
     centralLayout->setSpacing(0);
+    setCentralWidget(m_central);
+    // Notices float over the top of the canvas instead of pushing it down. The canvas is a
+    // native window, so the notice has to be one as well to be stacked above it.
     m_notice = new KMessageWidget(m_central);
+    m_notice->setAttribute(Qt::WA_NativeWindow);
     m_notice->setCloseButtonVisible(true);
     m_notice->setWordWrap(true);
     m_notice->hide();
-    centralLayout->addWidget(m_notice);
-    setCentralWidget(m_central);
+    m_central->installEventFilter(this);
     m_noticeTimer.setSingleShot(true);
     connect(&m_noticeTimer, &QTimer::timeout, m_notice, &KMessageWidget::animatedHide);
 
@@ -575,6 +578,13 @@ void MainWindow::createCanvas() {
     m_container->setFocusPolicy(Qt::StrongFocus);
     m_container->setAcceptDrops(true);
     m_container->setMinimumSize(320, 240);
+    // Depending on the platform, drags over the canvas arrive at its container widget or at the
+    // canvas window itself: both end up in CanvasWindow::handleDragEvent.
+    m_container->installEventFilter(this);
+    m_canvas->setDragFallback(this);
+    if (m_notice) {
+        m_notice->raise();
+    }
     layout->addWidget(m_container, 1);
 
     connect(m_canvas, &CanvasWindow::zoomChanged, this, &MainWindow::refreshZoom);
@@ -766,6 +776,8 @@ void MainWindow::refreshZoom() {
 void MainWindow::showNotice(bool error, const QString& text) {
     m_notice->setMessageType(error ? KMessageWidget::Error : KMessageWidget::Information);
     m_notice->setText(text);
+    placeNotice();
+    m_notice->raise();
     m_notice->animatedShow();
     if (error) {
         m_noticeTimer.stop();
@@ -1085,7 +1097,32 @@ void MainWindow::forwardKey(QKeyEvent* event) {
     }
 }
 
+void MainWindow::placeNotice() {
+    if (!m_notice || !m_central) {
+        return;
+    }
+    const int margin = 12;
+    const int width = std::min(m_central->width() - 2 * margin, 760);
+    const int height = m_notice->heightForWidth(width) > 0 ? m_notice->heightForWidth(width)
+                                                           : m_notice->sizeHint().height();
+    m_notice->setGeometry((m_central->width() - width) / 2, margin, width, height);
+}
+
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
+    if (watched == m_central && event->type() == QEvent::Resize && m_notice->isVisible()) {
+        placeNotice();
+    }
+    if (watched == m_container && m_canvas) {
+        switch (event->type()) {
+        case QEvent::DragEnter:
+        case QEvent::DragMove:
+        case QEvent::DragLeave:
+        case QEvent::Drop:
+            return m_canvas->handleDragEvent(event);
+        default:
+            break;
+        }
+    }
     if (event->type() == QEvent::ApplicationPaletteChange && m_canvas) {
         m_canvas->setUiPalette(QApplication::palette());
     }

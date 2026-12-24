@@ -546,7 +546,8 @@ impl LumaPrintApp {
     fn draw_notices(&mut self, ctx: &Context) {
         for notice in self.session.take_notices() {
             match notice {
-                lumaprint_engine::EngineNotice::Info(text) => self.notices.info(text),
+                lumaprint_engine::EngineNotice::Info(text)
+                | lumaprint_engine::EngineNotice::Done(text) => self.notices.info(text),
                 lumaprint_engine::EngineNotice::Error(text) => self.notices.error(text),
             }
         }

@@ -43,10 +43,10 @@ renders the preview for sRGB. The status bar always shows the active space (*Can
 | egui | KDE shell |
 |---|---|
 | Image pool dock | **Image pool** dock (list or icon grid, depending on where it is docked) |
-| Sheet list | **Sheet list** dock |
+| Sheet list | **Sheet list** dock (cards wrap into columns on the left or right, one scrolling row at the top or bottom) |
 | Settings column, sections 1–4 | Docks **Printer**, **Sheet layout**, **Color management**, **Print & export**, as tabs on the right edge |
 | Image strip above the sheet | **Image** menu and **Image toolbar** |
-| Notices over the canvas | message bar above the canvas |
+| Notices over the canvas | message bar floating over the top of the canvas (it does not move the sheet) |
 | Layout warning above the sheet | status bar (red: blocks printing, orange: hint) |
 
 Every dock can be moved, floated, closed and reopened (*View → Panels*); KDE remembers the
@@ -109,6 +109,9 @@ better:
   snapping and keyboard behaviour match egui.
 - **Thumbnails** in the pool and the sheet list are sRGB (they are part of the sRGB window);
   only the canvas is colour managed.
+- **Notices:** confirmations of what is visible anyway (e.g. "3 images imported") are not
+  shown; information and errors are. Information closes after a few seconds, errors stay
+  until closed.
 - **Large folders** (more than 50 images) ask in a KDE message box before they are imported.
 - **Print** runs in the foreground; the window shows a busy cursor and the result as a message.
 

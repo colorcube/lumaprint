@@ -462,6 +462,9 @@ pub struct Session {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EngineNotice {
     Info(String),
+    /// Confirms an outcome the user already sees (e.g. images appearing in the pool); a GUI may
+    /// leave it out.
+    Done(String),
     Error(String),
 }
 
@@ -1063,7 +1066,7 @@ impl Session {
                 if any_failed {
                     self.notify(EngineNotice::Error(message));
                 } else {
-                    self.notify(EngineNotice::Info(message));
+                    self.notify(EngineNotice::Done(message));
                 }
             }
             EngineCommand::ImportAndPlaceOnSheet { paths, target_slot } => {
@@ -1132,7 +1135,7 @@ impl Session {
                 if any_failed {
                     self.notify(EngineNotice::Error(message));
                 } else {
-                    self.notify(EngineNotice::Info(message));
+                    self.notify(EngineNotice::Done(message));
                 }
                 return Ok(());
             }

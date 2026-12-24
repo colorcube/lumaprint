@@ -337,13 +337,20 @@ impl Controller {
         });
     }
 
-    /// Notices of the shell and the engine since the last call.
+    /// Notices of the shell and the engine since the last call. Confirmations of outcomes the
+    /// user already sees ([`EngineNotice::Done`], e.g. "3 images imported") are left out.
     pub fn take_notices(&mut self) -> Vec<Notice> {
         let mut out = std::mem::take(&mut self.notices);
-        out.extend(self.session.take_notices().into_iter().map(|n| match n {
-            EngineNotice::Info(text) => Notice { error: false, text },
-            EngineNotice::Error(text) => Notice { error: true, text },
-        }));
+        out.extend(
+            self.session
+                .take_notices()
+                .into_iter()
+                .filter_map(|n| match n {
+                    EngineNotice::Info(text) => Some(Notice { error: false, text }),
+                    EngineNotice::Error(text) => Some(Notice { error: true, text }),
+                    EngineNotice::Done(_) => None,
+                }),
+        );
         out
     }
 
@@ -1918,6 +1925,23 @@ mod tests {
         let text = serde_json::to_string(&a).expect("json");
         let back: ShellAction = serde_json::from_str(&text).expect("parse");
         assert_eq!(a, back);
+    }
+
+    #[test]
+    fn import_confirmations_are_not_shown_but_failures_are() {
+        let dir = tempfile::tempdir().expect("dir");
+        let path = dir.path().join("a.png");
+        lumaprint_codecs::save_png8_with_dpi(8, 8, &[100u8; 8 * 8 * 3], 300, &path).expect("png");
+        let mut c = Controller::default();
+        c.exec(EngineCommand::ImportImageFiles {
+            paths: vec![path.display().to_string()],
+        });
+        assert_eq!(c.session.doc.images.len(), 1);
+        assert!(c.take_notices().is_empty());
+        c.exec(EngineCommand::ImportImageFiles {
+            paths: vec![dir.path().join("missing.png").display().to_string()],
+        });
+        assert!(c.take_notices().iter().any(|n| n.error));
     }
 
     #[test]
