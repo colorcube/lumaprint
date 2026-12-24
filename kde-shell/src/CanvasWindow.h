@@ -73,6 +73,12 @@ public:
     bool handleDragEvent(QEvent* ev);
     void setDragFallback(class QWidget* fallback) { m_dragFallback = fallback; }
 
+    /// A notice floating over the top of the canvas, drawn like a KMessageWidget (`accent`:
+    /// colour of the message type). It is part of the canvas because a widget cannot be
+    /// stacked above the native canvas window reliably.
+    void showNotice(bool error, const QString& text, const QColor& accent);
+    void hideNotice();
+
     /// Re-reads the model (called on Bridge::changed()).
     void refreshFromModel();
     /// Saves the next frame as PNG (developer aid): read back before the buffer swap, since
@@ -91,6 +97,8 @@ signals:
     /// A drag and drop operation with this payload (DragPayload JSON) starts.
     void dragRequested(const QJsonObject& payload);
     void surfaceColorSpaceKnown(const QColorSpace& applied);
+    /// The notice was closed with a click.
+    void noticeClosed();
     /// Image files or folders from a file manager were dropped: onto slot `slot` of sheet
     /// `page` (slot -1: anywhere on the sheet), or onto the "new sheet" card (page -1).
     void filesDropped(const QStringList& paths, int page, int slot);
@@ -109,6 +117,11 @@ protected:
 
 private:
     bool forwardDrag(QEvent* ev);
+    void paintNotice(class QPainter& p);
+    QString m_noticeText;
+    bool m_noticeError = false;
+    QColor m_noticeAccent;
+    QRectF m_noticeRect;
     class QWidget* m_dragFallback = nullptr;
 
     struct SheetTexture {

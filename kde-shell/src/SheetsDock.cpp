@@ -105,6 +105,11 @@ void SheetsDock::setHorizontal(bool horizontal) {
     setHorizontalScrollBarPolicy(horizontal ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
     const int text = fontMetrics().lineSpacing() * 2;
     setGridSize(QSize(kThumb + 24, kThumb + text + 12));
+    // QListView::setFlow()/setMovement() may switch dragging and dropping off.
+    setDragEnabled(true);
+    setAcceptDrops(true);
+    viewport()->setAcceptDrops(true);
+    setDragDropMode(QAbstractItemView::DragDrop);
     setMinimumHeight(horizontal ? gridSize().height() + 2 * frameWidth() +
                                       style()->pixelMetric(QStyle::PM_ScrollBarExtent) + 4
                                 : 0);

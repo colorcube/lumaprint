@@ -19,7 +19,6 @@ class QActionGroup;
 class QComboBox;
 class QDockWidget;
 class QLabel;
-class KMessageWidget;
 class KSelectAction;
 class KToggleAction;
 
@@ -63,7 +62,6 @@ private:
     void refresh();
     void refreshZoom();
     void updateScreenScale();
-    void placeNotice();
     void showNotice(bool error, const QString& text);
     void forwardKey(QKeyEvent* event);
 
@@ -96,7 +94,8 @@ private:
     QPointer<CanvasWindow> m_canvas;
     QWidget* m_container = nullptr;
     QWidget* m_central = nullptr;
-    KMessageWidget* m_notice = nullptr;
+    QString m_noticeText; // shown again when the canvas is re-created
+    bool m_noticeError = false;
     QTimer m_noticeTimer;
     QString m_surfaceMode;
 

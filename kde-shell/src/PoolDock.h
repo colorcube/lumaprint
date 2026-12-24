@@ -45,6 +45,7 @@ class PoolList : public QListWidget {
     Q_OBJECT
 public:
     explicit PoolList(Bridge* bridge, QWidget* parent = nullptr);
+    void enableDragAndDrop();
 
 signals:
     void importRequested(const QStringList& paths);

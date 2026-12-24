@@ -21,7 +21,7 @@
 #include <KHelpMenu>
 #include <KXMLGUIFactory>
 #include <KMessageBox>
-#include <KMessageWidget>
+#include <KColorScheme>
 #include <KSelectAction>
 #include <KStandardAction>
 #include <KToggleAction>
@@ -34,6 +34,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDockWidget>
+#include <QLoggingCategory>
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QFileDialog>
@@ -57,6 +58,8 @@
 
 #include <algorithm>
 #include <cmath>
+
+Q_DECLARE_LOGGING_CATEGORY(lcDnd)
 
 namespace lumaprint {
 
@@ -155,16 +158,15 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
     centralLayout->setContentsMargins(0, 0, 0, 0);
     centralLayout->setSpacing(0);
     setCentralWidget(m_central);
-    // Notices float over the top of the canvas instead of pushing it down. The canvas is a
-    // native window, so the notice has to be one as well to be stacked above it.
-    m_notice = new KMessageWidget(m_central);
-    m_notice->setAttribute(Qt::WA_NativeWindow);
-    m_notice->setCloseButtonVisible(true);
-    m_notice->setWordWrap(true);
-    m_notice->hide();
-    m_central->installEventFilter(this);
+    // Notices float over the top of the canvas (drawn by it, see CanvasWindow::showNotice)
+    // instead of pushing it down.
     m_noticeTimer.setSingleShot(true);
-    connect(&m_noticeTimer, &QTimer::timeout, m_notice, &KMessageWidget::animatedHide);
+    connect(&m_noticeTimer, &QTimer::timeout, this, [this] {
+        m_noticeText.clear();
+        if (m_canvas) {
+            m_canvas->hideNotice();
+        }
+    });
 
     m_warning = new QLabel(statusBar());
     m_spaceLabel = new QLabel(statusBar());
@@ -216,6 +218,12 @@ void MainWindow::setupDocks() {
         dock->setFeatures(QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetClosable |
                           QDockWidget::DockWidgetFloatable);
         addDockWidget(area, dock);
+        connect(dock, &QDockWidget::topLevelChanged, dock, [dock](bool floating) {
+            qCDebug(lcDnd) << dock->objectName() << "floating" << floating;
+        });
+        connect(dock, &QDockWidget::dockLocationChanged, dock, [dock](Qt::DockWidgetArea a) {
+            qCDebug(lcDnd) << dock->objectName() << "docked at" << a;
+        });
         return dock;
     };
 
@@ -582,8 +590,12 @@ void MainWindow::createCanvas() {
     // canvas window itself: both end up in CanvasWindow::handleDragEvent.
     m_container->installEventFilter(this);
     m_canvas->setDragFallback(this);
-    if (m_notice) {
-        m_notice->raise();
+    connect(m_canvas, &CanvasWindow::noticeClosed, this, [this] {
+        m_noticeTimer.stop();
+        m_noticeText.clear();
+    });
+    if (!m_noticeText.isEmpty()) {
+        showNotice(m_noticeError, m_noticeText);
     }
     layout->addWidget(m_container, 1);
 
@@ -774,11 +786,14 @@ void MainWindow::refreshZoom() {
 }
 
 void MainWindow::showNotice(bool error, const QString& text) {
-    m_notice->setMessageType(error ? KMessageWidget::Error : KMessageWidget::Information);
-    m_notice->setText(text);
-    placeNotice();
-    m_notice->raise();
-    m_notice->animatedShow();
+    m_noticeError = error;
+    m_noticeText = text;
+    const KColorScheme scheme(QPalette::Active, KColorScheme::Window);
+    const QColor accent = error ? scheme.foreground(KColorScheme::NegativeText).color()
+                                : palette().color(QPalette::Highlight);
+    if (m_canvas) {
+        m_canvas->showNotice(error, text, accent);
+    }
     if (error) {
         m_noticeTimer.stop();
     } else {
@@ -1097,21 +1112,7 @@ void MainWindow::forwardKey(QKeyEvent* event) {
     }
 }
 
-void MainWindow::placeNotice() {
-    if (!m_notice || !m_central) {
-        return;
-    }
-    const int margin = 12;
-    const int width = std::min(m_central->width() - 2 * margin, 760);
-    const int height = m_notice->heightForWidth(width) > 0 ? m_notice->heightForWidth(width)
-                                                           : m_notice->sizeHint().height();
-    m_notice->setGeometry((m_central->width() - width) / 2, margin, width, height);
-}
-
 bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
-    if (watched == m_central && event->type() == QEvent::Resize && m_notice->isVisible()) {
-        placeNotice();
-    }
     if (watched == m_container && m_canvas) {
         switch (event->type()) {
         case QEvent::DragEnter:

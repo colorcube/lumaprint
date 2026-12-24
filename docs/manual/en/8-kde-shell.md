@@ -138,3 +138,12 @@ Checks without a person at the screen: `LUMAPRINT_KDE_DEMO=2` loads the demo ima
 distributes them, and `LUMAPRINT_KDE_SNAPSHOT=<dir>` writes `window.png` and `canvas.png` after
 four seconds and quits (works with `QT_QPA_PLATFORM=offscreen`).
 `scripts/kde-syntax-check.sh <file.cpp>` compiles single files with `-fsyntax-only`.
+Drag and drop problems: `QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="lumaprint.dnd.debug=true"`
+logs every drag event, mouse press and dock move.
+
+Two Qt details matter on Wayland. The canvas is a native window (`QOpenGLWindow` in a window
+container); the application sets `Qt::AA_DontCreateNativeWidgetSiblings`, otherwise the docks
+would become native too and could not be moved (Qt reports "origin window could not be
+found"). Widgets cannot be stacked above the canvas, so notices are drawn by the canvas itself.
+And `QListView::setViewMode()`/`setMovement()` switch dragging off: the pool and the sheet list
+enable it again after every change of their view mode.

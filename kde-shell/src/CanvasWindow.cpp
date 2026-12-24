@@ -9,6 +9,7 @@
 #include <QFontMetricsF>
 #include <QGuiApplication>
 #include <QDropEvent>
+#include <QIcon>
 #include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QMimeData>
@@ -511,6 +512,11 @@ void CanvasWindow::requestSnapshot(const QString& path) {
 
 void CanvasWindow::paintGL() {
     paintScene();
+    if (!m_noticeText.isEmpty()) {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        paintNotice(p);
+    }
     if (!m_snapshotPath.isEmpty()) {
         const qreal dpr = devicePixelRatio();
         const int w = qRound(width() * dpr);
@@ -522,6 +528,58 @@ void CanvasWindow::paintGL() {
         qCInfo(lcCanvas) << "snapshot" << m_snapshotPath;
         m_snapshotPath.clear();
     }
+}
+
+void CanvasWindow::showNotice(bool error, const QString& text, const QColor& accent) {
+    m_noticeError = error;
+    m_noticeText = text;
+    m_noticeAccent = accent;
+    update();
+}
+
+void CanvasWindow::hideNotice() {
+    m_noticeText.clear();
+    m_noticeRect = QRectF();
+    update();
+}
+
+void CanvasWindow::paintNotice(QPainter& p) {
+    const double margin = 12.0;
+    const double pad = 8.0;
+    const double iconSize = 22.0;
+    const double width = std::min(this->width() - 2 * margin, 760.0);
+    if (width < 120.0) {
+        return;
+    }
+    const double px = uiTextPx();
+    QFont f = p.font();
+    f.setPixelSize(static_cast<int>(std::lround(px)));
+    const double textWidth = width - 2 * pad - 2 * (iconSize + pad);
+    const QRectF textBounds = QFontMetricsF(f).boundingRect(QRectF(0, 0, textWidth, 10000),
+                                                            Qt::TextWordWrap, m_noticeText);
+    const double height = std::max(iconSize, textBounds.height()) + 2 * pad;
+    m_noticeRect = QRectF(std::round((this->width() - width) / 2), margin, std::round(width), std::round(height));
+
+    // KMessageWidget: the type colour as a frame over a lightly tinted window background.
+    const QColor base = m_palette.color(QPalette::Window);
+    const QColor tint((base.red() * 4 + m_noticeAccent.red()) / 5, (base.green() * 4 + m_noticeAccent.green()) / 5,
+                      (base.blue() * 4 + m_noticeAccent.blue()) / 5);
+    p.setPen(QPen(m_noticeAccent, 1.0));
+    p.setBrush(tint);
+    p.drawRoundedRect(m_noticeRect.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4);
+
+    const qreal dpr = devicePixelRatio();
+    const QIcon icon = QIcon::fromTheme(m_noticeError ? QStringLiteral("dialog-error")
+                                                      : QStringLiteral("dialog-information"));
+    const QRectF iconR(m_noticeRect.left() + pad, m_noticeRect.top() + (height - iconSize) / 2, iconSize, iconSize);
+    p.drawPixmap(iconR.topLeft(), icon.pixmap(QSize(iconSize, iconSize), dpr));
+    const QIcon close = QIcon::fromTheme(QStringLiteral("dialog-close"));
+    const QRectF closeR(m_noticeRect.right() - pad - iconSize, iconR.top(), iconSize, iconSize);
+    p.drawPixmap(closeR.topLeft(), close.pixmap(QSize(iconSize, iconSize), dpr));
+
+    p.setPen(m_palette.color(QPalette::WindowText));
+    crispText(p, dpr, QRectF(iconR.right() + pad, m_noticeRect.top() + pad, textWidth, height - 2 * pad),
+              Qt::AlignVCenter | Qt::AlignLeft | Qt::TextWordWrap, m_noticeText, px);
 }
 
 void CanvasWindow::paintScene() {
@@ -954,6 +1012,12 @@ bool CanvasWindow::event(QEvent* ev) {
 
 void CanvasWindow::mousePressEvent(QMouseEvent* event) {
     const QPointF pos = event->position();
+    if (!m_noticeText.isEmpty() && m_noticeRect.contains(pos)) {
+        // A click on the notice closes it (like the close button of a KMessageWidget).
+        hideNotice();
+        emit noticeClosed();
+        return;
+    }
     m_pressPos = pos;
     m_lastPos = pos;
     m_dragStarted = false;

@@ -4,6 +4,7 @@
 
 #include <QCheckBox>
 #include <QDrag>
+#include <QLoggingCategory>
 #include <QDragEnterEvent>
 #include <QHBoxLayout>
 #include <QMenu>
@@ -11,6 +12,8 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
+
+Q_DECLARE_LOGGING_CATEGORY(lcDnd)
 
 namespace lumaprint {
 
@@ -31,12 +34,19 @@ QIcon squareIcon(const QImage& img) {
 } // namespace
 
 PoolList::PoolList(Bridge* bridge, QWidget* parent) : QListWidget(parent), m_bridge(bridge) {
+    enableDragAndDrop();
+    setSelectionMode(QAbstractItemView::SingleSelection);
+}
+
+void PoolList::enableDragAndDrop() {
+    // QListView::setViewMode() and setMovement() switch dragging and dropping off again, so this
+    // runs after every change of the view mode.
     setDragEnabled(true);
     setAcceptDrops(true);
+    viewport()->setAcceptDrops(true);
     setDropIndicatorShown(false);
     setDragDropMode(QAbstractItemView::DragDrop);
     setDefaultDropAction(Qt::CopyAction);
-    setSelectionMode(QAbstractItemView::SingleSelection);
 }
 
 QStringList PoolList::mimeTypes() const {
@@ -60,7 +70,9 @@ void PoolList::startDrag(Qt::DropActions supportedActions) {
     auto* drag = new QDrag(this);
     drag->setMimeData(mimeData({item}));
     drag->setPixmap(item->icon().pixmap(64, 64));
-    drag->exec(Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
+    qCDebug(lcDnd) << "pool drag starts" << item->data(kIdRole);
+    const Qt::DropAction result = drag->exec(Qt::CopyAction | Qt::MoveAction, Qt::CopyAction);
+    qCDebug(lcDnd) << "pool drag ended" << result;
 }
 
 void PoolList::dragEnterEvent(QDragEnterEvent* event) {
@@ -155,6 +167,7 @@ void PoolDock::setHorizontal(bool horizontal) {
     m_list->setResizeMode(QListView::Adjust);
     m_list->setMovement(QListView::Static);
     m_list->setGridSize(horizontal ? QSize(kThumb + 48, kThumb + 64) : QSize());
+    m_list->enableDragAndDrop();
     refresh();
 }
 

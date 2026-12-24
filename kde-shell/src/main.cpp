@@ -13,13 +13,60 @@
 #include <QDir>
 #include <QIcon>
 #include <QSurfaceFormat>
+#include <QDropEvent>
+#include <QLoggingCategory>
+#include <QMimeData>
+#include <QMouseEvent>
 #include <QTimer>
+
+Q_LOGGING_CATEGORY(lcDnd, "lumaprint.dnd", QtWarningMsg)
+
+namespace {
+/// Developer aid: logs every drag and drop event and the mouse presses before it
+/// (QT_LOGGING_RULES="lumaprint.dnd.debug=true").
+class DndLogger : public QObject {
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        const auto t = event->type();
+        if (t == QEvent::DragEnter || t == QEvent::DragMove || t == QEvent::Drop) {
+            const auto* de = static_cast<QDropEvent*>(event);
+            if (t != QEvent::DragMove || ++m_moves % 20 == 1) {
+                qCDebug(lcDnd) << t << watched->metaObject()->className() << watched->objectName()
+                               << de->position() << de->mimeData()->formats() << "proposed"
+                               << de->proposedAction();
+            }
+        } else if (t == QEvent::DragLeave) {
+            qCDebug(lcDnd) << t << watched->metaObject()->className() << watched->objectName();
+        } else if (t == QEvent::MouseButtonPress || t == QEvent::MouseButtonRelease) {
+            if (watched->isWidgetType() || watched->inherits("QWindow")) {
+                qCDebug(lcDnd) << t << watched->metaObject()->className() << watched->objectName()
+                               << static_cast<QMouseEvent*>(event)->position();
+            }
+        }
+        return false;
+    }
+
+private:
+    int m_moves = 0;
+};
+} // namespace
 
 int main(int argc, char** argv) {
     // The canvas is a QOpenGLWindow of its own; sharing contexts keeps it working when the
     // window container is re-created (another monitor colour space).
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+    // The canvas is a native window. Without this, Qt makes all its sibling widgets native as
+    // well, the docks included: on Wayland a dock then loses its
+    // surface when it is pulled out, and Qt cannot start the drag that moves it
+    // ("origin window could not be found").
+    QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
     QApplication app(argc, argv);
+    if (lcDnd().isDebugEnabled()) {
+        app.installEventFilter(new DndLogger(&app));
+    }
 
     // LumaPrint's own texts are translated by lumaprint-i18n (T()); the domain only serves the
     // few KDE Frameworks strings (about dialog, standard actions use their own catalogs).

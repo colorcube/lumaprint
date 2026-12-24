@@ -144,3 +144,13 @@ Prüfen ohne Bildschirm: `LUMAPRINT_KDE_DEMO=2` lädt die Demobilder und verteil
 `LUMAPRINT_KDE_SNAPSHOT=<ordner>` schreibt nach vier Sekunden `window.png` und `canvas.png` und
 beendet das Programm (funktioniert mit `QT_QPA_PLATFORM=offscreen`).
 `scripts/kde-syntax-check.sh <datei.cpp>` übersetzt einzelne Dateien mit `-fsyntax-only`.
+Probleme mit Drag & Drop: `QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="lumaprint.dnd.debug=true"`
+protokolliert jedes Drag-Ereignis, jeden Mausklick und jedes Verschieben eines Docks.
+
+Zwei Qt-Details sind unter Wayland wichtig. Die Arbeitsfläche ist ein natives Fenster
+(`QOpenGLWindow` in einem Fenster-Container); die Anwendung setzt
+`Qt::AA_DontCreateNativeWidgetSiblings`, sonst würden auch die Docks nativ und ließen sich nicht
+verschieben (Qt meldet „origin window could not be found“). Widgets lassen sich nicht über die
+Arbeitsfläche legen, deshalb zeichnet die Arbeitsfläche die Meldungen selbst. Außerdem schalten
+`QListView::setViewMode()`/`setMovement()` das Ziehen ab: Pool und Bogenliste schalten es nach
+jedem Wechsel der Ansicht wieder ein.
