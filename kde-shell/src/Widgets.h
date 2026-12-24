@@ -54,6 +54,19 @@ void groupSliderUndo(QSlider* slider, Bridge* bridge);
 /// A bold section caption like Kirigami's FormLayout section headers.
 QLabel* sectionLabel(const QString& text, QWidget* parent = nullptr);
 
+/// A titled section without a frame, as KDE's HIG recommends over group boxes and like the
+/// section headers of the egui docks: a separator line (unless it is the first section), a bold
+/// heading and the body below. Put the section's layout on body(); hiding the section hides
+/// the heading too.
+class Section : public QWidget {
+public:
+    Section(const QString& title, QWidget* parent, bool first = false);
+    QWidget* body() const { return m_body; }
+
+private:
+    QWidget* m_body;
+};
+
 /// Colour swatch button showing `color`; clicking opens QColorDialog and emits colorPicked().
 class ColorButton : public QToolButton {
     Q_OBJECT

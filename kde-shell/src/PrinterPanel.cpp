@@ -9,7 +9,6 @@
 #include <QComboBox>
 #include <QFormLayout>
 #include <QGridLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QJsonArray>
@@ -66,7 +65,6 @@ void fillChoice(QComboBox* combo, const QJsonObject& choice) {
 
 PrinterPanel::PrinterPanel(Bridge* bridge, QWidget* parent) : QWidget(parent), m_bridge(bridge) {
     auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(buildPresets());
     layout->addWidget(buildPrinter());
     layout->addWidget(buildStatus());
@@ -86,8 +84,10 @@ bool PrinterPanel::op(const char* name, const QJsonObject& args) {
 // ------------------------------------------------------------------------ presets
 
 QWidget* PrinterPanel::buildPresets() {
-    auto* box = new QGroupBox(T("Presets"), this);
+    auto* section = new Section(T("Presets"), this, true);
+    QWidget* box = section->body();
     auto* form = new QFormLayout(box);
+    form->setContentsMargins(0, 0, 0, 0);
 
     auto* loadRow = new QHBoxLayout;
     m_presetCombo = makeCombo(box);
@@ -124,7 +124,7 @@ QWidget* PrinterPanel::buildPresets() {
     saveRow->addWidget(m_presetName, 1);
     saveRow->addWidget(m_presetSave);
     form->addRow(T("Save as new:"), saveRow);
-    return box;
+    return section;
 }
 
 void PrinterPanel::savePreset() {
@@ -146,8 +146,10 @@ void PrinterPanel::refreshPresets(const QJsonObject& vm) {
 // ------------------------------------------------------------------------ printer
 
 QWidget* PrinterPanel::buildPrinter() {
-    auto* box = new QGroupBox(T("Printer"), this);
+    auto* section = new Section(T("Printer"), this);
+    QWidget* box = section->body();
     auto* outer = new QVBoxLayout(box);
+    outer->setContentsMargins(0, 0, 0, 0);
     m_printerForm = new QFormLayout;
     outer->addLayout(m_printerForm);
 
@@ -248,7 +250,7 @@ QWidget* PrinterPanel::buildPrinter() {
         m_detailedToggle->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
         m_detailedBox->setVisible(open);
     });
-    return box;
+    return section;
 }
 
 void PrinterPanel::refreshPrinter(const QJsonObject& vm) {
@@ -295,8 +297,10 @@ void PrinterPanel::refreshPrinter(const QJsonObject& vm) {
 // ------------------------------------------------------------------------ status
 
 QWidget* PrinterPanel::buildStatus() {
-    auto* box = new QGroupBox(T("Printer status"), this);
+    auto* section = new Section(T("Printer status"), this);
+    QWidget* box = section->body();
     auto* outer = new QVBoxLayout(box);
+    outer->setContentsMargins(0, 0, 0, 0);
 
     auto* head = new QHBoxLayout;
     m_statusSummary = new QLabel(box);
@@ -322,7 +326,7 @@ QWidget* PrinterPanel::buildStatus() {
     m_inkGrid->setContentsMargins(0, 0, 0, 0);
     m_inkGrid->setColumnStretch(1, 1);
     outer->addWidget(m_inkBox);
-    return box;
+    return section;
 }
 
 void PrinterPanel::refreshStatus(const QJsonObject& vm) {

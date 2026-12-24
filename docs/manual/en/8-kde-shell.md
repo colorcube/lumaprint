@@ -96,8 +96,9 @@ better:
   the egui-only values (theme, UI scale, language) unchanged.
 - **Icons instead of emoji:** labels drop the emoji prefixes of egui; Breeze icons take their
   place.
-- **Docks instead of one settings column:** printer, layout, colour and output are four docks
-  (tabs). Their groups are always open.
+- **Docks instead of one settings column:** printer, sheet layout, colour management, print and
+  export are separate docks (tabs). Their sections are always open; as in KDE's System Settings
+  they are bold headings divided by a line, not framed group boxes.
 - **Crop:** *Crop image…* is a dialog with a preview in which the edges can be dragged, plus
   sliders and spin boxes per edge. The image section of a frame (zoom/offset) is changed on the
   canvas with Shift + drag and Shift + wheel.

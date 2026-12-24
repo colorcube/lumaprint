@@ -11,7 +11,6 @@ class QButtonGroup;
 class QCheckBox;
 class QComboBox;
 class QFormLayout;
-class QGroupBox;
 class QLabel;
 class QRadioButton;
 class QSlider;
@@ -82,7 +81,7 @@ private:
     QString m_browseDir;
 
     // Colour management.
-    QGroupBox* m_cmGroup = nullptr;
+    QWidget* m_cmGroup = nullptr; // body of the colour management section
     QFormLayout* m_form = nullptr;
     QRadioButton* m_viewNormal = nullptr;
     QRadioButton* m_viewAdvanced = nullptr;
@@ -115,7 +114,7 @@ private:
     QCheckBox* m_dithering = nullptr;
 
     // Advanced B&W.
-    QGroupBox* m_abwGroup = nullptr;
+    class Section* m_abwGroup = nullptr;
     QButtonGroup* m_presetGroup = nullptr;
     QStringList m_presetKeys;
     QWidget* m_presetBox = nullptr;

@@ -1,5 +1,7 @@
 #include "Widgets.h"
 
+#include <KSeparator>
+
 #include <QColorDialog>
 #include <QFont>
 #include <QLabel>
@@ -8,6 +10,8 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QSignalBlocker>
+#include <QStyle>
+#include <QVBoxLayout>
 
 namespace lumaprint {
 
@@ -110,6 +114,19 @@ QLabel* sectionLabel(const QString& text, QWidget* parent) {
     f.setBold(true);
     label->setFont(f);
     return label;
+}
+
+Section::Section(const QString& title, QWidget* parent, bool first) : QWidget(parent) {
+    auto* v = new QVBoxLayout(this);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->setSpacing(style()->pixelMetric(QStyle::PM_LayoutVerticalSpacing));
+    if (!first) {
+        v->addSpacing(style()->pixelMetric(QStyle::PM_LayoutVerticalSpacing));
+        v->addWidget(new KSeparator(Qt::Horizontal, this));
+    }
+    v->addWidget(sectionLabel(title, this));
+    m_body = new QWidget(this);
+    v->addWidget(m_body);
 }
 
 ColorButton::ColorButton(QWidget* parent) : QToolButton(parent) {

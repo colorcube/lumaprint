@@ -11,7 +11,6 @@
 #include <QConicalGradient>
 #include <QFileDialog>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QKeyEvent>
@@ -285,12 +284,13 @@ QWidget* ColorPanel::abwSlider(const QString& field, QSlider** slider, QSpinBox*
 
 void ColorPanel::build() {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
 
     // ----- colour management
-    m_cmGroup = new QGroupBox(T("Color management"), this);
+    auto* cmSection = new Section(T("Color management"), this, true);
+    m_cmGroup = cmSection->body();
     m_form = new QFormLayout(m_cmGroup);
-    root->addWidget(m_cmGroup);
+    m_form->setContentsMargins(0, 0, 0, 0);
+    root->addWidget(cmSection);
 
     auto* viewRow = new QWidget(m_cmGroup);
     auto* viewLayout = new QHBoxLayout(viewRow);
@@ -441,8 +441,9 @@ void ColorPanel::build() {
     m_form->addRow(T("Dithering:"), m_dithering);
 
     // ----- Advanced B&W
-    m_abwGroup = new QGroupBox(T("Black & white (Advanced B&W)"), this);
-    auto* abwForm = new QFormLayout(m_abwGroup);
+    m_abwGroup = new Section(T("Black & white (Advanced B&W)"), this);
+    auto* abwForm = new QFormLayout(m_abwGroup->body());
+    abwForm->setContentsMargins(0, 0, 0, 0);
     root->addWidget(m_abwGroup);
 
     m_presetBox = new QWidget(m_abwGroup);
@@ -517,9 +518,11 @@ void ColorPanel::build() {
     abwForm->addRow(T("Highlight point shift:"), m_highlightShift);
 
     // ----- soft proof
-    auto* spGroup = new QGroupBox(T("Soft proof"), this);
+    auto* spSection = new Section(T("Soft proof"), this);
+    QWidget* spGroup = spSection->body();
     auto* spForm = new QFormLayout(spGroup);
-    root->addWidget(spGroup);
+    spForm->setContentsMargins(0, 0, 0, 0);
+    root->addWidget(spSection);
     m_spEnabled = new QCheckBox(T("Soft proof"), spGroup);
     m_spPaperWhite = new QCheckBox(T("Simulate paper white"), spGroup);
     m_spLight = new QComboBox(spGroup);
