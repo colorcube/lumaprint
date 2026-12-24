@@ -51,6 +51,7 @@ protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
+    bool event(QEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
 
 private:
@@ -96,6 +97,7 @@ private:
     QWidget* m_central = nullptr;
     QString m_noticeText; // shown again when the canvas is re-created
     bool m_noticeError = false;
+    class QTimer* m_dragLeaveDelay = nullptr;
     QTimer m_noticeTimer;
     QString m_surfaceMode;
 

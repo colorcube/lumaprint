@@ -43,7 +43,7 @@ immer den aktiven Farbraum (*Arbeitsfläche: …*).
 | egui | KDE-Oberfläche |
 |---|---|
 | Dock Bilder-Pool | Dock **Bilder-Pool** (Liste oder Symbolraster, je nach Andockposition) |
-| Bogenliste | Dock **Bogenliste** (links oder rechts in Spalten umbrechend, oben oder unten eine Reihe zum Scrollen) |
+| Bogenliste | Dock **Bogenliste** (links oder rechts in Spalten umbrechend, oben oder unten eine Reihe zum Scrollen, deren Karten mit der Dockhöhe wachsen) |
 | Einstellungsspalte, Abschnitte 1–4 | Docks **Drucker**, **Bogen-Layout**, **Farbmanagement**, **Drucken & Exportieren** als Reiter am rechten Rand |
 | Bildleiste über dem Bogen | Menü **Bild** und **Bild-Werkzeugleiste** |
 | Hinweise über der Arbeitsfläche | Meldungsleiste, die über dem oberen Rand der Arbeitsfläche schwebt (der Bogen verschiebt sich nicht) |
@@ -154,3 +154,13 @@ verschieben (Qt meldet „origin window could not be found“). Widgets lassen s
 Arbeitsfläche legen, deshalb zeichnet die Arbeitsfläche die Meldungen selbst. Außerdem schalten
 `QListView::setViewMode()`/`setMovement()` das Ziehen ab: Pool und Bogenliste schalten es nach
 jedem Wechsel der Ansicht wieder ein.
+
+Das Verschieben eines Docks ist unter Wayland ein Plattform-Drag. Über der Arbeitsfläche kommen
+seine Ereignisse beim Fenster der Arbeitsfläche an, das sie ans Hauptfenster weiterleitet:
+zuerst ein `DragEnter` (Qt stellt `DragMove` und `Drop` nur dem Widget zu, das das Enter
+angenommen hat), dann die Bewegungen. Beim Wechsel zwischen Arbeitsfläche und Hauptfenster
+kommt ein Leave und gleich danach ein Enter; das Hauptfenster hält ein Leave 80 ms zurück,
+damit sich die Andocklücke nicht schließt und wieder öffnet, und Docks gleiten nicht
+(`AnimatedDocks` aus), weil eine gleitende Lücke die Kante der Arbeitsfläche laufend unter dem
+Zeiger verschiebt. Ein abgekoppelt wiederhergestelltes Dock wird nach dem Erscheinen des
+Hauptfensters noch einmal gezeigt, sonst bliebe es unter Wayland unsichtbar.

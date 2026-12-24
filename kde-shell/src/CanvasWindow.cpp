@@ -17,6 +17,7 @@
 #include <QOpenGLContext>
 #include <QPainter>
 #include <QPainterPath>
+#include <QScopedValueRollback>
 #include <QStyleHints>
 #include <QSurfaceFormat>
 #include <QWheelEvent>
@@ -30,6 +31,7 @@
 #endif
 
 Q_LOGGING_CATEGORY(lcCanvas, "lumaprint.canvas", QtWarningMsg)
+Q_DECLARE_LOGGING_CATEGORY(lcDnd)
 
 namespace lumaprint {
 
@@ -892,9 +894,11 @@ bool CanvasWindow::forwardDrag(QEvent* ev) {
     // The canvas is a native window: drags over it never reach the main window on their own.
     // Moving a dock (Qt uses a platform drag for that on Wayland) needs those events to show
     // and choose the drop area below or beside the canvas.
-    if (!m_dragFallback) {
+    if (!m_dragFallback || m_forwardingDrag) {
+        ev->ignore();
         return false;
     }
+    const QScopedValueRollback guard(m_forwardingDrag, true);
     if (ev->type() == QEvent::DragLeave) {
         QDragLeaveEvent leave;
         QCoreApplication::sendEvent(m_dragFallback, &leave);
@@ -907,6 +911,19 @@ bool CanvasWindow::forwardDrag(QEvent* ev) {
         QCoreApplication::sendEvent(m_dragFallback, &drop);
         de->setAccepted(drop.isAccepted());
         return true;
+    }
+    if (ev->type() == QEvent::DragEnter) {
+        // QApplication delivers DragMove and Drop only to the widget that accepted DragEnter
+        // (QDragManager's current target), so the main window must see the enter first.
+        QDragEnterEvent enter(pos, de->possibleActions(), de->mimeData(), de->buttons(),
+                              de->modifiers());
+        enter.setAccepted(false);
+        QCoreApplication::sendEvent(m_dragFallback, &enter);
+        qCDebug(lcDnd) << "canvas forwards enter, accepted" << enter.isAccepted();
+        if (!enter.isAccepted()) {
+            de->ignore();
+            return true;
+        }
     }
     QDragMoveEvent move(pos, de->possibleActions(), de->mimeData(), de->buttons(), de->modifiers());
     move.setAccepted(false);
@@ -922,11 +939,13 @@ bool CanvasWindow::forwardDrag(QEvent* ev) {
     return true;
 }
 
-bool CanvasWindow::handleDragEvent(QEvent* ev) {
+bool CanvasWindow::handleDragEvent(QEvent* ev, bool forward) {
     if (ev->type() == QEvent::DragLeave) {
         setDropHover(QString(), QPointF());
-        forwardDrag(ev);
-        return true;
+        if (forward) {
+            forwardDrag(ev);
+        }
+        return forward;
     }
     auto* de = static_cast<QDropEvent*>(ev);
     const QPointF pos = de->position();
@@ -944,8 +963,11 @@ bool CanvasWindow::handleDragEvent(QEvent* ev) {
         srcSlot = ps.value(QStringLiteral("slot_index")).toInt(-1);
     } else if (!files.isEmpty()) {
         kind = QStringLiteral("files");
-    } else {
+    } else if (forward) {
         return forwardDrag(ev);
+    } else {
+        ev->ignore();
+        return false;
     }
     const auto sp = sheetPointAt(pos);
     const bool onAdd = isOnAddCard(pos);

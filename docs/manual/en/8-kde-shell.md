@@ -43,7 +43,7 @@ renders the preview for sRGB. The status bar always shows the active space (*Can
 | egui | KDE shell |
 |---|---|
 | Image pool dock | **Image pool** dock (list or icon grid, depending on where it is docked) |
-| Sheet list | **Sheet list** dock (cards wrap into columns on the left or right, one scrolling row at the top or bottom) |
+| Sheet list | **Sheet list** dock (cards wrap into columns on the left or right, one scrolling row at the top or bottom whose cards grow with the dock height) |
 | Settings column, sections 1–4 | Docks **Printer**, **Sheet layout**, **Color management**, **Print & export**, as tabs on the right edge |
 | Image strip above the sheet | **Image** menu and **Image toolbar** |
 | Notices over the canvas | message bar floating over the top of the canvas (it does not move the sheet) |
@@ -147,3 +147,12 @@ would become native too and could not be moved (Qt reports "origin window could 
 found"). Widgets cannot be stacked above the canvas, so notices are drawn by the canvas itself.
 And `QListView::setViewMode()`/`setMovement()` switch dragging off: the pool and the sheet list
 enable it again after every change of their view mode.
+
+Moving a dock is a platform drag on Wayland. Over the canvas its events reach the canvas
+window, which forwards them to the main window: first a `DragEnter` (Qt delivers `DragMove`
+and `Drop` only to the widget that accepted the enter), then the moves. Passing between the
+canvas and the main window sends a leave followed by an enter; the main window holds a leave
+back for 80 ms so the drop gap does not close and reopen, and docks do not slide
+(`AnimatedDocks` off) because a sliding gap keeps moving the canvas edge under the pointer.
+A dock restored as floating is shown again once the main window is up, otherwise it stays
+invisible on Wayland.

@@ -5,6 +5,7 @@
 
 #include "Bridge.h"
 
+#include <QImage>
 #include <QListWidget>
 #include <QTimer>
 
@@ -28,10 +29,17 @@ protected:
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void changeEvent(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     void refresh();
     void rebuildThumbnails();
+    /// Card size: fixed in a column, following the dock height in a row.
+    void applyCardSize(QSize size);
+    QSize cardForHeight() const;
+    int reservedHeight(bool scrollBar) const;
+    int captionLines() const;
+    void applyIcons();
     int pageAt(const QPoint& pos, bool* onAddCard = nullptr) const;
 
     Bridge* m_bridge;
@@ -39,6 +47,9 @@ private:
     QVector<QIcon> m_thumbs;
     QTimer m_thumbTimer;
     bool m_horizontal = false;
+    QSize m_card{120, 120};
+    QVector<QImage> m_sources; // rendered sheet thumbnails, m_sourcePx on the long side
+    int m_sourcePx = 0;
 };
 
 } // namespace lumaprint

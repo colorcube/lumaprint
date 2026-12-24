@@ -70,7 +70,9 @@ public:
 
     /// Drag events over the canvas (also forwarded from its window container). Drags that are
     /// not LumaPrint payloads or files, such as a dock being moved, go on to `fallback`.
-    bool handleDragEvent(QEvent* ev);
+    // forward: hand drags this canvas cannot use (moving a dock) to the main window. Off for
+    // events Qt already delivered to a widget: those reach the main window by propagation.
+    bool handleDragEvent(QEvent* ev, bool forward = true);
     void setDragFallback(class QWidget* fallback) { m_dragFallback = fallback; }
 
     /// A notice floating over the top of the canvas, drawn like a KMessageWidget (`accent`:
@@ -123,6 +125,7 @@ private:
     QColor m_noticeAccent;
     QRectF m_noticeRect;
     class QWidget* m_dragFallback = nullptr;
+    bool m_forwardingDrag = false;
 
     struct SheetTexture {
         GLuint tex = 0;

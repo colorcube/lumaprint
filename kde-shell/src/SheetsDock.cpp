@@ -9,35 +9,47 @@
 #include <QPainter>
 #include <QStyle>
 
+#include <algorithm>
+#include <cmath>
+
 namespace lumaprint {
 
 namespace {
 const int kPageRole = Qt::UserRole + 1;
 constexpr int kAddCard = -1;
-constexpr int kThumb = 120;
+constexpr int kThumb = 120;    // card size docked left or right
+constexpr int kThumbMin = 56;  // smallest card in a row (dock at the top or bottom)
+constexpr int kThumbMax = 360;
 
-QIcon cardIcon(const QImage& img) {
-    QPixmap pm(kThumb, kThumb);
+/// A sheet card of `size` (logical px) with the sheet thumbnail centred and a soft shadow.
+QIcon cardIcon(const QImage& img, QSize size, qreal dpr) {
+    QPixmap pm(size * dpr);
+    pm.setDevicePixelRatio(dpr);
     pm.fill(Qt::transparent);
     QPainter p(&pm);
     if (!img.isNull()) {
-        const QImage scaled = img.scaled(kThumb - 8, kThumb - 8, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        const QPoint at((kThumb - scaled.width()) / 2, (kThumb - scaled.height()) / 2);
-        p.fillRect(QRect(at + QPoint(2, 3), scaled.size()), QColor(0, 0, 0, 60));
+        const QSize inner = (QSizeF(size - QSize(4, 5)) * dpr).toSize();
+        QImage scaled = img.scaled(inner, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        scaled.setDevicePixelRatio(dpr);
+        const QSizeF logical = QSizeF(scaled.size()) / dpr;
+        const QPointF at((size.width() - logical.width()) / 2 - 1, (size.height() - logical.height()) / 2 - 1);
+        p.fillRect(QRectF(at + QPointF(2, 3), logical), QColor(0, 0, 0, 60));
         p.drawImage(at, scaled);
     }
     return QIcon(pm);
 }
 
 /// The "new sheet" card: a dashed blank sheet with a small plus (same size as a sheet card).
-QIcon addCardIcon(const QPalette& pal) {
+QIcon addCardIcon(const QPalette& pal, QSize size) {
     const qreal dpr = 2.0;
-    QPixmap pm(QSize(kThumb, kThumb) * dpr);
+    QPixmap pm(size * dpr);
     pm.setDevicePixelRatio(dpr);
     pm.fill(Qt::transparent);
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
-    const QRectF sheet(kThumb * 0.5 - 30, kThumb * 0.5 - 40, 60, 80);
+    const qreal k = std::min(size.width(), size.height()) / qreal(kThumb);
+    const QPointF c(size.width() * 0.5, size.height() * 0.5);
+    const QRectF sheet(c.x() - 30 * k, c.y() - 40 * k, 60 * k, 80 * k);
     QPen pen(pal.color(QPalette::Mid), 1.5, Qt::DashLine);
     p.setPen(pen);
     p.setBrush(Qt::NoBrush);
@@ -50,7 +62,7 @@ QIcon addCardIcon(const QPalette& pal) {
 
 SheetsDock::SheetsDock(Bridge* bridge, QWidget* parent) : QListWidget(parent), m_bridge(bridge) {
     setViewMode(QListView::IconMode);
-    setIconSize(QSize(kThumb, kThumb));
+    setIconSize(m_card);
     setMovement(QListView::Static);
     setResizeMode(QListView::Adjust);
     setUniformItemSizes(true);
@@ -103,16 +115,80 @@ void SheetsDock::setHorizontal(bool horizontal) {
     setFlow(QListView::LeftToRight);
     setWrapping(!horizontal);
     setHorizontalScrollBarPolicy(horizontal ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
-    const int text = fontMetrics().lineSpacing() * 2;
-    setGridSize(QSize(kThumb + 24, kThumb + text + 12));
+    // In a row the caption keeps to one line (elided), so the cards can use the height.
+    setWordWrap(!horizontal);
+    setTextElideMode(Qt::ElideRight);
+    applyCardSize(horizontal ? cardForHeight() : QSize(kThumb, kThumb));
     // QListView::setFlow()/setMovement() may switch dragging and dropping off.
     setDragEnabled(true);
     setAcceptDrops(true);
     viewport()->setAcceptDrops(true);
     setDragDropMode(QAbstractItemView::DragDrop);
-    setMinimumHeight(horizontal ? gridSize().height() + 2 * frameWidth() +
-                                      style()->pixelMetric(QStyle::PM_ScrollBarExtent) + 4
-                                : 0);
+    setMinimumHeight(horizontal ? kThumbMin + reservedHeight(true) : 0);
+}
+
+int SheetsDock::captionLines() const {
+    return m_horizontal ? 1 : 2;
+}
+
+int SheetsDock::reservedHeight(bool scrollBar) const {
+    // Caption, grid padding and frame, plus the horizontal scrollbar when the row overflows.
+    return fontMetrics().lineSpacing() * captionLines() + 10 + 2 * frameWidth() +
+           (scrollBar ? style()->pixelMetric(QStyle::PM_ScrollBarExtent) : 0);
+}
+
+QSize SheetsDock::cardForHeight() const {
+    // As wide as the widest sheet needs (landscape sheets get wide cards, portrait ones narrow).
+    double aspect = 0.0;
+    for (const QImage& img : m_sources) {
+        if (!img.isNull() && img.height() > 0) {
+            aspect = std::max(aspect, double(img.width()) / img.height());
+        }
+    }
+    if (aspect <= 0.0) {
+        aspect = 1.0;
+    }
+    aspect = std::clamp(aspect, 0.5, 2.0);
+    // Decided from the widget size alone (not from whether the scrollbar is shown right now),
+    // so the size cannot flip back and forth: first without a scrollbar; if the row then does
+    // not fit the width, with one.
+    const auto cardFor = [&](bool scrollBar) {
+        const int h = std::clamp(height() - reservedHeight(scrollBar), kThumbMin, kThumbMax);
+        return QSize(int(std::lround(h * aspect)), h);
+    };
+    const QSize plain = cardFor(false);
+    const int rowWidth = std::max(count(), 1) * (plain.width() + 16);
+    return rowWidth <= width() - 2 * frameWidth() ? plain : cardFor(true);
+}
+
+void SheetsDock::applyCardSize(QSize size) {
+    const bool changed = size != m_card;
+    m_card = size;
+    setIconSize(size);
+    setGridSize(QSize(size.width() + 16, size.height() + fontMetrics().lineSpacing() * captionLines() + 8));
+    if (!changed) {
+        return;
+    }
+    if (count() > 0 && item(count() - 1)->data(kPageRole).toInt() == kAddCard) {
+        item(count() - 1)->setIcon(addCardIcon(palette(), m_card));
+    }
+    // Scale what we have right away; render sharper thumbnails afterwards if the cards grew.
+    applyIcons();
+    const qreal dpr = std::max<qreal>(devicePixelRatioF(), 1.0);
+    const int needed = int(std::max(size.width(), size.height()) * dpr);
+    if (needed > m_sourcePx) {
+        m_thumbTimer.start();
+    }
+}
+
+void SheetsDock::resizeEvent(QResizeEvent* event) {
+    QListWidget::resizeEvent(event);
+    if (m_horizontal) {
+        const QSize size = cardForHeight();
+        if (std::abs(size.height() - m_card.height()) >= 2 || std::abs(size.width() - m_card.width()) >= 2) {
+            applyCardSize(size);
+        }
+    }
 }
 
 void SheetsDock::fillPageMenu(QMenu* menu, Bridge* bridge, int page) {
@@ -174,11 +250,15 @@ void SheetsDock::refresh() {
             item->setData(kPageRole, i);
             item->setTextAlignment(Qt::AlignHCenter | Qt::AlignTop);
         }
-        auto* add = new QListWidgetItem(addCardIcon(palette()), T("New sheet"), this);
+        auto* add = new QListWidgetItem(addCardIcon(palette(), m_card), T("New sheet"), this);
         add->setData(kPageRole, kAddCard);
         add->setTextAlignment(Qt::AlignHCenter | Qt::AlignTop);
         add->setToolTip(T("Add an empty sheet (or drag an image from the pool here)"));
         add->setFlags(add->flags() & ~Qt::ItemIsDragEnabled);
+        if (m_horizontal) {
+            // More or fewer cards may need the scrollbar now (or no longer).
+            applyCardSize(cardForHeight());
+        }
     }
     for (const QJsonValue& v : pages) {
         const QJsonObject pg = v.toObject();
@@ -205,9 +285,28 @@ void SheetsDock::refresh() {
 
 void SheetsDock::rebuildThumbnails() {
     const int count = m_bridge->queryObject("state").value(QStringLiteral("page_count")).toInt();
-    m_thumbs.clear();
+    const qreal dpr = std::max<qreal>(devicePixelRatioF(), 1.0);
+    // Rendered a bit larger than the cards, so growing the dock a little stays sharp at once.
+    m_sourcePx = int(std::max(m_card.width(), m_card.height()) * dpr * 1.25);
+    m_sources.clear();
     for (int i = 0; i < count; ++i) {
-        m_thumbs.append(cardIcon(m_bridge->sheetThumbnail(i, kThumb * 2)));
+        m_sources.append(m_bridge->sheetThumbnail(i, m_sourcePx));
+    }
+    if (m_horizontal) {
+        const QSize size = cardForHeight();
+        if (size != m_card) {
+            applyCardSize(size);
+            return;
+        }
+    }
+    applyIcons();
+}
+
+void SheetsDock::applyIcons() {
+    const qreal dpr = std::max<qreal>(devicePixelRatioF(), 1.0);
+    m_thumbs.clear();
+    for (const QImage& img : std::as_const(m_sources)) {
+        m_thumbs.append(cardIcon(img, m_card, dpr));
     }
     for (int row = 0; row < this->count(); ++row) {
         QListWidgetItem* it = item(row);
@@ -223,7 +322,7 @@ void SheetsDock::changeEvent(QEvent* event) {
     if (event->type() == QEvent::PaletteChange && count() > 0) {
         QListWidgetItem* add = item(count() - 1);
         if (add->data(kPageRole).toInt() == kAddCard) {
-            add->setIcon(addCardIcon(palette()));
+            add->setIcon(addCardIcon(palette(), m_card));
         }
     }
 }

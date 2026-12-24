@@ -34,6 +34,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDockWidget>
+#include <QTimer>
 #include <QLoggingCategory>
 #include <QDrag>
 #include <QDragEnterEvent>
@@ -181,6 +182,28 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
     createCanvas();
 
     setupGUI(QSize(1440, 900), Default, QStringLiteral("lumaprint-kdeui.rc"));
+    // Docks jump into place instead of sliding: while a dock is dragged over the canvas, a
+    // sliding gap keeps changing which surface (canvas or main window) is under the pointer.
+    setDockOptions(dockOptions() & ~QMainWindow::AnimatedDocks);
+    m_dragLeaveDelay = new QTimer(this);
+    m_dragLeaveDelay->setSingleShot(true);
+    m_dragLeaveDelay->setInterval(80);
+    connect(m_dragLeaveDelay, &QTimer::timeout, this, [this] {
+        QDragLeaveEvent leave;
+        KXmlGuiWindow::event(&leave);
+    });
+
+    // A dock saved as floating is restored before the main window is mapped. On Wayland its
+    // window then never appears although Qt counts it as visible; showing it again once the
+    // main window is up brings it back.
+    QTimer::singleShot(0, this, [this] {
+        for (QDockWidget* dock : findChildren<QDockWidget*>()) {
+            if (dock->isFloating() && dock->isVisible()) {
+                dock->hide();
+                dock->show();
+            }
+        }
+    });
     // Titles of our own menus and toolbars (the .rc file is not translated).
     if (auto* m = qobject_cast<QMenu*>(guiFactory()->container(QStringLiteral("sheet"), this))) {
         m->setTitle(T("Sheet"));
@@ -1119,7 +1142,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         case QEvent::DragMove:
         case QEvent::DragLeave:
         case QEvent::Drop:
-            return m_canvas->handleDragEvent(event);
+            return m_canvas->handleDragEvent(event, false);
         default:
             break;
         }
@@ -1128,6 +1151,32 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event) {
         m_canvas->setUiPalette(QApplication::palette());
     }
     return KXmlGuiWindow::eventFilter(watched, event);
+}
+
+bool MainWindow::event(QEvent* event) {
+    // On Wayland a dragged dock reaches this window through two surfaces: its own and the
+    // canvas (forwarded by CanvasWindow). Passing from one to the other sends a leave followed
+    // by an enter; QMainWindow takes the leave as "dragged away" and closes the drop gap, which
+    // moves the canvas edge under the pointer again and makes the gap flicker. A leave is
+    // therefore only passed on when no drag event follows shortly.
+    switch (event->type()) {
+    case QEvent::DragLeave:
+        if (m_dragLeaveDelay) {
+            m_dragLeaveDelay->start();
+            return true;
+        }
+        break;
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::Drop:
+        if (m_dragLeaveDelay) {
+            m_dragLeaveDelay->stop();
+        }
+        break;
+    default:
+        break;
+    }
+    return KXmlGuiWindow::event(event);
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
