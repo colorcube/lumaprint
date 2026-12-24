@@ -1,5 +1,7 @@
 #include "MainWindow.h"
 
+#include "ImageIcons.h"
+
 #include "CanvasWindow.h"
 #include "ColorPanel.h"
 #include "CropDialog.h"
@@ -494,18 +496,22 @@ void MainWindow::setupActions() {
     auto imageAct = [this, ac](const char* name, const QString& text, const char* icon, auto handler) {
         QAction* a = ac->addAction(QString::fromLatin1(name), this, handler);
         a->setText(text);
-        a->setIcon(QIcon::fromTheme(QString::fromLatin1(icon)));
+        if (icon) {
+            a->setIcon(QIcon::fromTheme(QString::fromLatin1(icon)));
+        }
         m_imageActions.append(a);
         return a;
     };
     auto* fitGroup = new QActionGroup(this);
-    m_fit = imageAct("image_fit", T("Fit image"), "zoom-fit-best", [this] {
+    m_fit = imageAct("image_fit", T("Fit image"), nullptr, [this] {
         imageAction("SetImageFit", QJsonObject{{QStringLiteral("fill"), false}}, true);
     });
     m_fit->setToolTip(T("Fit image (entire image visible in the slot, default)"));
-    m_fill = imageAct("image_fill", T("Fill area"), "zoom-fit-page", [this] {
+    m_fill = imageAct("image_fill", T("Fill area"), nullptr, [this] {
         imageAction("SetImageFit", QJsonObject{{QStringLiteral("fill"), true}}, true);
     });
+    m_fit->setIcon(imageActionIcon(ImageIconKind::Fit));
+    m_fill->setIcon(imageActionIcon(ImageIconKind::Fill));
     m_fill->setToolTip(T("Fill area (fill the slot completely)"));
     for (QAction* a : {m_fit, m_fill}) {
         a->setCheckable(true);
@@ -558,7 +564,7 @@ void MainWindow::setupActions() {
     imageAct("image_flip_v", T("Flip vertically"), "object-flip-vertical", [this] {
         imageAction("FlipImage", QJsonObject{{QStringLiteral("horizontal"), false}});
     });
-    m_removeFromSlot = imageAct("image_remove", T("Remove image from this slot"), "edit-image-remove", [this] {
+    m_removeFromSlot = imageAct("image_remove", T("Remove image from this slot"), nullptr, [this] {
         if (m_state.value(QStringLiteral("slot_selected")).toBool()) {
             m_bridge->exec("AssignImageToPageSlot",
                            QJsonObject{{QStringLiteral("page_index"), m_state.value(QStringLiteral("active_page"))},
@@ -566,6 +572,7 @@ void MainWindow::setupActions() {
                                        {QStringLiteral("image_id"), QJsonValue()}});
         }
     });
+    m_removeFromSlot->setIcon(imageActionIcon(ImageIconKind::RemoveFromSlot));
     m_removeFromSlot->setToolTip(T("Remove image from this slot (stays in the pool)"));
 
     // Toolbar buttons with text only for the main file actions (KDE "text beside icons").
