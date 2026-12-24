@@ -15,6 +15,7 @@ Practical user documentation and Fine-Art printing workflow guides:
 * **[5. Color Management, Soft Proof & Advanced B&W](manual/en/5-color-management-and-abw.md):** `Normal` vs. `Advanced` color controls, live soft proofing with paper-white simulation and gamut warning, and the interactive 2D Advanced B&W tone wheel.
 * **[6. Fundamentals: Color Spaces & ICC Profiles Explained](manual/en/6-color-spaces-explained.md):** Working color spaces (`sRGB`, `Adobe RGB`, `Display P3`, `ProPhoto RGB`), printer color management vs. host ICC profiles, and how third-party paper profiles build on base media settings.
 * **[7. Pro Features, 16-Bit Export & IPP Ink Levels](manual/en/7-pro-features-and-ipp.md):** Multi-image gang sheets with auto-nesting, 1:1 test strips, adaptive output sharpening, mat signature captions, and generic IPP ink level monitoring.
+* **[8. KDE Plasma Shell](manual/en/8-kde-shell.md):** The native KDE / Qt interface `lumaprint-kde`: local installation, the colour-managed canvas next to the sRGB window, menus, and the differences from the egui interface.
 
 ### Building HTML Manuals with Zensical
 

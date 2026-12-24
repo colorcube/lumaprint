@@ -43,3 +43,4 @@ Angelehnt an den Workflow von *Epson Print Layout* sowie *Qimage / Mirage*, schl
 5. [**Farbmanagement, Softproof & Advanced B&W**](5-farbmanagement-softproof-und-abw.md) — ICC-Papierprofile, Rendering Intents, Live-Softproof, Wayland Wide-Gamut und Advanced B&W Photo (`ABW`).
 6. [**Grundlagen: Farbräume & ICC-Profile erklärt**](6-farbraeume-und-profile-erklaert.md) — Hintergrundwissen zu `sRGB` vs. `Adobe RGB` vs. `ProPhoto RGB`, Drucker-LUTs vs. ICC-Profile und Basis-Medientypen.
 7. [**Profi-Funktionen, 16-Bit-Export & IPP-Tintenstand**](7-pro-funktionen-und-ipp.md) — Sammelbogen Auto-Nesting, 1:1-Probestreifen, Ausgabe-Nachschärfung, 16-Bit-TIFF/PNG-Bogenexport und IPP-Tintenstandsanzeige.
+8. [**KDE-Plasma-Oberfläche**](8-kde-oberflaeche.md) — Die native KDE-/Qt-Oberfläche `lumaprint-kde` und ihre Unterschiede zur egui-Oberfläche.

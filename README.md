@@ -61,6 +61,11 @@ cargo run --release -p lumaprint
 ./bin/install-desktop --uninstall  # removes the installed files
 ```
 
+**Native KDE Plasma interface (`lumaprint-kde`, optional):** the same studio as a Qt 6 / KDE
+Frameworks 6 application with KDE menus, docks and colour schemes. Build and install it for the
+current user with `scripts/install-kde-local.sh` (needs CMake, Qt 6.6+ and the KF6 development
+packages); see [manual chapter 8](docs/manual/en/8-kde-shell.md).
+
 ### 3. Your First Fine-Art Print in 4 Steps
 
 *(The UI defaults to English and automatically switches to German on German systems; switchable anytime under **Settings → Language**.)*
@@ -183,7 +188,9 @@ LumaPrint enforces a strict, dependency-acyclic layered architecture where the c
 | **L4** | [`crates/cups`](crates/cups) | CUPS queue discovery, PPD parser, custom media loader, reachability verifier, and `lp` spooler |
 | **L4** | [`crates/ipp`](crates/ipp) | Generic IPP (`RFC 8011`) client for live printer status and ink/toner levels |
 | **L5** | [`crates/engine`](crates/engine) | Stateful `Session`, undo/redo history, command execution (`EngineCommand`), and media constraint solver |
+| **L6** | [`crates/shell`](crates/shell) | Toolkit-independent shell logic shared by the egui and KDE interfaces (selection, canvas interaction, drop rules, panel view models) |
 | **L6** | [`crates/ui-egui`](crates/ui-egui) | Hardware-accelerated `egui`/`eframe` desktop studio with Wayland color management (`wp_color_manager_v1`) |
+| **L6** | [`crates/ffi`](crates/ffi) + [`kde-shell`](kde-shell) | C ABI of the core and the native KDE Plasma / Qt 6 interface `lumaprint-kde` (built with CMake) |
 | **App** | [`apps/lumaprint`](apps/lumaprint) | Desktop GUI binary |
 | **App** | [`apps/lumaprint-cli`](apps/lumaprint-cli) | Headless CLI binary for batch rendering, scripting, and CI testing |
 

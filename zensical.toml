@@ -17,6 +17,7 @@ nav = [
   { "5. Color Management, Soft Proof & ABW" = "5-color-management-and-abw.md" },
   { "6. Color Spaces & ICC Profiles" = "6-color-spaces-explained.md" },
   { "7. Pro Features, Export & IPP" = "7-pro-features-and-ipp.md" },
+  { "8. KDE Plasma Shell" = "8-kde-shell.md" },
 ]
 
 extra_css = ["stylesheets/extra.css"]

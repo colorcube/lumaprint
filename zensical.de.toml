@@ -17,6 +17,7 @@ nav = [
   { "5. Farbmanagement, Softproof & ABW" = "5-farbmanagement-softproof-und-abw.md" },
   { "6. Farbräume & ICC-Profile erklärt" = "6-farbraeume-und-profile-erklaert.md" },
   { "7. Profi-Funktionen, Export & IPP" = "7-pro-funktionen-und-ipp.md" },
+  { "8. KDE-Plasma-Oberfläche" = "8-kde-oberflaeche.md" },
 ]
 
 extra_css = ["stylesheets/extra.css"]

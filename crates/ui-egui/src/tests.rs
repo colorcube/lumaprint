@@ -1,6 +1,8 @@
 use super::*;
 use crate::canvas::slots::compute_shift_crop_drag;
-use crate::menu::{ONLINE_MANUAL_URL_DE, ONLINE_MANUAL_URL_EN, resolve_user_guide_target_in_roots};
+use lumaprint_shell::guide::{
+    ONLINE_MANUAL_URL_DE, ONLINE_MANUAL_URL_EN, resolve_user_guide_target_in_roots,
+};
 use lumaprint_ui_kit::DockDropTarget;
 
 #[test]

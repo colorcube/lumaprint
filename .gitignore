@@ -6,3 +6,5 @@
 *.tiff
 *.swp
 .DS_Store
+/build-kde/
+/build-kde-release/

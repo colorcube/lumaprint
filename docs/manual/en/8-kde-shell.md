@@ -1,0 +1,137 @@
+# 8. KDE Plasma Shell (`lumaprint-kde`)
+
+Besides the egui application, LumaPrint has a second, **native KDE Plasma / Qt Widgets** user
+interface: `lumaprint-kde`. Both run the same Rust core: layout, colour management, soft
+proof, rendering, printing and export behave identically, because every action goes through
+the same engine commands. Only the window around it differs. Menus, toolbars, dialogs,
+shortcuts and colour schemes follow the KDE conventions.
+
+!!! note "Status"
+    The KDE shell is new. It is built and installed locally with a script; there is no
+    distribution package for it yet.
+
+## Installation (local)
+
+```bash
+scripts/install-kde-local.sh          # Release build, installs to ~/.local
+scripts/uninstall-kde-local.sh        # removes it again (settings are kept)
+```
+
+The script needs CMake, a C++20 compiler, Qt 6.6+ and the KDE Frameworks 6 development
+packages (XmlGui, ConfigWidgets, ColorScheme, CoreAddons, I18n, WidgetsAddons), plus lcms2,
+wayland-client and the Rust toolchain. Afterwards *LumaPrint (KDE)* appears in the
+application menu. Images or folders passed on the command line (`lumaprint-kde *.tif`) go
+straight into the image pool.
+
+## Two colour contexts
+
+As in LumaView, the window has two colour contexts:
+
+- **Window and panels** are ordinary sRGB widgets and follow the KDE colour scheme.
+- **The sheet canvas** is a surface of its own (OpenGL, 10 bit per channel) that tells KWin
+  its colour space through `wp_color_manager_v1`: *Display P3*, *Adobe RGB (1998)* or *sRGB*.
+  The sheet preview is rendered in 16 bit, already converted into that space, and uploaded as a
+  16-bit texture. KWin then maps it to the monitor profile.
+
+The colour space follows *Settings → Monitor color management (Wayland / KWin)*. *Automatic*
+uses the space that the Wayland probe recommends for the monitor (BT.2020 monitors get Display
+P3). If the compositor does not apply the requested space, the canvas falls back to sRGB and
+renders the preview for sRGB. The status bar always shows the active space (*Canvas: …*).
+
+## Window layout
+
+| egui | KDE shell |
+|---|---|
+| Image pool dock | **Image pool** dock (list or icon grid, depending on where it is docked) |
+| Sheet list | **Sheet list** dock |
+| Settings column, sections 1–4 | Docks **Printer**, **Sheet layout**, **Color management**, **Print & export**, as tabs on the right edge |
+| Image strip above the sheet | **Image** menu and **Image toolbar** |
+| Notices over the canvas | message bar above the canvas |
+| Layout warning above the sheet | status bar (red: blocks printing, orange: hint) |
+
+Every dock can be moved, floated, closed and reopened (*View → Panels*); KDE remembers the
+arrangement, the window size and the toolbars. Toolbars and shortcuts can be changed under
+*Settings → Configure Toolbars / Configure Keyboard Shortcuts*.
+
+## Menus
+
+- **File:** *Add images…* (Ctrl+O), *Add folder…* (Ctrl+Shift+O), *Print* (Ctrl+P),
+  *Export 16-bit sheet…* (Ctrl+E), *Quit* (Ctrl+Q).
+- **Edit:** *Undo* (Ctrl+Z), *Redo* (Ctrl+Shift+Z, Ctrl+Y), *Delete selection* (Del).
+- **View:** *Single sheet* (Ctrl+1), *All sheets* (Ctrl+2), zoom (Ctrl++, Ctrl+−, *Fit to
+  window* Ctrl+0, *Actual size (100 %)*), *Slot frames* (Ctrl+G), *Rulers* (Ctrl+R), *Soft
+  proof* (Ctrl+Shift+S), *Simulate paper white* (Ctrl+Shift+W), *Gamut warning*
+  (Ctrl+Shift+G), unit of measurement, workspace background, panels.
+- **Sheet:** new (Ctrl+N), duplicate, clear, remove sheet, distribute pool onto sheets.
+- **Image:** fit / fill, position in the frame (3 × 3), crop… (C), rotate, flip, remove image
+  from this slot. The actions apply to the image of the selected frame, or to the selected pool
+  image.
+- **Settings:** monitor colour management with the detected monitor, *Calibrate screen…*,
+  *Color Scheme* (all KDE colour schemes), *Reset all settings…*.
+- **Help:** *User guide* (F1), *About LumaPrint*, *About KDE*.
+
+## Mouse on the canvas
+
+As in the egui shell: click selects a frame, dragging an image onto another frame swaps the two,
+a pool image dropped on a gang sheet is added as a new frame (with Alt it replaces the image of
+the frame under the pointer), the handles resize the frame, Shift + drag moves the image section inside the frame,
+Shift + wheel zooms it. Ctrl + wheel zooms the view, the wheel or the middle mouse button pans.
+A double-click opens *Crop image*. The right mouse button opens the context menu of the frame:
+image size (presets, original size, *Custom size…*), *Add image to the gang sheet again*, fit,
+position, crop, rotate, flip, remove. In *All sheets* a double-click opens a sheet, and the
+context menu of a sheet card offers move, duplicate, clear and remove.
+
+Files and folders can be dropped from Dolphin onto the window, the pool, a sheet or a single
+frame.
+
+## Differences from the egui shell
+
+The KDE shell keeps the function of the egui shell, but uses KDE solutions where they fit
+better:
+
+- **Language** follows the system locale (German or English); there is no language menu.
+  **Font size** and **themes** come from KDE (*System Settings*, *Settings → Color Scheme*);
+  the egui theme and UI scale menus do not exist here.
+- **Settings file:** both shells share `~/.config/lumaprint/settings.json`. The KDE shell keeps
+  the egui-only values (theme, UI scale, language) unchanged.
+- **Icons instead of emoji:** labels drop the emoji prefixes of egui; Breeze icons take their
+  place.
+- **Docks instead of one settings column:** printer, layout, colour and output are four docks
+  (tabs). Their groups are always open.
+- **Crop:** *Crop image…* is a dialog with a preview in which the edges can be dragged, plus
+  sliders and spin boxes per edge. The image section of a frame (zoom/offset) is changed on the
+  canvas with Shift + drag and Shift + wheel.
+- **Image size of a frame:** the presets are a submenu of the context menu; *Custom size…*
+  opens a small dialog (width × height, lock aspect ratio, for gang sheets *Apply size to all
+  images on the sheet*).
+- **Printer panel:** ink levels are horizontal bars; presets can also be deleted there.
+- **Template studio** is a resizable dialog; the steps, quick templates, stamps, inspector,
+  snapping and keyboard behaviour match egui.
+- **Thumbnails** in the pool and the sheet list are sRGB (they are part of the sRGB window);
+  only the canvas is colour managed.
+- **Large folders** (more than 50 images) ask in a KDE message box before they are imported.
+- **Print** runs in the foreground; the window shows a busy cursor and the result as a message.
+
+## For developers
+
+The KDE shell consists of three parts:
+
+- `crates/shell` (**lumaprint-shell**, L6): toolkit-independent shell logic shared by both
+  shells: selection rules, canvas pointer interaction (hit tests, frame drag, shift crop, drop
+  rules), template studio state, photo size presets, user guide lookup, and the JSON view models
+  of the four panels (`vm/`).
+- `crates/ffi` (**lumaprint-ffi**): a small C ABI (`include/lumaprint_ffi.h`) around a
+  `Controller`. Commands, shell actions and queries travel as JSON; sheet previews come back as
+  16-bit RGBA. This crate and `lumaprint-cms` are the only ones allowed to use `unsafe`.
+- `kde-shell/` (C++ / Qt 6 / KF6): the widgets. `CMakeLists.txt` in the repository root builds
+  the Rust core with Cargo as a static library and links it.
+
+Translations: C++ code uses `T("…")` / `Tf("…", {{"name", value}})`, which look the text up in
+`lumaprint-i18n` (the same tables as the egui shell; KDE-only texts live in
+`crates/i18n/src/de/kde*.rs`). The test `all_kde_shell_texts_are_translated` scans the C++
+sources and fails for any text without a German translation.
+
+Checks without a person at the screen: `LUMAPRINT_KDE_DEMO=2` loads the demo images and
+distributes them, and `LUMAPRINT_KDE_SNAPSHOT=<dir>` writes `window.png` and `canvas.png` after
+four seconds and quits (works with `QT_QPA_PLATFORM=offscreen`).
+`scripts/kde-syntax-check.sh <file.cpp>` compiles single files with `-fsyntax-only`.

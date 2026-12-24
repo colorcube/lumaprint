@@ -1472,6 +1472,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumaprint-ffi"
+version = "0.1.6"
+dependencies = [
+ "lumaprint-cms",
+ "lumaprint-engine",
+ "lumaprint-i18n",
+ "lumaprint-shell",
+ "serde_json",
+ "wayland-client",
+ "wayland-protocols",
+]
+
+[[package]]
 name = "lumaprint-geom"
 version = "0.1.6"
 dependencies = [
@@ -1520,6 +1533,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "lumaprint-shell"
+version = "0.1.6"
+dependencies = [
+ "lumaprint-cms",
+ "lumaprint-codecs",
+ "lumaprint-color",
+ "lumaprint-cups",
+ "lumaprint-doc",
+ "lumaprint-engine",
+ "lumaprint-geom",
+ "lumaprint-i18n",
+ "lumaprint-ipp",
+ "lumaprint-layout",
+ "lumaprint-render",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "lumaprint-text"
 version = "0.1.6"
 dependencies = [
@@ -1543,6 +1576,7 @@ dependencies = [
  "lumaprint-i18n",
  "lumaprint-layout",
  "lumaprint-render",
+ "lumaprint-shell",
  "lumaprint-ui-kit",
  "png",
  "serde",

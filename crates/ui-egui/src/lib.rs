@@ -22,9 +22,9 @@ use lumaprint_doc::{
     CanvasBackdropTone, CanvasViewMode, CenteringMode, ColorManagementMode, CropSpec,
     DisplayColorSpaceMode, ExportColorSpace, ExportFileFormat, ExportSettings, FilmstripPosition,
     FrameLineSpec, FreeComposerSpec, GalleryWrapEffect, GalleryWrapSpec, LayoutMode,
-    LayoutTemplate, OutputSharpening, PageListPosition, PersistentSettings, PrintJobDocument,
-    PrintScope, SPOOL_DITHERING_OPTION, SizingCriterion, SlotCaptionMode, SourceImageEntry,
-    StandardLayoutSpec, TemplateLayoutSpec,
+    OutputSharpening, PageListPosition, PersistentSettings, PrintJobDocument, PrintScope,
+    SPOOL_DITHERING_OPTION, SizingCriterion, SlotCaptionMode, SourceImageEntry, StandardLayoutSpec,
+    TemplateLayoutSpec,
 };
 use lumaprint_engine::{
     EngineCommand, Session, SettingsLoad, load_settings_file, save_settings_file,
@@ -37,7 +37,6 @@ use lumaprint_geom::{
 use lumaprint_i18n::tr;
 use lumaprint_layout::{
     SolvedPageLayout, adjust_margins_for_aspect, builtin_templates, effective_cropped_aspect,
-    resolve_paper_and_printable_area,
 };
 use lumaprint_ui_kit::{
     CanvasView, DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel, DockSide,
@@ -126,40 +125,20 @@ enum NativeDialogResult {
     SelectIccProfile(std::path::PathBuf),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FreeSlotDragKind {
-    Move,
-    ResizeN,
-    ResizeS,
-    ResizeW,
-    ResizeE,
-    ResizeNW,
-    ResizeNE,
-    ResizeSW,
-    ResizeSE,
-}
+pub use lumaprint_shell::drag::{FreeSlotDragKind, FreeSlotDragState};
 
-impl From<ResizeHandle> for FreeSlotDragKind {
-    fn from(handle: ResizeHandle) -> Self {
-        match handle {
-            ResizeHandle::Nw => Self::ResizeNW,
-            ResizeHandle::Ne => Self::ResizeNE,
-            ResizeHandle::Sw => Self::ResizeSW,
-            ResizeHandle::Se => Self::ResizeSE,
-            ResizeHandle::N => Self::ResizeN,
-            ResizeHandle::S => Self::ResizeS,
-            ResizeHandle::W => Self::ResizeW,
-            ResizeHandle::E => Self::ResizeE,
-        }
+/// The drag kind of a frame handle from the kit's hit test.
+pub(crate) fn drag_kind_of_handle(handle: ResizeHandle) -> FreeSlotDragKind {
+    match handle {
+        ResizeHandle::Nw => FreeSlotDragKind::ResizeNW,
+        ResizeHandle::Ne => FreeSlotDragKind::ResizeNE,
+        ResizeHandle::Sw => FreeSlotDragKind::ResizeSW,
+        ResizeHandle::Se => FreeSlotDragKind::ResizeSE,
+        ResizeHandle::N => FreeSlotDragKind::ResizeN,
+        ResizeHandle::S => FreeSlotDragKind::ResizeS,
+        ResizeHandle::W => FreeSlotDragKind::ResizeW,
+        ResizeHandle::E => FreeSlotDragKind::ResizeE,
     }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct FreeSlotDragState {
-    pub slot_index: usize,
-    pub kind: FreeSlotDragKind,
-    pub start_pointer_mm: (f64, f64),
-    pub initial_rect_mm: RectMm,
 }
 
 /// Active tab in the sticky bottom panel of the Right Dock (`[ 🖨 Drucken | 💾 Export ]`).

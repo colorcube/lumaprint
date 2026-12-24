@@ -43,3 +43,4 @@ Modeled after the workflow of *Epson Print Layout* and *Qimage / Mirage*, LumaPr
 5. [**Color Management, Soft Proof & Advanced B&W**](5-color-management-and-abw.md) — ICC paper profiles, rendering intents, live softproofing, Wayland wide-gamut, and Advanced B&W Photo (`ABW`).
 6. [**Fundamentals: Color Spaces & ICC Profiles Explained**](6-color-spaces-explained.md) — Background guide on `sRGB` vs. `Adobe RGB` vs. `ProPhoto RGB`, printer LUTs vs. ICC profiles, and base media types.
 7. [**Pro Features, 16-Bit Export & IPP Ink Levels**](7-pro-features-and-ipp.md) — Gang sheet auto-nesting, 1:1 test strips, output sharpening, 16-bit TIFF/PNG sheet export, and IPP ink monitoring.
+8. [**KDE Plasma Shell**](8-kde-shell.md) — The native KDE / Qt interface `lumaprint-kde` and how it differs from the egui interface.
