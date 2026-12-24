@@ -43,7 +43,7 @@ renders the preview for sRGB. The status bar always shows the active space (*Can
 | egui | KDE shell |
 |---|---|
 | Image pool dock | **Image pool** dock (list or icon grid, depending on where it is docked) |
-| Sheet list | **Sheet list** dock (cards wrap into columns on the left or right, one scrolling row at the top or bottom whose cards grow with the dock height) |
+| Sheet list | **Sheet list** dock (cards wrap into columns on the left or right, one scrolling row above or below the sheet view whose cards grow with the dock height; the side columns keep the full height) |
 | Settings column, sections 1–4 | Docks **Printer**, **Sheet layout**, **Color management**, **Print & export**, as tabs on the right edge |
 | Image strip above the sheet | **Image** menu and **Image toolbar** |
 | Notices over the canvas | message bar floating over the top of the canvas (it does not move the sheet) |

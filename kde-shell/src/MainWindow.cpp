@@ -182,6 +182,13 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
     createCanvas();
 
     setupGUI(QSize(1440, 900), Default, QStringLiteral("lumaprint-kdeui.rc"));
+    // The side columns keep the full height; a dock at the top or bottom spans only the canvas
+    // (a filmstrip for the sheet list under the sheet view). Set after setupGUI(): the saved
+    // window state carries the corners too.
+    setCorner(Qt::TopLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::BottomLeftCorner, Qt::LeftDockWidgetArea);
+    setCorner(Qt::TopRightCorner, Qt::RightDockWidgetArea);
+    setCorner(Qt::BottomRightCorner, Qt::RightDockWidgetArea);
     // Docks jump into place instead of sliding: while a dock is dragged over the canvas, a
     // sliding gap keeps changing which surface (canvas or main window) is under the pointer.
     setDockOptions(dockOptions() & ~QMainWindow::AnimatedDocks);

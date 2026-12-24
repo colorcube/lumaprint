@@ -43,7 +43,7 @@ immer den aktiven Farbraum (*Arbeitsfläche: …*).
 | egui | KDE-Oberfläche |
 |---|---|
 | Dock Bilder-Pool | Dock **Bilder-Pool** (Liste oder Symbolraster, je nach Andockposition) |
-| Bogenliste | Dock **Bogenliste** (links oder rechts in Spalten umbrechend, oben oder unten eine Reihe zum Scrollen, deren Karten mit der Dockhöhe wachsen) |
+| Bogenliste | Dock **Bogenliste** (links oder rechts in Spalten umbrechend, oben oder unten unter der Bogenansicht eine Reihe zum Scrollen, deren Karten mit der Dockhöhe wachsen; die Seitenspalten behalten die volle Höhe) |
 | Einstellungsspalte, Abschnitte 1–4 | Docks **Drucker**, **Bogen-Layout**, **Farbmanagement**, **Drucken & Exportieren** als Reiter am rechten Rand |
 | Bildleiste über dem Bogen | Menü **Bild** und **Bild-Werkzeugleiste** |
 | Hinweise über der Arbeitsfläche | Meldungsleiste, die über dem oberen Rand der Arbeitsfläche schwebt (der Bogen verschiebt sich nicht) |
