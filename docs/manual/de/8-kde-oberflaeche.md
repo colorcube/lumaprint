@@ -44,7 +44,7 @@ immer den aktiven Farbraum (*Arbeitsfläche: …*).
 |---|---|
 | Dock Bilder-Pool | Dock **Bilder-Pool** (Liste oder Symbolraster, je nach Andockposition) |
 | Bogenliste | Dock **Bogenliste** (links oder rechts in Spalten umbrechend, oben oder unten unter der Bogenansicht eine Reihe zum Scrollen, deren Karten mit der Dockhöhe wachsen; die Seitenspalten behalten die volle Höhe) |
-| Einstellungsspalte, Abschnitte 1–4 | Docks **Drucker**, **Bogen-Layout**, **Farbmanagement**, **Drucken & Exportieren** als Reiter am rechten Rand |
+| Einstellungsspalte, Abschnitte 1–4 | Docks **Drucker**, **Bogen-Layout**, **Farbmanagement**, **Drucken** und **Exportieren** als Reiter am rechten Rand |
 | Bildleiste über dem Bogen | Menü **Bild** und **Bild-Werkzeugleiste** |
 | Hinweise über der Arbeitsfläche | Meldungsleiste, die über dem oberen Rand der Arbeitsfläche schwebt (der Bogen verschiebt sich nicht) |
 | Layout-Warnung über dem Bogen | Statusleiste (rot: verhindert den Druck, orange: Hinweis) |

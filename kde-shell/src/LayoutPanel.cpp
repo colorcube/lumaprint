@@ -655,7 +655,18 @@ void LayoutPanel::refresh() {
     }
     m_applyAll->setText(str(vm, "apply_all_label"));
     m_applyAll->setVisible(vm.value(QStringLiteral("page_count")).toInt() > 1);
-    m_stack->setCurrentIndex(page);
+    if (m_stack->currentIndex() != page ||
+        m_stack->widget(page)->sizePolicy().verticalPolicy() != QSizePolicy::Preferred ||
+        m_stack->widget(page == 0 ? 1 : 0)->sizePolicy().verticalPolicy() != QSizePolicy::Ignored) {
+        // A stacked widget is as tall as its tallest page; only the shown page counts here, so
+        // the dock does not scroll when everything visible fits (the width stays the widest).
+        for (int i = 0; i < m_stack->count(); ++i) {
+            QWidget* w = m_stack->widget(i);
+            w->setSizePolicy(QSizePolicy::Preferred, i == page ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+        }
+        m_stack->setCurrentIndex(page);
+        m_stack->updateGeometry();
+    }
 
     switch (page) {
     case 0:

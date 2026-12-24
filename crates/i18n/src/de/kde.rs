@@ -65,7 +65,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Sheet layout ({page}/{total})",
         "Bogen-Layout ({page}/{total})",
     ),
-    ("Print & export", "Drucken & Exportieren"),
     (
         "Import a large folder into the image pool?",
         "Einen großen Ordner in den Bilder-Pool importieren?",

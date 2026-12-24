@@ -22,6 +22,8 @@
 #include <KXMLGUIFactory>
 #include <KMessageBox>
 #include <KColorScheme>
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <KSelectAction>
 #include <KStandardAction>
 #include <KToggleAction>
@@ -204,6 +206,26 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
     // window then never appears although Qt counts it as visible; showing it again once the
     // main window is up brings it back.
     QTimer::singleShot(0, this, [this] {
+        // Docks added after a window state was saved are appended below the others by Qt.
+        // Version 2 split "Print & export" into Print and Export: put those as tabs next to
+        // color management once (KXmlGui restores the saved state only when the window shows).
+        KConfigGroup docks(KSharedConfig::openStateConfig(), QStringLiteral("Docks"));
+        if (docks.readEntry("LayoutVersion", 0) < 2) {
+            QDockWidget* previous = findChild<QDockWidget*>(QStringLiteral("colorDock"));
+            for (const char* name : {"printDock", "exportDock"}) {
+                auto* dock = findChild<QDockWidget*>(QString::fromLatin1(name));
+                if (dock && previous && !previous->isFloating() &&
+                    dockWidgetArea(previous) != Qt::NoDockWidgetArea) {
+                    tabifyDockWidget(previous, dock);
+                }
+                previous = dock;
+            }
+            if (auto* layout = findChild<QDockWidget*>(QStringLiteral("layoutDock"))) {
+                layout->raise();
+            }
+            docks.writeEntry("LayoutVersion", 2);
+            docks.config()->syncNow();
+        }
         for (QDockWidget* dock : findChildren<QDockWidget*>()) {
             if (dock->isFloating() && dock->isVisible()) {
                 dock->hide();
@@ -283,13 +305,16 @@ void MainWindow::setupDocks() {
     auto* colorDock = makeDock(QStringLiteral("colorDock"), T("Color management"), scrollable(color, this),
                                Qt::RightDockWidgetArea);
     m_output = new OutputPanel(m_bridge, this);
-    auto* outputDock = makeDock(QStringLiteral("outputDock"), T("Print & export"), scrollable(m_output, this),
-                                Qt::RightDockWidgetArea);
+    auto* printDock = makeDock(QStringLiteral("printDock"), T("Print"), scrollable(m_output->printPage(), this),
+                               Qt::RightDockWidgetArea);
+    auto* exportDock = makeDock(QStringLiteral("exportDock"), T("Export"),
+                                scrollable(m_output->exportPage(), this), Qt::RightDockWidgetArea);
 
     setTabPosition(Qt::RightDockWidgetArea, QTabWidget::East);
     tabifyDockWidget(printerDock, m_layoutDock);
     tabifyDockWidget(m_layoutDock, colorDock);
-    tabifyDockWidget(colorDock, outputDock);
+    tabifyDockWidget(colorDock, printDock);
+    tabifyDockWidget(printDock, exportDock);
     m_layoutDock->raise();
     resizeDocks({m_poolDock, printerDock}, {300, 380}, Qt::Horizontal);
     m_pool->setHorizontal(false);

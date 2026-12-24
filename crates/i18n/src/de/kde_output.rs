@@ -10,7 +10,7 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Number of copies of each sheet",
         "Anzahl der Kopien jedes Bogens",
     ),
-    ("Export", "Export"),
+    ("Export", "Exportieren"),
     // Crop dialog.
     ("Left:", "Links:"),
     ("Top:", "Oben:"),

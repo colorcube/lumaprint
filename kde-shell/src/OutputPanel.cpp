@@ -17,7 +17,7 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStandardPaths>
-#include <QTabWidget>
+#include <QDockWidget>
 #include <QVBoxLayout>
 
 namespace lumaprint {
@@ -32,68 +32,80 @@ QComboBox* makeCombo(QWidget* parent) {
 }
 
 QFormLayout* makeForm(QWidget* page) {
-    auto* form = new QFormLayout(page);
+    auto* form = page ? new QFormLayout(page) : new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     return form;
 }
 
+KMessageWidget* makeFeedback(QWidget* page) {
+    auto* banner = new KMessageWidget(page);
+    banner->setWordWrap(true);
+    banner->setCloseButtonVisible(true);
+    banner->setVisible(false);
+    return banner;
+}
+
+/// Brings the dock that shows `page` to the front (it may be a tab behind another dock).
+void raiseDockOf(QWidget* page) {
+    for (QWidget* w = page; w; w = w->parentWidget()) {
+        if (auto* dock = qobject_cast<QDockWidget*>(w)) {
+            dock->show();
+            dock->raise();
+            return;
+        }
+    }
+}
+
 } // namespace
 
-OutputPanel::OutputPanel(Bridge* bridge, QWidget* parent) : QWidget(parent), m_bridge(bridge) {
-    auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(0, 0, 0, 0);
-
-    m_tabs = new QTabWidget(this);
-    m_tabs->setDocumentMode(true);
-
-    // --- Print tab ----------------------------------------------------------------------------
-    auto* printPage = new QWidget(m_tabs);
-    auto* printForm = makeForm(printPage);
-    m_printScope = makeCombo(printPage);
+OutputPanel::OutputPanel(Bridge* bridge, QWidget* parent) : QObject(parent), m_bridge(bridge) {
+    // --- Print page ---------------------------------------------------------------------------
+    m_printPage = new QWidget(parent);
+    auto* printRoot = new QVBoxLayout(m_printPage);
+    auto* printForm = makeForm(nullptr);
+    printRoot->addLayout(printForm);
+    m_printScope = makeCombo(m_printPage);
     printForm->addRow(T("Range:"), m_printScope);
 
-    m_copies = new QSpinBox(printPage);
+    m_copies = new QSpinBox(m_printPage);
     m_copies->setRange(1, 99);
     m_copies->setKeyboardTracking(false);
     m_copies->setToolTip(T("Number of copies of each sheet"));
     printForm->addRow(T("Copies:"), m_copies);
 
-    m_testStrip = new QCheckBox(T("Print a 1:1 section"), printPage);
+    m_testStrip = new QCheckBox(T("Print a 1:1 section"), m_printPage);
     m_testStrip->setToolTip(T("Prints only a narrow strip at 1:1 original scale to save paper"));
     printForm->addRow(T("Test strip:"), m_testStrip);
 
-    m_printButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-print")), T("Print"), printPage);
+    m_printButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-print")), T("Print"), m_printPage);
     m_printButton->setToolTip(T("Send the job to the selected CUPS printer"));
     m_printButton->setMinimumHeight(m_printButton->sizeHint().height() + 6);
     printForm->addRow(m_printButton);
-    m_tabs->addTab(printPage, QIcon::fromTheme(QStringLiteral("document-print")), T("Print"));
+    m_printFeedback = makeFeedback(m_printPage);
+    printRoot->addWidget(m_printFeedback);
+    printRoot->addStretch(1);
 
-    // --- Export tab ---------------------------------------------------------------------------
-    auto* exportPage = new QWidget(m_tabs);
-    auto* exportForm = makeForm(exportPage);
-    m_exportScope = makeCombo(exportPage);
+    // --- Export page --------------------------------------------------------------------------
+    m_exportPage = new QWidget(parent);
+    auto* exportRoot = new QVBoxLayout(m_exportPage);
+    auto* exportForm = makeForm(nullptr);
+    exportRoot->addLayout(exportForm);
+    m_exportScope = makeCombo(m_exportPage);
     exportForm->addRow(T("Range:"), m_exportScope);
-    m_dpi = makeCombo(exportPage);
+    m_dpi = makeCombo(m_exportPage);
     exportForm->addRow(T("Resolution:"), m_dpi);
-    m_colorSpace = makeCombo(exportPage);
+    m_colorSpace = makeCombo(m_exportPage);
     exportForm->addRow(T("Color space:"), m_colorSpace);
-    m_format = makeCombo(exportPage);
+    m_format = makeCombo(m_exportPage);
     exportForm->addRow(T("File format:"), m_format);
 
-    m_exportButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-export")), QString(), exportPage);
+    m_exportButton = new QPushButton(QIcon::fromTheme(QStringLiteral("document-export")), QString(), m_exportPage);
     m_exportButton->setToolTip(T("Export the 16-bit sheet to a file"));
     m_exportButton->setMinimumHeight(m_exportButton->sizeHint().height() + 6);
     exportForm->addRow(m_exportButton);
-    m_tabs->addTab(exportPage, QIcon::fromTheme(QStringLiteral("document-export")), T("Export"));
-
-    root->addWidget(m_tabs);
-
-    // --- Job feedback (both tabs) -------------------------------------------------------------
-    m_feedback = new KMessageWidget(this);
-    m_feedback->setWordWrap(true);
-    m_feedback->setCloseButtonVisible(true);
-    m_feedback->setVisible(false);
-    root->addWidget(m_feedback);
+    m_exportFeedback = makeFeedback(m_exportPage);
+    exportRoot->addWidget(m_exportFeedback);
+    exportRoot->addStretch(1);
 
     // --- Signals ------------------------------------------------------------------------------
     auto onScope = [this](QComboBox* combo) {
@@ -151,17 +163,17 @@ void OutputPanel::refresh() {
     m_exportButton->setText(p.value(QStringLiteral("export_button")).toString());
 }
 
-void OutputPanel::showFeedback(const QJsonObject& result) {
+void OutputPanel::showFeedback(KMessageWidget* banner, const QJsonObject& result) {
     const bool ok = result.value(QStringLiteral("ok")).toBool();
     QString message = result.value(QStringLiteral("message")).toString();
     if (message.isEmpty() && !ok) {
         message = Tf("Print error: {error}", {{"error", QStringLiteral("?")}});
     }
-    m_feedback->setMessageType(ok ? KMessageWidget::Positive : KMessageWidget::Error);
-    m_feedback->setIcon(QIcon::fromTheme(ok ? QStringLiteral("dialog-positive") : QStringLiteral("dialog-error")));
-    m_feedback->setText(message);
-    m_feedback->setCloseButtonVisible(true);
-    m_feedback->setVisible(true);
+    banner->setMessageType(ok ? KMessageWidget::Positive : KMessageWidget::Error);
+    banner->setIcon(QIcon::fromTheme(ok ? QStringLiteral("dialog-positive") : QStringLiteral("dialog-error")));
+    banner->setText(message);
+    banner->setCloseButtonVisible(true);
+    banner->setVisible(true);
 }
 
 void OutputPanel::print() {
@@ -169,14 +181,14 @@ void OutputPanel::print() {
         return;
     }
     m_busy = true;
-    m_tabs->setCurrentIndex(0);
+    raiseDockOf(m_printPage);
     m_printButton->setEnabled(false);
     m_printButton->setText(T("Sending print job…"));
-    m_feedback->setMessageType(KMessageWidget::Information);
-    m_feedback->setIcon(QIcon::fromTheme(QStringLiteral("document-print")));
-    m_feedback->setText(T("Rendering the sheet at 720 DPI and sending it to CUPS…"));
-    m_feedback->setCloseButtonVisible(false);
-    m_feedback->setVisible(true);
+    m_printFeedback->setMessageType(KMessageWidget::Information);
+    m_printFeedback->setIcon(QIcon::fromTheme(QStringLiteral("document-print")));
+    m_printFeedback->setText(T("Rendering the sheet at 720 DPI and sending it to CUPS…"));
+    m_printFeedback->setCloseButtonVisible(false);
+    m_printFeedback->setVisible(true);
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QCoreApplication::processEvents();
 
@@ -186,7 +198,7 @@ void OutputPanel::print() {
     m_printButton->setText(T("Print"));
     m_printButton->setEnabled(true);
     m_busy = false;
-    showFeedback(result);
+    showFeedback(m_printFeedback, result);
     m_bridge->notifyIfChanged();
 }
 
@@ -214,14 +226,14 @@ void OutputPanel::exportFile() {
         start = QDir(dir).filePath(p.value(QStringLiteral("default_file_name")).toString(QStringLiteral("lumaprint_sheet.tif")));
     }
 
-    const QString path = QFileDialog::getSaveFileName(this, T("Export 16-bit sheet"), start, filters.join(QStringLiteral(";;")));
+    const QString path = QFileDialog::getSaveFileName(m_exportPage, T("Export 16-bit sheet"), start, filters.join(QStringLiteral(";;")));
     if (path.isEmpty()) {
         return;
     }
     m_lastExportPath = path;
 
     m_busy = true;
-    m_tabs->setCurrentIndex(1);
+    raiseDockOf(m_exportPage);
     m_exportButton->setEnabled(false);
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QCoreApplication::processEvents();
@@ -231,7 +243,7 @@ void OutputPanel::exportFile() {
     QApplication::restoreOverrideCursor();
     m_exportButton->setEnabled(true);
     m_busy = false;
-    showFeedback(result);
+    showFeedback(m_exportFeedback, result);
     m_bridge->notifyIfChanged();
 }
 
