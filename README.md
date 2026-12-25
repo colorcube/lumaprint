@@ -172,7 +172,7 @@ While **LumaPrint** works with any CUPS printer (Gutenprint, TurboPrint, vendor 
 
 | Project | Version | Compatible With | Role |
 | :--- | :--- | :--- | :--- |
-| **`LumaPrint` (this repository)** | `0.1.x` | Any CUPS queue<br>`epson-p900-escpr-cups >= 0.3.0`<br>`ep-media-installer >= 0.1.0` | Printer-independent 16-bit Fine-Art print layout, live softproofing, and Advanced B&W studio |
+| **`LumaPrint` (this repository)** | `0.2.x` | Any CUPS queue<br>`epson-p900-escpr-cups >= 0.3.0`<br>`ep-media-installer >= 0.1.0` | Printer-independent 16-bit Fine-Art print layout, live softproofing, and Advanced B&W studio |
 | **[`epson-p900-escpr-cups`](https://github.com/colorcube/epson-p900-escpr-cups)** | `0.3.x` | `LumaPrint >= 0.1.0`<br>`ep-media-installer >= 0.1.0`<br>Any CUPS client | Native Rust CUPS filter (`rastertop900escpr`), dynamic PPD generator, and privileged helper for Epson SureColor SC-P900 / SC-P700 |
 | **[`ep-media-installer` (`epmi`)](https://github.com/colorcube/ep-media-installer)** | `0.1.x` | `epson-p900-escpr-cups >= 0.3.0`<br>`LumaPrint >= 0.1.0` | CLI & GUI (`epmi-gui`) for managing the printer's 30 NVRAM custom media slots via SNMP, `.emx` / cloud media, and system-wide ICC profiles |
 
