@@ -380,6 +380,86 @@ mod tests {
         );
     }
 
+    /// The text of every `T("…")` / `Tf("…", …)` in C++ source `src` (adjacent string literals
+    /// joined, escapes `\\n`, `\\"` and `\\\\` resolved).
+    fn cpp_t_literals(src: &str) -> Vec<String> {
+        let mut texts = Vec::new();
+        let bytes = src.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if !src.is_char_boundary(i) {
+                i += 1;
+                continue;
+            }
+            let at_call = (src[i..].starts_with("T(\"") || src[i..].starts_with("Tf(\""))
+                && (i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_'));
+            if !at_call {
+                i += 1;
+                continue;
+            }
+            i += src[i..].find('"').unwrap_or(0);
+            let mut text = String::new();
+            // One or more adjacent literals: "a" "b".
+            while i < bytes.len() && bytes[i] == b'"' {
+                i += 1;
+                while i < bytes.len() && bytes[i] != b'"' {
+                    if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                        match bytes[i + 1] {
+                            b'n' => text.push('\n'),
+                            other => text.push(char::from(other)),
+                        }
+                        i += 2;
+                        continue;
+                    }
+                    let ch = src[i..].chars().next().unwrap_or(' ');
+                    text.push(ch);
+                    i += ch.len_utf8();
+                }
+                i += 1;
+                while i < bytes.len() && bytes[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+            }
+            texts.push(text);
+        }
+        texts
+    }
+
+    #[test]
+    fn cpp_literals_are_found() {
+        let src = "x = T(\"Undo\"); y = Tf(\"Sheet {page}\", {}); z = T(\"a \"\n   \"b\\n\");";
+        assert_eq!(cpp_t_literals(src), vec!["Undo", "Sheet {page}", "a b\n"]);
+        assert!(cpp_t_literals("QStringLiteral(\"x\"); FT(\"y\")").is_empty());
+    }
+
+    /// Every `T("…")` text of the KDE shell (`apps/lumaprint-kde/src`) needs a German translation.
+    #[test]
+    fn all_kde_shell_texts_are_translated() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/lumaprint-kde/src");
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return;
+        };
+        let mut missing = Vec::new();
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.extension().is_some_and(|e| e == "cpp" || e == "h") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).unwrap_or_default();
+            for text in cpp_t_literals(&src) {
+                if !german().contains_key(text.as_str()) {
+                    missing.push(format!("{}: {text:?}", path.display()));
+                }
+            }
+        }
+        missing.sort();
+        missing.dedup();
+        assert!(
+            missing.is_empty(),
+            "missing German translations: {missing:#?}"
+        );
+    }
+
     /// A translation must use exactly the placeholders of the English text.
     #[test]
     fn translations_keep_placeholders() {

@@ -78,21 +78,46 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Keine unterstützten Bilddateien in '{folder}' gefunden.",
     ),
     ("Print error: {error}", "Druckfehler: {error}"),
+    // Print, export and import jobs (lumaprint-shell::jobs)
     (
-        "📥 Drop {count} file(s): on the image pool at the left, or directly onto the sheet to place them",
-        "📥 {count} Datei(en) ablegen: links in den Bilder-Pool oder direkt auf den Bogen zum Platzieren",
+        "A print or export is still running.",
+        "Ein Druck oder Export läuft noch.",
+    ),
+    (
+        "Export cancelled after {count} sheet(s).",
+        "Export nach {count} Bogen/Bögen abgebrochen.",
+    ),
+    (
+        "Printing cancelled; {count} sheet(s) had already been sent to the printer.",
+        "Druck abgebrochen; {count} Bogen/Bögen waren schon an den Drucker gesendet.",
+    ),
+    (
+        "Sheet {sheet} of {sheets}: {phase}",
+        "Bogen {sheet} von {sheets}: {phase}",
+    ),
+    ("checking the printer", "Drucker wird geprüft"),
+    ("rendering", "wird berechnet"),
+    ("sending to the printer", "wird an den Drucker gesendet"),
+    ("sharpening", "wird nachgeschärft"),
+    ("writing the file", "Datei wird geschrieben"),
+    ("{done} of {total} images", "{done} von {total} Bildern"),
+    (
+        "Drop {count} file(s): on the image pool at the left, or directly onto the sheet to place them",
+        "{count} Datei(en) ablegen: links in den Bilder-Pool oder direkt auf den Bogen zum Platzieren",
     ),
     ("Image", "Bild"),
     (
-        "🖼 {name} → drag onto the sheet or a slot",
-        "🖼 {name} → Auf Bogen oder Bildstelle ziehen",
+        "{name} → drag onto the sheet or a slot",
+        "{name} → Auf Bogen oder Bildstelle ziehen",
     ),
     (
-        "🔄 Sheet {page} · slot {slot} (drag onto another slot or back into the pool)",
-        "🔄 Bogen {page} · Slot {slot} (auf anderen Slot oder zurück in den Pool ziehen)",
+        "Sheet {page} · slot {slot} (drag onto another slot or back into the pool)",
+        "Bogen {page} · Slot {slot} (auf anderen Slot oder zurück in den Pool ziehen)",
     ),
-    ("📄 Move sheet {page}", "📄 Bogen {page} verschieben"),
+    ("Move sheet {page}", "Bogen {page} verschieben"),
     ("File", "Datei"),
+    ("Add images or folders…", "Bilder oder Ordner hinzufügen…"),
+    ("Sheet", "Bogen"),
     ("Export 16-bit sheet…", "16-Bit-Bogen exportieren…"),
     ("View", "Ansicht"),
     ("Image pool", "Bilder-Pool"),
@@ -237,12 +262,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("sRGB (standard surface)", "sRGB (Standard-Oberfläche)"),
     ("Help", "Hilfe"),
     ("About LumaPrint…", "Über LumaPrint…"),
-    ("▢ Single sheet", "▢ Einzelbogen"),
     (
         "Detail view of the active sheet (Ctrl+1)",
         "Detailansicht des aktiven Bogens (Ctrl+1)",
     ),
-    ("⊞ All sheets ({count})", "⊞ Alle Bögen ({count})"),
     (
         "Light-table overview of all sheets side by side (Ctrl+2)",
         "Leuchtpult-Übersicht aller Druckbögen nebeneinander (Ctrl+2)",
@@ -252,7 +275,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Zeige Rahmen um Slots (gestrichelte Linie) (Ctrl+G)",
     ),
     ("Show rulers (Ctrl+R)", "Lineale anzeigen (Ctrl+R)"),
-    ("👁 Soft proof", "👁 Softproof"),
     (
         "Simulates the selected paper ICC profile on screen (Ctrl+Shift+S)",
         "Simuliert das gewählte Papier-ICC-Profil auf dem Bildschirm (Ctrl+Shift+S)",
@@ -262,7 +284,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Simulate paper white (Ctrl+Shift+W)",
         "Papierweiß simulieren (Ctrl+Shift+W)",
     ),
-    ("⚠ Gamut warning", "⚠ Gamut-Warnung"),
     (
         "Highlights colors that cannot be printed (Ctrl+Shift+G)",
         "Markiert nicht druckbare Farben farbig (Ctrl+Shift+G)",
@@ -280,9 +301,9 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Bogenliste links ausklappen (F9)",
     ),
     ("Expand left dock (F9)", "Linkes Dock ausklappen (F9)"),
-    ("📄 Sheets ({count})", "📄 Bögen ({count})"),
-    ("🖼 Image pool ({count})", "🖼 Bilder-Pool ({count})"),
-    ("📄 Sheet list ({count})", "📄 Bogenliste ({count})"),
+    ("Sheets ({count})", "Bögen ({count})"),
+    ("Image pool ({count})", "Bilder-Pool ({count})"),
+    ("Sheet list ({count})", "Bogenliste ({count})"),
     ("Collapse left dock (F9)", "Linkes Dock einklappen (F9)"),
     (
         "▲  Expand sheet list & image pool (F8)",
@@ -295,12 +316,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ),
     ("▲  Expand (F8)", "▲  Ausklappen (F8)"),
     ("Collapse bottom dock (F8)", "Unteres Dock einklappen (F8)"),
-    ("➕ Add", "➕ Hinzufügen"),
     (
         "Choose images or folders to add to the image pool (or drag and drop them here)",
         "Bilder oder Ordner auswählen und zum Bilder-Pool hinzufügen (oder per Drag&Drop hereinziehen)",
     ),
-    ("🪄 Distribute onto sheets", "🪄 Auf Bögen verteilen"),
     (
         "Automatically distributes pool images onto free slots and adds new sheets when needed",
         "Verteilt Bilder aus dem Pool automatisch auf freie Bildstellen und legt bei Bedarf neue Bögen an",
@@ -314,22 +333,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "{width}×{height} · {bits}-bit",
         "{width}×{height} · {bits} Bit",
     ),
-    ("○ Not placed", "○ Nicht platziert"),
-    ("● Placed ({pages})", "● Platziert ({pages})"),
     (
-        "📥 Put on sheet {page} · slot {slot}",
-        "📥 Auf Bogen {page} · Slot {slot} legen",
+        "Drag images here or click 'Add'.",
+        "Bilder hierher ziehen oder 'Hinzufügen' klicken.",
     ),
-    ("📄 Put on a new sheet", "📄 Auf neuen Bogen legen"),
-    ("✂ Crop image…", "✂ Bildbeschnitt…"),
-    ("↻ Rotate 90° right", "↻ 90° nach rechts drehen"),
-    (
-        "Drag images here or click '➕ Add'.",
-        "Bilder hierher ziehen oder '➕ Hinzufügen' klicken.",
-    ),
-    ("↔ Flip horizontally", "↔ Horizontal spiegeln"),
-    ("↕ Flip vertically", "↕ Vertikal spiegeln"),
-    ("🗑 Remove from image pool", "🗑 Aus Bilder-Pool entfernen"),
     (
         "Fit image (entire image visible in the slot, default)",
         "Bild einpassen (Alles sichtbar im Slot, Standard)",
@@ -354,8 +361,12 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ),
     ("Sheet {page} · {layout}", "Bogen {page} · {layout}"),
     (
-        "📏 Image size ({width} × {height} mm)…",
-        "📏 Bildmaße ({width} × {height} mm)…",
+        "Image size ({width} × {height} mm)…",
+        "Bildmaße ({width} × {height} mm)…",
+    ),
+    (
+        "Frame size ({width} × {height} mm)…",
+        "Rahmenmaße ({width} × {height} mm)…",
     ),
     (
         "Custom size (width × height):",
@@ -365,7 +376,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Swap width and height (portrait/landscape)",
         "Breite und Höhe tauschen (Hoch-/Querformat)",
     ),
-    ("🔒 Lock aspect ratio", "🔒 Seitenverhältnis sperren"),
     (
         "Original size ({width} × {height} mm, {dpi} dpi)",
         "Originalgröße ({width} × {height} mm, {dpi} dpi)",
@@ -375,25 +385,9 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Standard-Fotogrößen (auto Hoch/Quer):",
     ),
     (
-        "📦 Apply size to all images on the sheet",
-        "📦 Größe auf alle Bilder des Bogens anwenden",
-    ),
-    (
-        "➕ Add image to the gang sheet again",
-        "➕ Bild nochmals auf Sammelbogen hinzufügen",
-    ),
-    ("📐 Fit image (default)", "📐 Bild einpassen (Standard)"),
-    ("⬛ Fill area", "⬛ Fläche ausfüllen"),
-    ("↺ Rotate 90° left", "↺ 90° nach links drehen"),
-    (
-        "🗑 Remove image from this slot",
-        "🗑 Bild von dieser Stelle entfernen",
-    ),
-    (
         "+ Drag an image here\n({width} × {height} mm)",
         "+ Bild hierher ziehen\n({width} × {height} mm)",
     ),
-    ("📥 Place '{name}' here", "📥 '{name}' hier platzieren"),
     ("The image pool is empty.", "Bilder-Pool ist leer."),
     (
         "Sheet {page} ({assigned}/{total})",
@@ -406,13 +400,7 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ),
     ("Sheet {page}", "Bogen {page}"),
     ("◀ Move left", "◀ Nach links verschieben"),
-    ("▶ Move right", "▶ Nach rechts verschieben"),
     ("⧉ Duplicate sheet", "⧉ Bogen duplizieren"),
-    ("🧹 Clear all slots", "🧹 Alle Bildstellen leeren"),
-    (
-        "🗑 Remove sheet (images stay in the pool)",
-        "🗑 Bogen entfernen (Bilder bleiben im Pool)",
-    ),
     (
         "Expand right dock (print settings & image pool) (F10)",
         "Rechtes Dock (Druck-Einstellungen & Bilder-Pool) ausklappen (F10)",
@@ -421,13 +409,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Expand print settings (F10)",
         "Druck-Einstellungen ausklappen (F10)",
     ),
-    ("⚙ Settings", "⚙ Einstellungen"),
     (
         "Collapse right dock to the edge (F10)",
         "Rechtes Dock an den Rand einklappen (F10)",
     ),
-    ("⚙ Print settings", "⚙ Druck-Einstellungen"),
-    ("🖨 Print", "🖨 Drucken"),
     ("★ Presets", "★ Voreinstellungen"),
     ("1. Printer settings", "1. Druckereinstellungen"),
     (
@@ -467,10 +452,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
     (
         "Export the 16-bit sheet to a file",
         "16-Bit Druckbogen in Datei exportieren",
-    ),
-    (
-        "Rendering the sheet at 720 DPI and sending it to CUPS…",
-        "Druckbogen wird in 720 DPI gerendert und an CUPS übergeben…",
     ),
     ("Dismiss message", "Meldung schließen"),
     ("Current settings", "Aktuelle Einstellungen"),
@@ -545,10 +526,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Sammelbogen / Auto-Nesting (Mehrere Bilder in eigenen Zielgrößen platzsparend auf einen Bogen packen)",
     ),
     (
-        "🔁 Apply this sheet's layout to all {count} sheets",
-        "🔁 Layout dieses Bogens auf alle {count} Bögen anwenden",
-    ),
-    (
         "Applies the current sheet's layout to all other sheets in the print job",
         "Übernimmt das Layout des aktuellen Bogens für alle anderen Bögen im Druckauftrag",
     ),
@@ -592,18 +569,12 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Template:", "Vorlage:"),
     ("Fit:", "Einpassung:"),
     ("Show entire images", "Bilder ganz anzeigen"),
-    (
-        "✂ Corner cut marks at slots",
-        "✂ Eck-Schnittmarken an Slots",
-    ),
     ("Caption:", "Bildunterschrift:"),
-    ("📐 Template studio (new…)", "📐 Vorlagen-Studio (Neu…)"),
     (
         "Opens the two-step template studio (1. grid & bento wizard -> 2. free slot editor with millimeter input)",
         "Öffnet das 2-stufige Vorlagen-Studio (1. Raster & Bento-Wizard -> 2. Freier Slot-Editor mit Millimeter-Eingabe)",
     ),
     ("Studio template #{number}", "Studio-Vorlage #{number}"),
-    ("✎ Edit current…", "✎ Aktuelle anpassen…"),
     (
         "Loads the selected template directly into the free millimeter slot editor of the template studio",
         "Lädt die aktuell gewählte Vorlage direkt in den freien Millimeter-Slot-Editor des Vorlagen-Studios",
@@ -630,19 +601,13 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Automatically rotates images by 90° when needed to fit more photos onto the sheet",
         "Dreht Bilder bei Bedarf automatisch um 90°, um mehr Fotos platzsparend auf den Bogen zu packen",
     ),
-    (
-        "✂ Corner cut marks at images",
-        "✂ Eck-Schnittmarken an Bildern",
-    ),
     ("Image size (#{slot}):", "Bildmaße (#{slot}):"),
     ("Size (next):", "Größe (Nächstes):"),
     ("Swap width and height", "Breite und Höhe tauschen"),
-    ("📏 Apply size to all images", "📏 Größe auf alle Bilder"),
     (
         "Applies the chosen image size to all placed images on the gang sheet",
         "Übernimmt die eingestellte Bildgröße für alle platzierten Bilder auf dem Sammelbogen",
     ),
-    ("📦 Pack all", "📦 Alle packen"),
     (
         "Packs all images from the image pool onto the gang sheet to save space",
         "Packt alle Bilder aus dem Bilder-Pool platzsparend auf den Sammelbogen",
@@ -672,18 +637,15 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Profile: {profile}\nFile: {file}\nApplied automatically: relative colorimetric + black point compensation (BPC)\nPrinter driver: NoColorAdjustment (no double color management)",
         "Profil: {profile}\nDatei: {file}\nAutomatisch aktiv: Relativ farbmetrisch + Tiefenkompensierung (BPC)\nDruckertreiber: NoColorAdjustment (kein doppeltes Farbmanagement)",
     ),
-    ("⚠ No profile", "⚠ Kein Profil"),
     (
         "No ICC profile was found for the selected paper yet. Choose an .icc/.icm file.",
         "Für das gewählte Papier wurde noch kein ICC-Profil gefunden. Wählen Sie eine .icc/.icm-Datei aus.",
     ),
-    ("📂 Choose ICC…", "📂 ICC wählen…"),
     (
         "Load your own .icc / .icm profile file",
         "Eigene .icc / .icm Profildatei laden",
     ),
     ("Output:", "Übergabe:"),
-    ("✓ Adobe RGB (automatic)", "✓ Adobe RGB (Automatisch)"),
     (
         "Sends the print data in the wide Adobe RGB color space to the printer driver (like Epson Print Layout 'Intent: Automatic', LUT 0x06).",
         "Übergibt die Druckdaten im großen Adobe-RGB-Farbraum an den Druckertreiber (wie Epson Print Layout 'Intent: Automatisch', LUT 0x06).",
@@ -696,16 +658,8 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ),
     ("Driver status:", "Treiber-Status:"),
     (
-        "✓ Printer LUT active (sRGB, 0x00)",
-        "✓ Drucker-LUT aktiv (sRGB, 0x00)",
-    ),
-    (
         "Sends the image in sRGB with EpsonColorMode=EpsonStandard (LUT 0x00) to the printer driver.",
         "Übergibt das Bild in sRGB mit EpsonColorMode=EpsonStandard (LUT 0x00) an den Druckertreiber.",
-    ),
-    (
-        "✓ Printer LUT active (Adobe RGB, 0x06)",
-        "✓ Drucker-LUT aktiv (Adobe RGB, 0x06)",
     ),
     (
         "Converts the image to Adobe RGB (1998) like Epson Print Layout ('Intent: Automatic') and enables EpsonColorMode=EpsonAdobeRGB (LUT 0x06).",
@@ -741,14 +695,9 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Enabled (BPC)", "Aktiviert (BPC)"),
     ("Note:", "Hinweis:"),
     (
-        "⚠ Uncorrected raw data (test charts only)",
-        "⚠ Unkorrigierte Rohdaten (nur für Testcharts)",
-    ),
-    (
         "Sends uncorrected RGB values without color management directly to the printer driver (only for printing calibration test charts for profiling).",
         "Sendet unkorrigierte RGB-Werte ohne Farbmanagement direkt an den Druckertreiber (nur zum Drucken von Kalibrierungs-Testcharts für die Profilerstellung).",
     ),
-    ("✓ Advanced B&W in the printer", "✓ Advanced B&W im Drucker"),
     (
         "Sends sRGB with EpsonColorMode=AdvancedBW and the ABW settings (EpsonAbw*) like Epson Print Layout. The printer firmware does the gray conversion and toning; the preview is an approximation.",
         "Sendet sRGB mit EpsonColorMode=AdvancedBW und den ABW-Einstellungen (EpsonAbw*) wie Epson Print Layout. Graukonvertierung und Tonung übernimmt die Drucker-Firmware; die Vorschau ist eine Annäherung.",
@@ -775,12 +724,11 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Highlight point shift:", "Spitzlichter:"),
     ("On (image area)", "Ein (Bildbereich)"),
     ("On (full page)", "Ein (Ganze Seite)"),
-    ("🔄 Refresh IPP", "🔄 IPP Aktualisieren"),
+    ("Refresh IPP", "IPP Aktualisieren"),
     (
-        "No IPP ink levels loaded (query them from the selected printer with '🔄 Refresh IPP').",
+        "No IPP ink levels loaded (query them from the selected printer with 'Refresh IPP').",
         "Keine IPP-Tintenstände geladen (über '🔄 IPP Aktualisieren' vom gewählten Drucker abfragen).",
     ),
-    ("✂ Crop image", "✂ Bildbeschnitt"),
     ("Crop source image", "Quellbild beschneiden"),
     ("Left", "Links"),
     ("Top", "Oben"),
@@ -794,7 +742,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Image section", "Bildausschnitt"),
     ("Position in the frame:", "Position im Rahmen:"),
     ("Position in the frame…", "Position im Rahmen…"),
-    ("⊞ Position in the frame", "⊞ Position im Rahmen"),
     (
         "Where a fitted image sits when it does not fill the frame (e.g. at the top edge).",
         "Wo ein eingepasstes Bild sitzt, wenn es den Rahmen nicht füllt (z. B. oben an der Kante).",
@@ -817,16 +764,8 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Width", "Breite"),
     ("Height", "Höhe"),
     (
-        "📁 Import a large folder into the image pool?",
-        "📁 Großen Ordner in den Bilder-Pool importieren?",
-    ),
-    (
         "The selected folder contains {count} images.\nDo you really want to load all {count} images into the image pool?",
         "Der ausgewählte Ordner enthält {count} Bilder.\nSollen wirklich alle {count} Bilder in den Bilder-Pool geladen werden?",
-    ),
-    (
-        "✓ Yes, import {count} images",
-        "✓ Ja, {count} Bilder importieren",
     ),
     ("Cancel", "Abbrechen"),
     ("ℹ About LumaPrint", "ℹ Über LumaPrint"),
@@ -851,7 +790,7 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "• Automatic CUPS PPD detection & custom media support (.emx)",
         "• Automatische CUPS-PPD-Erkennung & Custom-Media-Unterstützung (.emx)",
     ),
-    ("📖 Documentation:", "📖 Dokumentation:"),
+    ("Documentation:", "Dokumentation:"),
     (
         "User manual (link coming soon)",
         "Benutzerhandbuch (Link folgt in Kürze)",
@@ -862,30 +801,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "LumaPrint – template studio (bento wizard & free slot editor)",
         "LumaPrint – Vorlagen-Studio (Bento-Wizard & Freier Slot-Editor)",
     ),
-    (
-        "📐 Template studio – bento wizard & free slot editor",
-        "📐 Vorlagen-Studio – Bento-Wizard & Freier Slot-Editor",
-    ),
     ("Template name:", "Vorlagenname:"),
-    (
-        "● Step 1: grid & bento wizard",
-        "● Stufe 1: Raster- & Bento-Wizard",
-    ),
-    (
-        "● Step 2: free slot editor (one-way)",
-        "● Stufe 2: Freier Slot-Editor (Einbahnstraße)",
-    ),
     (
         "Paper size: {paper} ({width} × {height} mm)  ·  {count} active slots",
         "Papierformat: {paper} ({width} × {height} mm)  ·  {count} aktive Bildstellen",
-    ),
-    (
-        "✓ Save template & apply to sheet",
-        "✓ Vorlage speichern & auf Bogen anwenden",
-    ),
-    (
-        "✂ Cut marks & caption",
-        "✂ Schnittmarken & Bildunterschrift",
     ),
     (
         "Corner cut marks around each slot",
@@ -897,7 +816,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ),
     ("Rows × columns:", "Zeilen × Spalten:"),
     ("Outer margins:", "Außenränder:"),
-    ("🔗 Link all 4 sides", "🔗 Alle 4 Seiten koppeln"),
     ("Margin all round:", "Rand rundum:"),
     ("Gutter H / V:", "Steg H / V:"),
     (
@@ -908,9 +826,7 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Click cells in the sheet on the right, or drag across several cells:",
         "Rechts im Bogen Zellen anklicken oder mit gedrückter Maustaste über mehrere Zellen ziehen:",
     ),
-    ("⊞ Merge cells", "⊞ Zellen verbinden (Merge)"),
     ("⊟ Split", "⊟ Trennen"),
-    ("⬜ Cell empty / active", "⬜ Zelle leer / aktiv"),
     ("Quick templates:", "Schnellvorlagen:"),
     ("Standard grid", "Standard-Raster"),
     ("1 large top + 3 below", "1 Groß oben + 3 Unten"),
@@ -925,16 +841,8 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Für freie Maus-Platzierung & exakte Millimeter-Maße. Ein Zurück zum Raster ist danach nicht mehr möglich.",
     ),
     (
-        "🔓 Switch to free mode (no way back)",
-        "🔓 In freien Modus wechseln (kein Zurück)",
-    ),
-    (
         "1. Add slots & snapping",
         "1. Bildstellen hinzufügen & Einrasten",
-    ),
-    (
-        "🧲 Magnetic snapping (edges, center & slots)",
-        "🧲 Magnetisches Einrasten (Ränder, Mitte & Slots)",
     ),
     ("Fixed-size stamps:", "Festmaß-Stempel:"),
     ("+ Free slot", "+ Freier Slot"),
@@ -942,11 +850,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "2. Slot #{slot} (manual size)",
         "2. Bildstelle #{slot} (Manuelle Maße)",
     ),
-    ("🔄 Swap W ↔ H", "🔄 B ↔ H tauschen"),
-    ("↔ Center horiz.", "↔ Horiz. zentrieren"),
-    ("↕ Center vert.", "↕ Vert. zentrieren"),
+    ("Swap W ↔ H", "B ↔ H tauschen"),
+    ("Center horiz.", "Horiz. zentrieren"),
+    ("Center vert.", "Vert. zentrieren"),
     ("⧉ Duplicate", "⧉ Duplizieren"),
-    ("🗑 Delete", "🗑 Löschen"),
     (
         "Click a slot in the sheet on the right to edit its exact millimeter size.",
         "Klicke rechts im Bogen eine Bildstelle an, um ihre exakten Millimeter-Maße zu bearbeiten.",
@@ -956,8 +863,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Free", "Frei"),
     ("Sending print job…", "Druckauftrag wird gesendet…"),
     ("Print", "Drucken"),
-    ("💾 Export 16-bit TIFF…", "💾 16-Bit TIFF exportieren…"),
-    ("💾 Export 16-bit PNG…", "💾 16-Bit PNG exportieren…"),
     (
         "KDE system (automatic from kdeglobals)",
         "KDE-System (automatisch aus kdeglobals)",
@@ -984,10 +889,7 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Epson SC-P900 bereit (10 UltraChrome PRO10 Kanäle)",
     ),
     ("📖 User guide  (F1)", "📖 Benutzerhandbuch  (F1)"),
-    (
-        "📖 Open user guide  (F1)",
-        "📖 Benutzerhandbuch öffnen  (F1)",
-    ),
+    ("Open user guide", "Benutzerhandbuch öffnen  (F1)"),
     (
         "Could not open browser (xdg-open): {target}",
         "Browser konnte nicht geöffnet werden (xdg-open): {target}",

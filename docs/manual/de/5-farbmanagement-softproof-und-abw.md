@@ -23,7 +23,7 @@ Reduziert die Oberfläche auf die beiden wichtigsten Farb-Workflows und wählt a
 - **Druck-Schärfung:** Direkt wählbar (`Aus`, `Niedrig`, `Standard`, `Hoch`).
 - **Automatische Schutzfunktionen im Normalmodus:**
   - Wird ein **Fremdpapier (Custom Media)** ausgewählt, schaltet LumaPrint automatisch auf **`Farbverbindlich (ICC-Papierprofil)`** um, da der Drucker Fremdpapiere intern nicht kennt.
-  - Wird in der oberen Werkzeugleiste **`👁 Softproof`** eingeschaltet, wechselt LumaPrint ebenfalls automatisch auf **`Farbverbindlich (ICC-Papierprofil)`**, damit Bildschirm-Simulation und späterer Ausdruck übereinstimmen.
+  - Wird in der oberen Werkzeugleiste **`Softproof`** eingeschaltet, wechselt LumaPrint ebenfalls automatisch auf **`Farbverbindlich (ICC-Papierprofil)`**, damit Bildschirm-Simulation und späterer Ausdruck übereinstimmen.
 
 ### Ansicht `Erweitert`
 Schaltet sämtliche Detail- und Spezialwerkzeuge frei:
@@ -45,7 +45,7 @@ Empfohlen für farbverbindlichen Fine-Art-Druck mit den offiziellen Hersteller-P
 - **ICC-Profilwahl:**
   - *Automatisch:* Verwendet automatisch das dem gewählten Medientyp (oder Custom-Medium) zugeordnete ICC-Profil.
   - *Manuell (in der Ansicht `Erweitert`):* Auswahl aus allen installierten Profilen oder direktes Laden einer `.icc`/`.icm`-Datei per Dateidialog (`📂`).
-  - *Kein Profil gefunden:* Die Anzeige zeigt **`⚠ Kein Profil`**, und **Drucken wird abgelehnt**. Ohne Profil würde das Bild unverändert mit `NoColorAdjustment` – also ganz ohne Farbmanagement – gedruckt. LumaPrint weicht dabei bewusst nicht auf das Profil eines anderen Papiers aus. Abhilfe: Profil per `📂` laden oder einen anderen Farbmodus wählen.
+  - *Kein Profil gefunden:* Die Anzeige zeigt **`Kein Profil`**, und **Drucken wird abgelehnt**. Ohne Profil würde das Bild unverändert mit `NoColorAdjustment` – also ganz ohne Farbmanagement – gedruckt. LumaPrint weicht dabei bewusst nicht auf das Profil eines anderen Papiers aus. Abhilfe: Profil per `📂` laden oder einen anderen Farbmodus wählen.
 - **Rendering Intent (in der Ansicht `Erweitert` manuell wählbar, in `Normal` automatisch *Relativ Farbmetrisch + BPC*):**
   - *Relativ Farbmetrisch:* Bildet Farben innerhalb des Drucker-Gamuts exakt ab und verschiebt den Weißpunkt auf das Papierweiß (Standard für Fine-Art mit aktivierter **Tiefenkompensierung / BPC**).
   - *Wahrnehmung (Perceptual):* Komprimiert den gesamten Farbumfang harmonisch (ideal für Motive mit extrem gesättigten Out-of-Gamut-Farben).
@@ -86,7 +86,7 @@ Komfort-Modus für originale Hersteller-Papiere, bei dem die Farbabstimmung durc
 
 Konvertiert Farb- oder Graustufenbilder in neutrale oder fein getonte Schwarzweiß-Prints unter Ausnutzung der 3 Schwarztinten (`PK`/`MK`, `LK` Gray, `LLK` Light Gray):
 - **Wer rechnet?**
-  - *Epson SC-P900/P700 mit `epson-p900-escpr-cups`:* Wie in Epson Print Layout übernimmt die **Drucker-Firmware** Graukonvertierung und Tonung. LumaPrint sendet das Bild in `sRGB` mit `EpsonColorMode=AdvancedBW` und allen Reglerwerten (`EpsonAbw*`); die Treiber-Status-Anzeige zeigt **`✓ Advanced B&W im Drucker`**. Die Bildschirmvorschau ist dabei eine Annäherung an das Firmware-Ergebnis.
+  - *Epson SC-P900/P700 mit `epson-p900-escpr-cups`:* Wie in Epson Print Layout übernimmt die **Drucker-Firmware** Graukonvertierung und Tonung. LumaPrint sendet das Bild in `sRGB` mit `EpsonColorMode=AdvancedBW` und allen Reglerwerten (`EpsonAbw*`); die Treiber-Status-Anzeige zeigt **`Advanced B&W im Drucker`**. Die Bildschirmvorschau ist dabei eine Annäherung an das Firmware-Ergebnis.
   - *Andere Drucker/Treiber:* LumaPrint rechnet die Tonung selbst und sendet das Ergebnis mit abgeschalteter Treiber-Farbkorrektur.
 - **Farbton-Presets:** *Neutral*, *Kühl*, *Warm*, *Sepia* oder *Feineinstellung*. *Kühl* (`−8 / −45`) und *Warm* (`4 / 20`) entsprechen den Werten von Epson Print Layout; die Koordinaten von *Sepia* sind nicht mit EPL abgeglichen.
 - **2D-Farbzirkel:** Interaktives Tonungsrad mit numerischer Eingabe (`Horizontal: Grün ↔ Magenta`, `Vertikal: Blau ↔ Gelb`, jeweils `-75 .. +75` wie in EPL).

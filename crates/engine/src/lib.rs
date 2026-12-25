@@ -19,8 +19,8 @@ use lumaprint_color::{
     AbwHighlightShift, AbwMidtone, AbwSettings, AbwTonePreset, ImageBuffer16, Rgb8, Rgb16,
 };
 use lumaprint_cups::{
-    CupsError, CupsSpoolRequest, DriverColorControl, SYSTEM_CUSTOM_ICC_DIR, SystemPrinter,
-    VIRTUAL_EXPORT_QUEUE, discover_custom_media_json, discover_system_printers,
+    CupsError, CupsSpoolRequest, DriverColorControl, PrinterOptionChoice, SYSTEM_CUSTOM_ICC_DIR,
+    SystemPrinter, VIRTUAL_EXPORT_QUEUE, discover_custom_media_json, discover_system_printers,
     set_sheet_raster_options, sn_id_to_base_media_key, submit_cups_job, verify_printer_reachable,
 };
 use lumaprint_doc::{
@@ -37,15 +37,17 @@ use lumaprint_layout::{
     SolvedPageLayout, build_grid_template, count_fitting_sammel_items, orient_size_for_image,
     slots_capacity_for_layout, solve_page_layout, solve_page_layout_at,
 };
-use lumaprint_render::{
-    RenderError, render_cups_spool_page_at_16bit, render_export_page_at_16bit, render_page_16bit,
-    render_page_at_16bit,
-};
+use lumaprint_render::{RenderError, render_page_16bit, render_page_at_16bit};
 use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use thiserror::Error;
+
+mod import;
+mod output;
+pub use import::{DecodedImage, ImportPlacement, decode_image_file};
+pub use output::{OutputJob, OutputObserver, OutputPhase, OutputProgress, Unobserved};
 
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum EngineError {
@@ -65,6 +67,9 @@ pub enum EngineError {
     InvalidParam(String),
     #[error("settings file '{path}': {reason}")]
     Settings { path: String, reason: String },
+    /// A print or export job was cancelled after `sheets_done` sheets were written or spooled.
+    #[error("cancelled after {sheets_done} sheet(s)")]
+    Cancelled { sheets_done: usize },
 }
 
 /// Location of the persistent settings file: `$LUMAPRINT_CONFIG_DIR/settings.json`, otherwise
@@ -301,6 +306,16 @@ pub enum EngineCommand {
         paths: Vec<String>,
         target_slot: Option<(usize, usize)>,
     },
+    /// Adds an image decoded on another thread ([`decode_image_file`]) to the pool and, with
+    /// `place`, onto a sheet. Consecutive commands of the same `job_id` form one undo step.
+    /// Not available as JSON (the pixels do not travel that way).
+    #[serde(skip)]
+    AddDecodedImage {
+        job_id: u64,
+        path: String,
+        image: DecodedImage,
+        place: Option<ImportPlacement>,
+    },
     PlacePoolImageOnSheet {
         image_id: u64,
         page_index: usize,
@@ -447,8 +462,10 @@ pub struct Session {
     undo_group_recorded: bool,
     /// The running command recorded an undo snapshot (to drop it again if it fails).
     undo_recorded_now: bool,
+    /// Import job whose `AddDecodedImage` was the last command (they share one undo step).
+    import_undo_job: Option<u64>,
     next_image_id: u64,
-    pub image_buffers: HashMap<u64, (ImageBuffer16, WorkingColorSpace)>,
+    pub image_buffers: lumaprint_render::ImageBuffers,
     pub icc_profiles: HashMap<String, IccProfile>,
     pub icc_search_dirs: Vec<PathBuf>,
     pub system_printers: Vec<SystemPrinter>,
@@ -526,6 +543,7 @@ impl Session {
             redo_stack: Vec::new(),
             undo_gesture: None,
             undo_group_recorded: false,
+            import_undo_job: None,
             undo_recorded_now: false,
             next_image_id: 1,
             image_buffers: HashMap::new(),
@@ -972,6 +990,14 @@ impl Session {
     /// Executes a typed `EngineCommand`, recording Undo state and enforcing constraints.
     pub fn execute(&mut self, cmd: EngineCommand) -> Result<(), EngineError> {
         self.doc.sync_active_page_to_list();
+        // Images of one import job that arrive one after another share the undo step of the
+        // first; any other command in between ends the group.
+        let import_job = match &cmd {
+            EngineCommand::AddDecodedImage { job_id, .. } => Some(*job_id),
+            _ => None,
+        };
+        let continues_import = import_job.is_some() && import_job == self.import_undo_job;
+        self.import_undo_job = import_job;
         match cmd {
             EngineCommand::Undo => {
                 // Changes after an undo within the same gesture start a new step.
@@ -1009,6 +1035,7 @@ impl Session {
                 }
                 return Ok(());
             }
+            _ if continues_import => self.redo_stack.clear(),
             _ => {
                 self.push_undo();
             }
@@ -1024,6 +1051,18 @@ impl Session {
         match cmd {
             EngineCommand::AddImageFile { path } => {
                 self.import_single_image_into_pool(&path)?;
+            }
+            EngineCommand::AddDecodedImage {
+                path, image, place, ..
+            } => {
+                let (id, _) = self.add_decoded_to_pool(&path, image);
+                if let Some(placement) = place {
+                    // As ImportAndPlaceOnSheet: placed directly, without rebalancing.
+                    self.doc.sync_active_page_to_list();
+                    self.place_imported(id, placement);
+                    self.doc.load_active_page_from_list();
+                    return Ok(());
+                }
             }
             EngineCommand::ImportImageFiles { paths } => {
                 let mut count = 0usize;
@@ -1046,24 +1085,14 @@ impl Session {
                     self.discard_failed_undo();
                     return Err(err);
                 }
-                let any_failed = first_err.is_some();
-                let message = if let Some(err) = first_err {
-                    tr!(
+                // Success needs no notice: the images appear in the pool.
+                if let Some(err) = first_err {
+                    self.notify(EngineNotice::Error(tr!(
                         "{count} image(s) imported into the image pool ({failed} failed: {error}).",
                         count = count,
                         failed = failed,
                         error = err
-                    )
-                } else {
-                    tr!(
-                        "{count} image(s) imported into the image pool.",
-                        count = count
-                    )
-                };
-                if any_failed {
-                    self.notify(EngineNotice::Error(message));
-                } else {
-                    self.notify(EngineNotice::Info(message));
+                    )));
                 }
             }
             EngineCommand::ImportAndPlaceOnSheet { paths, target_slot } => {
@@ -1113,26 +1142,15 @@ impl Session {
                     self.doc.active_slot_index = placed_slot;
                 }
                 self.doc.load_active_page_from_list();
-                let any_failed = first_err.is_some();
-                let message = if let Some(err) = first_err {
-                    tr!(
+                // Success needs no notice: the images appear on the sheets.
+                if let Some(err) = first_err {
+                    self.notify(EngineNotice::Error(tr!(
                         "{count} image(s) imported and placed on sheets ({pages} sheet(s) in total; {failed} failed: {error}).",
                         count = imported_ids.len(),
                         pages = self.doc.pages.len(),
                         failed = failed,
                         error = err
-                    )
-                } else {
-                    tr!(
-                        "{count} image(s) imported and placed on sheets ({pages} sheet(s) in total).",
-                        count = imported_ids.len(),
-                        pages = self.doc.pages.len()
-                    )
-                };
-                if any_failed {
-                    self.notify(EngineNotice::Error(message));
-                } else {
-                    self.notify(EngineNotice::Info(message));
+                    )));
                 }
                 return Ok(());
             }
@@ -1618,7 +1636,11 @@ impl Session {
                             } else {
                                 clamped
                             };
-                            std_spec.criterion = if orient_to_image {
+                            // A photo format (oriented to the image) sets a fixed frame; an
+                            // exact size keeps a fixed frame as one and is an image size otherwise.
+                            std_spec.criterion = if orient_to_image
+                                || std_spec.criterion == SizingCriterion::Frame
+                            {
                                 SizingCriterion::Frame
                             } else {
                                 SizingCriterion::ImageSize
@@ -1929,9 +1951,12 @@ impl Session {
                                     }
                                 }
                             }
+                            // A fixed frame (sizing "Frame") stays as it is: only the image
+                            // turns inside it. As an image size, the frame turns with the image.
                             LayoutMode::Standard(std_spec)
-                                if page.slot_assignments.first().copied().flatten()
-                                    == Some(image_id) =>
+                                if std_spec.criterion != SizingCriterion::Frame
+                                    && page.slot_assignments.first().copied().flatten()
+                                        == Some(image_id) =>
                             {
                                 std::mem::swap(
                                     &mut std_spec.manual_rect_mm.width_mm,
@@ -2457,31 +2482,8 @@ impl Session {
     }
 
     fn import_single_image_into_pool(&mut self, path: &str) -> Result<(u64, String), EngineError> {
-        let loaded = load_image_file(path)?;
-        let id = self.next_image_id;
-        self.next_image_id += 1;
-        let fname = Path::new(path)
-            .file_name()
-            .and_then(|s| s.to_str())
-            .unwrap_or(path)
-            .to_string();
-        let aspect = f64::from(loaded.meta.width) / f64::from(loaded.meta.height.max(1));
-        self.image_buffers
-            .insert(id, (loaded.buffer, loaded.meta.color_space));
-        self.doc.images.push(SourceImageEntry {
-            id,
-            path: path.to_string(),
-            display_name: fname.clone(),
-            meta: loaded.meta,
-            crop: CropSpec::default(),
-            composer_size_mm: SizeMm {
-                width_mm: 90.0 * aspect.clamp(0.5, 2.0),
-                height_mm: 90.0,
-            },
-            composer_pos_mm: (15.0, 15.0),
-        });
-        self.doc.active_image_index = self.doc.images.len().saturating_sub(1);
-        Ok((id, fname))
+        let image = decode_image_file(path)?;
+        Ok(self.add_decoded_to_pool(path, image))
     }
 
     /// Generates two synthetic 16-bit Fine-Art demo images into the Image Pool and places the landscape onto Bogen 1.
@@ -2490,7 +2492,7 @@ impl Session {
         let id1 = self.next_image_id;
         self.next_image_id += 1;
         self.image_buffers
-            .insert(id1, (chart.buffer, chart.meta.color_space));
+            .insert(id1, (Arc::new(chart.buffer), chart.meta.color_space));
         self.doc.images.push(SourceImageEntry {
             id: id1,
             path: "calibration_16bit.tif".into(),
@@ -2551,7 +2553,7 @@ impl Session {
         let id2 = self.next_image_id;
         self.next_image_id += 1;
         self.image_buffers
-            .insert(id2, (landscape, WorkingColorSpace::AdobeRgb1998));
+            .insert(id2, (Arc::new(landscape), WorkingColorSpace::AdobeRgb1998));
         self.doc.images.push(SourceImageEntry {
             id: id2,
             path: "alpine_twilight_16bit.tif".into(),
@@ -2757,48 +2759,9 @@ impl Session {
         output_path: impl AsRef<Path>,
         dpi: u32,
     ) -> Result<(), EngineError> {
-        let p = output_path.as_ref();
-        let ext = p
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or_else(|| self.doc.export.format.extension())
-            .to_ascii_lowercase();
-        let icc = self.active_icc_profile();
-
-        let page_indices: Vec<usize> = match self.doc.print_scope {
-            PrintScope::CurrentPage => vec![self.doc.active_page_index],
-            PrintScope::AllPages => {
-                let total = self.doc.page_count();
-                let non_empty: Vec<usize> = (0..total)
-                    .filter(|&pi| self.doc.page_slots(pi).iter().any(Option::is_some))
-                    .collect();
-                if non_empty.is_empty() {
-                    vec![self.doc.active_page_index]
-                } else {
-                    non_empty
-                }
-            }
-        };
-
-        for (idx, &pi) in page_indices.iter().enumerate() {
-            let (buf, _) =
-                render_export_page_at_16bit(&self.doc, pi, &self.image_buffers, icc, dpi)?;
-            let target_path = if idx == 0 {
-                p.to_path_buf()
-            } else {
-                let stem = p
-                    .file_stem()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("lumaprint_sheet");
-                let parent = p.parent().unwrap_or_else(|| Path::new("."));
-                parent.join(format!("{stem}_sheet{}.{ext}", pi + 1))
-            };
-            match ext.as_str() {
-                "png" => save_png16(&buf, &target_path)?,
-                _ => save_tiff16(&buf, &target_path)?,
-            }
-        }
-        Ok(())
+        self.prepare_export(output_path, dpi)
+            .run(&Unobserved)
+            .map(|_| ())
     }
 
     /// Builds the `CupsSpoolRequest` for the current document state, including dynamic Custom Media
@@ -3005,93 +2968,7 @@ impl Session {
     /// Renders the 16-bit print sheet(s) and submits them to the selected CUPS system printer queue via `lp`.
     pub fn send_print_job_to_printer(&mut self, dpi: u32) -> Result<String, EngineError> {
         self.doc.sync_active_page_to_list();
-        let page_indices: Vec<usize> = match self.doc.print_scope {
-            PrintScope::CurrentPage => vec![self.doc.active_page_index],
-            PrintScope::AllPages => {
-                let total = self.doc.page_count();
-                let non_empty: Vec<usize> = (0..total)
-                    .filter(|&pi| self.doc.page_slots(pi).iter().any(Option::is_some))
-                    .collect();
-                if non_empty.is_empty() {
-                    vec![self.doc.active_page_index]
-                } else {
-                    non_empty
-                }
-            }
-        };
-
-        let has_placed_image = page_indices
-            .iter()
-            .any(|&pi| self.doc.page_slots(pi).iter().any(Option::is_some));
-        if !has_placed_image {
-            return Err(EngineError::InvalidParam(
-                tr!("No image has been placed on the selected print sheet yet.").to_string(),
-            ));
-        }
-
-        let known_uri = self
-            .system_printers
-            .iter()
-            .find(|p| p.queue_name == self.doc.printer.printer_queue)
-            .map(|p| p.device_uri.as_str());
-        verify_printer_reachable(&self.doc.printer.printer_queue, known_uri)?;
-
-        self.ensure_icc_profile_for_print()?;
-
-        // With firmware ABW the sheet goes out as sRGB; gray conversion and toning happen in the printer.
-        let print_doc = if self.driver_handles_abw() {
-            let mut d = self.doc.clone();
-            d.color.mode = ColorManagementMode::PrinterManagesColor {
-                space: WorkingColorSpace::Srgb,
-            };
-            Cow::Owned(d)
-        } else {
-            Cow::Borrowed(&self.doc)
-        };
-
-        let mut last_msg = String::new();
-        for &pi in &page_indices {
-            let icc = self.active_icc_profile();
-            let (buf, _) =
-                render_cups_spool_page_at_16bit(&print_doc, pi, &self.image_buffers, icc, dpi)?;
-            let rgb8 = if SPOOL_DITHERING_OPTION && self.doc.printer.detailed.spool_dithering {
-                buf.to_rgb8_dithered_vec()
-            } else {
-                buf.to_rgb8_vec()
-            };
-            let tmp = tempfile::Builder::new()
-                .prefix(&format!("lumaprint_p{}_", pi + 1))
-                .suffix(".png")
-                .tempfile()
-                .map_err(|e| {
-                    EngineError::Codec(CodecError::Io {
-                        path: String::from("tempfile"),
-                        reason: e.to_string(),
-                    })
-                })?;
-            save_png8_with_dpi(buf.width, buf.height, &rgb8, dpi, tmp.path())?;
-
-            let mut req = self.build_cups_spool_request();
-            let ppd_page_sizes = self
-                .active_system_printer()
-                .map(|sp| sp.capabilities.page_sizes.as_slice())
-                .unwrap_or_default();
-            set_sheet_raster_options(&mut req, ppd_page_sizes, dpi);
-            if page_indices.len() > 1 {
-                req.job_title = format!("LumaPrint FineArt Sheet ({})", pi + 1);
-            }
-            last_msg = submit_cups_job(&req, tmp.path())?;
-        }
-        let summary = if page_indices.len() > 1 {
-            tr!(
-                "{count} sheets sent — {message}",
-                count = page_indices.len(),
-                message = last_msg
-            )
-        } else {
-            last_msg
-        };
-        Ok(summary)
+        self.prepare_print(dpi)?.run(&Unobserved)
     }
 }
 
@@ -3347,6 +3224,89 @@ mod tests {
         let draw = solved.slots[0].image_draw_rect_mm;
         assert!((draw.width_mm - 112.89).abs() < 0.05, "{draw:?}");
         assert!((draw.height_mm - 112.89).abs() < 0.05, "{draw:?}");
+    }
+
+    #[test]
+    fn rotating_turns_an_image_size_frame_but_not_a_fixed_frame() {
+        let mut session = Session::new();
+        session.execute(EngineCommand::AddDemoImages).unwrap();
+        let id = session.doc.images[0].id;
+        session
+            .execute(EngineCommand::AssignImageToSlot {
+                slot_index: 0,
+                image_id: Some(id),
+            })
+            .unwrap();
+        let rotate = |session: &mut Session, criterion: SizingCriterion| {
+            let mut spec = lumaprint_doc::StandardLayoutSpec {
+                criterion,
+                keep_aspect_ratio: false,
+                ..lumaprint_doc::StandardLayoutSpec::default()
+            };
+            spec.manual_rect_mm.width_mm = 100.0;
+            spec.manual_rect_mm.height_mm = 150.0;
+            session
+                .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)))
+                .unwrap();
+            let mut crop = session.doc.images[0].crop;
+            crop.rotation_deg = (crop.rotation_deg + 90) % 360;
+            session
+                .execute(EngineCommand::SetImageCrop { image_id: id, crop })
+                .unwrap();
+            let LayoutMode::Standard(spec) = &session.doc.layout else {
+                panic!("standard layout expected");
+            };
+            (spec.manual_rect_mm.width_mm, spec.manual_rect_mm.height_mm)
+        };
+        assert_eq!(rotate(&mut session, SizingCriterion::Frame), (100.0, 150.0));
+        assert_eq!(
+            rotate(&mut session, SizingCriterion::ImageSize),
+            (150.0, 100.0)
+        );
+    }
+
+    #[test]
+    fn exact_size_keeps_a_fixed_frame_and_sets_an_image_size_otherwise() {
+        let mut session = Session::new();
+        let mut spec = lumaprint_doc::StandardLayoutSpec {
+            criterion: SizingCriterion::Frame,
+            ..lumaprint_doc::StandardLayoutSpec::default()
+        };
+        spec.manual_rect_mm.width_mm = 100.0;
+        spec.manual_rect_mm.height_mm = 100.0;
+        session
+            .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)))
+            .unwrap();
+        let resize = |session: &mut Session| {
+            session
+                .execute(EngineCommand::SetComposerSlotSize {
+                    page_index: 0,
+                    slot_index: Some(0),
+                    size_mm: SizeMm {
+                        width_mm: 120.0,
+                        height_mm: 80.0,
+                    },
+                    orient_to_image: false,
+                })
+                .unwrap();
+            let LayoutMode::Standard(spec) = &session.doc.layout else {
+                panic!("standard layout expected");
+            };
+            (spec.criterion, spec.manual_rect_mm)
+        };
+        let (criterion, rect) = resize(&mut session);
+        assert_eq!(criterion, SizingCriterion::Frame);
+        assert!((rect.width_mm - 120.0).abs() < 1e-9 && (rect.height_mm - 80.0).abs() < 1e-9);
+
+        let mut spec = lumaprint_doc::StandardLayoutSpec {
+            criterion: SizingCriterion::Margin,
+            ..lumaprint_doc::StandardLayoutSpec::default()
+        };
+        spec.manual_rect_mm.width_mm = 100.0;
+        session
+            .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)))
+            .unwrap();
+        assert_eq!(resize(&mut session).0, SizingCriterion::ImageSize);
     }
 
     #[test]

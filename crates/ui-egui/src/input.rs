@@ -23,6 +23,11 @@ impl LumaPrintApp {
         let mut delete_pressed = false;
         let mut open_help = false;
         let mut quit = false;
+        // File and sheet shortcuts like the KDE shell.
+        let mut add_images = false;
+        let mut print = false;
+        let mut export = false;
+        let mut new_sheet = false;
         let mut pasted_paths: Vec<std::path::PathBuf> = Vec::new();
 
         ctx.input(|i| {
@@ -120,7 +125,29 @@ impl LumaPrintApp {
             if !i.modifiers.shift && i.key_pressed(egui::Key::Q) {
                 quit = true;
             }
+            if !i.modifiers.shift {
+                add_images |= i.key_pressed(egui::Key::O);
+                print |= i.key_pressed(egui::Key::P);
+                export |= i.key_pressed(egui::Key::E);
+                new_sheet |= i.key_pressed(egui::Key::N);
+            }
         });
+
+        if add_images {
+            self.open_native_add_picker();
+        }
+        if (print || export) && !self.jobs.output_running() {
+            if print {
+                self.start_print_job();
+            } else {
+                self.open_native_export_picker();
+            }
+        }
+        if new_sheet {
+            self.exec(EngineCommand::AddPage {
+                initial_image_id: None,
+            });
+        }
 
         if quit {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -415,7 +442,7 @@ impl LumaPrintApp {
                         .show(ui, |ui| {
                             ui.label(
                                 RichText::new(tr!(
-                                    "📥 Drop {count} file(s): on the image pool at the left, or directly onto the sheet to place them",
+                                    "Drop {count} file(s): on the image pool at the left, or directly onto the sheet to place them",
                                     count = os_hovered_count
                                 ))
                                 .strong()
@@ -454,18 +481,18 @@ impl LumaPrintApp {
                     .find(|i| i.id == id)
                     .map(|i| i.display_name.as_str())
                     .unwrap_or(tr!("Image"));
-                tr!("🖼 {name} → drag onto the sheet or a slot", name = name)
+                tr!("{name} → drag onto the sheet or a slot", name = name)
             }
             DragPayload::PageSlot {
                 page_index,
                 slot_index,
                 ..
             } => tr!(
-                "🔄 Sheet {page} · slot {slot} (drag onto another slot or back into the pool)",
+                "Sheet {page} · slot {slot} (drag onto another slot or back into the pool)",
                 page = page_index + 1,
                 slot = slot_index + 1
             ),
-            DragPayload::ReorderPage(pi) => tr!("📄 Move sheet {page}", page = pi + 1),
+            DragPayload::ReorderPage(pi) => tr!("Move sheet {page}", page = pi + 1),
             DragPayload::DockPanel(_) => String::new(),
         };
         egui::Area::new(egui::Id::new("lumaprint_dnd_floating_badge"))

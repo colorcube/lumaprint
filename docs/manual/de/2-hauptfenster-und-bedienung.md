@@ -16,7 +16,7 @@ Der Hauptbildschirm von **LumaPrint** orientiert sich direkt am klaren Workflow 
 2. **Originalbildliste (Links oder Unten andockbar):**
    - Zeigt geladene Bilder mit Miniaturansicht, Dateiname, Pixelauflösung (`px`), Bittiefe (`8/16 Bit`) und eingebettetem Quell-ICC-Profil (`sRGB`, `AdobeRGB`, `ProPhoto RGB`).
    - Bilder können per Klick oder Drag & Drop in den Bearbeitungsbereich (bzw. in Vorlagen-Rahmen) gezogen werden.
-   - Über *Ansicht → Bildlisten-Position* lässt sich die Leiste wie in EPL (Handbuch S. 45) zwischen **Links** und **Unten** umschalten.
+   - Über *Ansicht → Bedienfelder* lässt sich die Leiste wie in EPL (Handbuch S. 45) zwischen **Links** und **Unten** umschalten.
 3. **Bearbeitungsbereich (Zentrales Blatt-Canvas):**
    - Zeigt das exakte Papierformat mit Linealen (`mm` oder `inch`), nicht bedruckbaren Rändern, Rahmenlinien bzw. Gallery-Wrap-Faltlinien.
    - **Direktes Ziehen der 4 Bildecken:** Skaliert das Bild bzw. passt die Ränder live auf dem Blatt an.
@@ -31,12 +31,26 @@ Der Hauptbildschirm von **LumaPrint** orientiert sich direkt am klaren Workflow 
    - **Papierformat & Effektive Auflösung (`ppi`):** Zeigt live die resultierende Druckauflösung des skalierten Bildes auf dem Papier.
    - **Seitennavigation (`< 1 / N >`), Kopien & Drucken-Button.**
 
+## Menüs
+
+Die Menüleiste ist in beiden Oberflächen (egui und KDE) gleich aufgebaut:
+
+- **Datei:** Bilder oder Ordner hinzufügen (`Strg+O`), Drucken (`Strg+P`), 16-Bit-Bogen exportieren (`Strg+E`), Beenden (`Strg+Q`).
+- **Bearbeiten:** Rückgängig (`Strg+Z`), Wiederherstellen (`Strg+Y`), Auswahl löschen (`Entf`).
+- **Ansicht:** Einzelbogen / Alle Bögen (`Strg+1` / `Strg+2`), Zoom, Slot-Rahmen (`Strg+G`), Lineale (`Strg+R`), Softproof, Papierweiß und Gamut-Warnung, Maßeinheit, Hintergrund der Arbeitsfläche und *Bedienfelder* (ein-/ausblenden mit `F8`–`F10` und Position der Docks).
+- **Bogen:** Neuer Bogen (`Strg+N`), duplizieren, leeren, entfernen (die Bilder bleiben im Pool), Pool auf Bögen verteilen.
+- **Bild:** Aktionen für das Bild im ausgewählten Rahmen: einpassen, Fläche ausfüllen, Position im Rahmen, Bildbeschnitt, drehen, spiegeln und aus dem Rahmen entfernen.
+- **Einstellungen:** Erscheinungsbild (Theme, Schriftgröße; nur egui), Monitor-Farbmanagement, Bildschirm kalibrieren, alle Einstellungen zurücksetzen.
+- **Hilfe:** Benutzerhandbuch (`F1`), Über LumaPrint.
+
+Die Sprache folgt der Systemsprache (Deutsch auf deutschen Systemen, sonst Englisch); ein Sprachmenü gibt es nicht.
+
 ## Zoom und Originalgröße
 
 - **Zoom-Feld in der Werkzeugleiste:** *Einpassen* (Standard: der ganze Bogen passt ins Fenster) oder `25 %` bis `600 %` der echten Papiergröße. `100 %` zeigt das Papier in Originalgröße.
 - **`Strg + Mausrad`** (oder Zwei-Finger-Zoom am Touchpad) zoomt um den Mauszeiger; **`Strg++` / `Strg+-`** schalten durch die Zoomstufen, **`Strg+0`** kehrt zu *Einpassen* zurück. Dieselben Einträge stehen im Menü *Ansicht*.
 - Ist der Bogen größer als das Fenster, verschiebt ihn das **Mausrad** (am Touchpad auch seitlich) oder Ziehen mit der **mittleren Maustaste**. `Shift + Mausrad` über einem Bild zoomt weiterhin im Rahmen.
-- **Bildschirmgröße:** LumaPrint liest die Größe des Monitors aus dessen EDID-Daten (Linux). Haben mehrere Monitore dieselbe Auflösung, aber verschiedene Größen, nimmt es den Mittelwert. Für exakte `100 %` öffnen Sie *Einstellungen → 📏 Bildschirm kalibrieren…*, messen den 100-mm-Balken mit einem Lineal nach und tragen die gemessene Länge ein; *Zurücksetzen* kehrt zur Größe zurück, die der Monitor meldet. Die Kalibrierung wird mit den Einstellungen gespeichert.
+- **Bildschirmgröße:** LumaPrint liest die Größe des Monitors aus dessen EDID-Daten (Linux). Haben mehrere Monitore dieselbe Auflösung, aber verschiedene Größen, nimmt es den Mittelwert. Für exakte `100 %` öffnen Sie *Einstellungen → Bildschirm kalibrieren…*, messen den 100-mm-Balken mit einem Lineal nach und tragen die gemessene Länge ein; *Zurücksetzen* kehrt zur Größe zurück, die der Monitor meldet. Die Kalibrierung wird mit den Einstellungen gespeichert.
 
 ## Bild entfernen mit `Entf`
 

@@ -109,13 +109,13 @@ pub fn image_pool(
                 ui.button(text)
             }
         };
-        if button(ui, tr!("➕ Add"))
+        if button(ui, tr!("Add"))
             .on_hover_text(&cfg.add_hover)
             .clicked()
         {
             actions.push(PoolAction::Add);
         }
-        if button(ui, tr!("🪄 Distribute onto sheets"))
+        if button(ui, tr!("Distribute onto sheets"))
             .on_hover_text(&cfg.distribute_hover)
             .clicked()
         {
@@ -139,7 +139,7 @@ pub fn image_pool(
 
     if entries.is_empty() {
         ui.label(
-            RichText::new(tr!("Drag images here or click '➕ Add'."))
+            RichText::new(tr!("Drag images here or click 'Add'."))
                 .small()
                 .color(t.text_dim),
         );
@@ -305,9 +305,9 @@ fn pool_item(
         t.text_dim,
     );
     let (badge, badge_col) = match entry.usage_count {
-        0 => (String::from(tr!("○ Not placed")), t.text_faint),
+        0 => (String::from(tr!("Not placed")), t.text_faint),
         1 => (
-            tr!("● Placed ({pages})", pages = entry.usage_pages),
+            tr!("Placed ({pages})", pages = entry.usage_pages),
             Color32::from_rgb(80, 210, 130),
         ),
         n => (
@@ -346,18 +346,14 @@ fn pool_item(
         }
         ui.separator();
         if cfg.crop {
-            item(ui, tr!("✂ Crop image…"), PoolAction::Crop(id));
+            item(ui, tr!("Crop image…"), PoolAction::Crop(id));
         }
-        item(ui, tr!("↻ Rotate 90° right"), PoolAction::Rotate(id, 1));
-        item(ui, tr!("↺ Rotate 90° left"), PoolAction::Rotate(id, 3));
-        item(
-            ui,
-            tr!("↔ Flip horizontally"),
-            PoolAction::FlipHorizontal(id),
-        );
-        item(ui, tr!("↕ Flip vertically"), PoolAction::FlipVertical(id));
+        item(ui, tr!("Rotate 90° right"), PoolAction::Rotate(id, 1));
+        item(ui, tr!("Rotate 90° left"), PoolAction::Rotate(id, 3));
+        item(ui, tr!("Flip horizontally"), PoolAction::FlipHorizontal(id));
+        item(ui, tr!("Flip vertically"), PoolAction::FlipVertical(id));
         ui.separator();
-        item(ui, tr!("🗑 Remove from image pool"), PoolAction::Remove(id));
+        item(ui, tr!("Remove from image pool"), PoolAction::Remove(id));
     });
 }
 

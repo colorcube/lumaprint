@@ -80,7 +80,7 @@ impl LumaPrintApp {
                     &t,
                     &mut layout,
                     &info,
-                    tr!("⚙ Print settings"),
+                    tr!("Print settings"),
                     right_panel_rect,
                 );
                 self.set_dock_layout(layout);
@@ -103,7 +103,7 @@ impl LumaPrintApp {
                     .show_inside(ui, |ui| {
                         // Tab Header Bar: [ 🖨 Drucken | 💾 Export ] - equal width sized to widest tab (text + padding)
                         let avail_w = ui.available_width().max(160.0);
-                        let print_lbl = tr!("🖨 Print");
+                        let print_lbl = tr!("Print");
                         let export_lbl = "💾 Export";
                         let tab_w = measure_tab_width(ui, print_lbl)
                             .max(measure_tab_width(ui, export_lbl))
@@ -158,7 +158,7 @@ impl LumaPrintApp {
                         self.draw_dock_section(
                             ui,
                             "presets",
-                            tr!("★ Presets"),
+                            tr!("Presets"),
                             true,
                             true,
                             |app, ui| {
@@ -307,7 +307,7 @@ impl LumaPrintApp {
         ui.horizontal(|ui| {
             ui.label(RichText::new(&self.session.printer_status.state_summary).color(t.text_dim));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button(tr!("🔄 Refresh IPP")).clicked() {
+                if ui.button(tr!("Refresh IPP")).clicked() {
                     self.session.refresh_printer_status(800);
                 }
             });
@@ -317,7 +317,7 @@ impl LumaPrintApp {
         if self.session.printer_status.channels.is_empty() {
             ui.label(
                 RichText::new(
-                    tr!("No IPP ink levels loaded (query them from the selected printer with '🔄 Refresh IPP')."),
+                    tr!("No IPP ink levels loaded (query them from the selected printer with 'Refresh IPP')."),
                 )
                 .small()
                 .color(t.text_faint),

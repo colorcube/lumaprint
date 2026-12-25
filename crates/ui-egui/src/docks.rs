@@ -194,11 +194,11 @@ impl LumaPrintApp {
             )
             .to_owned(),
             put_on_active: tr!(
-                "📥 Put on sheet {page} · slot {slot}",
+                "Put on sheet {page} · slot {slot}",
                 page = doc.active_page_index + 1,
                 slot = doc.active_slot_index + 1
             ),
-            put_on_new_page: Some(tr!("📄 Put on a new sheet").to_owned()),
+            put_on_new_page: Some(tr!("Put on a new sheet").to_owned()),
             crop: true,
             drop_back_highlight: dragging_slot_image && pointer_in_pool,
         };
@@ -432,7 +432,7 @@ impl LumaPrintApp {
             menu_heading(ui, &tr!("Sheet {page}", page = page_index + 1));
             ui.separator();
             if ui
-                .add_enabled(page_index > 0, MenuItem::new(tr!("◀ Move left")))
+                .add_enabled(page_index > 0, MenuItem::new(tr!("Move left")))
                 .clicked()
             {
                 self.exec(EngineCommand::MovePage {
@@ -444,7 +444,7 @@ impl LumaPrintApp {
             if ui
                 .add_enabled(
                     page_index + 1 < total_pages,
-                    MenuItem::new(tr!("▶ Move right")),
+                    MenuItem::new(tr!("Move right")),
                 )
                 .clicked()
             {
@@ -459,14 +459,12 @@ impl LumaPrintApp {
                 self.exec(EngineCommand::DuplicatePage { page_index });
                 ui.close_menu();
             }
-            if ui.add(MenuItem::new(tr!("🧹 Clear all slots"))).clicked() {
+            if ui.add(MenuItem::new(tr!("Clear sheet"))).clicked() {
                 self.exec(EngineCommand::ClearPageSlots { page_index });
                 ui.close_menu();
             }
             if ui
-                .add(MenuItem::new(tr!(
-                    "🗑 Remove sheet (images stay in the pool)"
-                )))
+                .add(MenuItem::new(tr!("Remove sheet (images stay in the pool)")))
                 .clicked()
             {
                 self.exec(EngineCommand::RemovePage { page_index });

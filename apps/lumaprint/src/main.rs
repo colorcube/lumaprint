@@ -91,10 +91,8 @@ fn main() -> ExitCode {
                 app.enable_screenshot_mode();
             } else {
                 app.enable_settings_persistence();
-                for path in &image_paths {
-                    let _ = app
-                        .session
-                        .execute(EngineCommand::AddImageFile { path: path.clone() });
+                if !image_paths.is_empty() {
+                    app.start_import(image_paths.clone(), None);
                 }
             }
             Ok(Box::new(app))

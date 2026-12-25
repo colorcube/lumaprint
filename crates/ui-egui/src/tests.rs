@@ -1,6 +1,8 @@
 use super::*;
 use crate::canvas::slots::compute_shift_crop_drag;
-use crate::menu::{ONLINE_MANUAL_URL_DE, ONLINE_MANUAL_URL_EN, resolve_user_guide_target_in_roots};
+use lumaprint_shell::guide::{
+    ONLINE_MANUAL_URL_DE, ONLINE_MANUAL_URL_EN, resolve_user_guide_target_in_roots,
+};
 use lumaprint_ui_kit::DockDropTarget;
 
 #[test]
@@ -257,6 +259,7 @@ fn os_drag_and_drop_with_deferred_xdnd_cursor_and_native_dialog_rx_work() {
         app.render_ui(ctx);
     });
     // Dropped onto Bogen -> imported into pool (now 3 images) AND placed onto a new sheet (now 2 pages)!
+    run_until_jobs_end(&mut app, &ctx);
     assert_eq!(app.session.doc.images.len(), 3);
     assert_eq!(app.session.doc.page_count(), 2);
 
@@ -268,9 +271,7 @@ fn os_drag_and_drop_with_deferred_xdnd_cursor_and_native_dialog_rx_work() {
         dir.path().to_path_buf(),
     ]))
     .unwrap();
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        app.render_ui(ctx);
-    });
+    run_until_jobs_end(&mut app, &ctx);
     assert_eq!(app.session.doc.images.len(), 5);
 }
 
@@ -562,7 +563,7 @@ fn dock_placements_tabs_and_collapsible_edges_render_cleanly() {
         );
     });
 
-    // 8. Sticky bottom footer [ 🖨 Drucken | 💾 Export ] tabs & PrintJobUiState two-frame feedback
+    // 8. Sticky bottom footer [ 🖨 Drucken | 💾 Export ] tabs & print feedback
     assert_eq!(app.print_footer_tab, PrintFooterTab::Print);
     app.print_footer_tab = PrintFooterTab::Export;
     let _ = ctx.run(egui::RawInput::default(), |ctx| {
@@ -573,21 +574,9 @@ fn dock_placements_tabs_and_collapsible_edges_render_cleanly() {
     app.print_footer_tab = PrintFooterTab::Print;
     app.session.doc.pages[0].slot_assignments = vec![None; 25];
     app.session.doc.load_active_page_from_list();
-    app.print_job_ui_state = PrintJobUiState::Sending { frames_shown: 0 };
-
-    // Frame 1: renders "⏳ Druckauftrag wird gesendet…" and advances frames_shown to 1
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        app.render_ui(ctx);
-    });
-    assert_eq!(
-        app.print_job_ui_state,
-        PrintJobUiState::Sending { frames_shown: 1 }
-    );
-
-    // Frame 2: executes synchronous print pre-flight and transitions to Error on empty sheet
-    let _ = ctx.run(egui::RawInput::default(), |ctx| {
-        app.render_ui(ctx);
-    });
+    // Printing an empty sheet is refused before a job starts.
+    app.start_print_job();
+    assert!(app.jobs.ids().is_empty());
     assert!(
         matches!(app.print_job_ui_state, PrintJobUiState::Error(ref msg) if msg.contains("No image has been placed")),
         "expected PrintJobUiState::Error on empty sheet, got {:?}",
@@ -722,4 +711,63 @@ BackgroundNormal=61,174,233
         let res_de = resolve_user_guide_target_in_roots(lumaprint_i18n::Language::German, &roots);
         assert!(res_de.starts_with("file://") && res_de.ends_with("/site/handbuch/index.html"));
     }
+}
+
+/// Runs frames until no job is left (or fails after a minute).
+fn run_until_jobs_end(app: &mut LumaPrintApp, ctx: &egui::Context) {
+    let start = std::time::Instant::now();
+    loop {
+        let _ = ctx.run(egui::RawInput::default(), |ctx| app.render_ui(ctx));
+        if app.jobs.ids().is_empty() {
+            return;
+        }
+        assert!(start.elapsed().as_secs() < 60, "job hangs");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn export_runs_as_a_job_and_reports_in_the_footer() {
+    let mut app = LumaPrintApp::new_with_demo();
+    let ctx = egui::Context::default();
+    app.session.doc.export.dpi = 72;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sheet.tif");
+    app.start_export_job(&path.display().to_string());
+    assert!(matches!(
+        app.print_job_ui_state,
+        PrintJobUiState::Running(_)
+    ));
+    assert!(app.jobs.output_running());
+    run_until_jobs_end(&mut app, &ctx);
+    assert!(
+        matches!(app.print_job_ui_state, PrintJobUiState::Success(_)),
+        "{:?}",
+        app.print_job_ui_state
+    );
+    assert!(path.exists());
+}
+
+#[test]
+fn dropped_files_are_imported_as_a_job_onto_the_sheet() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("a.png");
+    lumaprint_codecs::save_png8_with_dpi(40, 30, &vec![90u8; 40 * 30 * 3], 300, &path).unwrap();
+    let mut app = LumaPrintApp::default();
+    let ctx = egui::Context::default();
+    app.start_import(
+        vec![path.display().to_string()],
+        Some(ImportPlacement {
+            start_page: 0,
+            target_slot: Some((0, 0)),
+        }),
+    );
+    run_until_jobs_end(&mut app, &ctx);
+    assert_eq!(app.session.doc.images.len(), 1);
+    assert!(app.import_status.is_none());
+    assert!(app.slot_selected);
+    assert_eq!(
+        app.session.doc.page_slots(0).first().copied().flatten(),
+        Some(app.session.doc.images[0].id)
+    );
 }

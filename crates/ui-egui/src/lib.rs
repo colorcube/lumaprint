@@ -22,12 +22,12 @@ use lumaprint_doc::{
     CanvasBackdropTone, CanvasViewMode, CenteringMode, ColorManagementMode, CropSpec,
     DisplayColorSpaceMode, ExportColorSpace, ExportFileFormat, ExportSettings, FilmstripPosition,
     FrameLineSpec, FreeComposerSpec, GalleryWrapEffect, GalleryWrapSpec, LayoutMode,
-    LayoutTemplate, OutputSharpening, PageListPosition, PersistentSettings, PrintJobDocument,
-    PrintScope, SPOOL_DITHERING_OPTION, SizingCriterion, SlotCaptionMode, SourceImageEntry,
-    StandardLayoutSpec, TemplateLayoutSpec,
+    OutputSharpening, PageListPosition, PersistentSettings, PrintJobDocument, PrintScope,
+    SPOOL_DITHERING_OPTION, SizingCriterion, SlotCaptionMode, SourceImageEntry, StandardLayoutSpec,
+    TemplateLayoutSpec,
 };
 use lumaprint_engine::{
-    EngineCommand, Session, SettingsLoad, load_settings_file, save_settings_file,
+    EngineCommand, ImportPlacement, Session, SettingsLoad, load_settings_file, save_settings_file,
     scan_folder_for_images, settings_file_path,
 };
 use lumaprint_geom::{
@@ -37,7 +37,6 @@ use lumaprint_geom::{
 use lumaprint_i18n::tr;
 use lumaprint_layout::{
     SolvedPageLayout, adjust_margins_for_aspect, builtin_templates, effective_cropped_aspect,
-    resolve_paper_and_printable_area,
 };
 use lumaprint_ui_kit::{
     CanvasView, DockGeometry, DockInfo, DockLayout, DockOutput, DockPanel, DockSide,
@@ -126,40 +125,21 @@ enum NativeDialogResult {
     SelectIccProfile(std::path::PathBuf),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FreeSlotDragKind {
-    Move,
-    ResizeN,
-    ResizeS,
-    ResizeW,
-    ResizeE,
-    ResizeNW,
-    ResizeNE,
-    ResizeSW,
-    ResizeSE,
-}
+pub use lumaprint_shell::drag::{FreeSlotDragKind, FreeSlotDragState};
+pub use lumaprint_shell::jobs::{JobHost, JobKind, JobStatus, Jobs};
 
-impl From<ResizeHandle> for FreeSlotDragKind {
-    fn from(handle: ResizeHandle) -> Self {
-        match handle {
-            ResizeHandle::Nw => Self::ResizeNW,
-            ResizeHandle::Ne => Self::ResizeNE,
-            ResizeHandle::Sw => Self::ResizeSW,
-            ResizeHandle::Se => Self::ResizeSE,
-            ResizeHandle::N => Self::ResizeN,
-            ResizeHandle::S => Self::ResizeS,
-            ResizeHandle::W => Self::ResizeW,
-            ResizeHandle::E => Self::ResizeE,
-        }
+/// The drag kind of a frame handle from the kit's hit test.
+pub(crate) fn drag_kind_of_handle(handle: ResizeHandle) -> FreeSlotDragKind {
+    match handle {
+        ResizeHandle::Nw => FreeSlotDragKind::ResizeNW,
+        ResizeHandle::Ne => FreeSlotDragKind::ResizeNE,
+        ResizeHandle::Sw => FreeSlotDragKind::ResizeSW,
+        ResizeHandle::Se => FreeSlotDragKind::ResizeSE,
+        ResizeHandle::N => FreeSlotDragKind::ResizeN,
+        ResizeHandle::S => FreeSlotDragKind::ResizeS,
+        ResizeHandle::W => FreeSlotDragKind::ResizeW,
+        ResizeHandle::E => FreeSlotDragKind::ResizeE,
     }
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct FreeSlotDragState {
-    pub slot_index: usize,
-    pub kind: FreeSlotDragKind,
-    pub start_pointer_mm: (f64, f64),
-    pub initial_rect_mm: RectMm,
 }
 
 /// Active tab in the sticky bottom panel of the Right Dock (`[ 🖨 Drucken | 💾 Export ]`).
@@ -171,13 +151,12 @@ pub enum PrintFooterTab {
 }
 
 /// Visual feedback state for print and export actions in the sticky bottom footer.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum PrintJobUiState {
     #[default]
     Idle,
-    /// Two-frame progress state so `"⏳ Druckauftrag wird gesendet…"` is rendered on screen before
-    /// the synchronous 720 DPI render & CUPS spool executes.
-    Sending { frames_shown: u8 },
+    /// A print or export job runs on its own thread (progress bar with Cancel).
+    Running(JobStatus),
     /// Green confirmation banner inside the sticky footer.
     Success(String),
     /// Red error banner inside the sticky footer (e.g. unreachable printer, empty sheet, export error).
@@ -204,8 +183,6 @@ pub struct LumaPrintApp {
     pub tokens: Tokens,
     pub kde_typography: KdeTypography,
     pub ui_scale: f32,
-    /// UI language chosen in the settings menu; `None` follows the system locale.
-    pub language: Option<lumaprint_i18n::Language>,
     fonts_installed: bool,
     page_texture: Option<TextureHandle>,
     page_thumb_textures: HashMap<usize, TextureHandle>,
@@ -255,6 +232,14 @@ pub struct LumaPrintApp {
     pub bottom_dock_tab: DockPanel,
     pub print_footer_tab: PrintFooterTab,
     pub print_job_ui_state: PrintJobUiState,
+    /// Print, export and import jobs on their own threads (shared with the KDE shell).
+    pub jobs: Jobs,
+    /// Progress of the running import (shown over the canvas).
+    pub import_status: Option<JobStatus>,
+    /// The window was asked to close while jobs ran: the confirmation is open.
+    pub confirm_quit: bool,
+    /// Quitting with running jobs was confirmed.
+    confirm_quit_accepted: bool,
     /// Settings file, set by `enable_settings_persistence` (unset in snapshot/test mode).
     settings_path: Option<PathBuf>,
     /// Last state written to (or read from) the settings file.
@@ -289,7 +274,6 @@ impl LumaPrintApp {
             tokens: Tokens::for_kind(theme_kind),
             kde_typography: KdeTypography::default(),
             ui_scale: 1.0,
-            language: None,
             fonts_installed: false,
             page_texture: None,
             page_thumb_textures: HashMap::new(),
@@ -332,6 +316,10 @@ impl LumaPrintApp {
             bottom_dock_tab: DockPanel::PageList,
             print_footer_tab: PrintFooterTab::Print,
             print_job_ui_state: PrintJobUiState::Idle,
+            jobs: Jobs::default(),
+            import_status: None,
+            confirm_quit: false,
+            confirm_quit_accepted: false,
             settings_path: None,
             saved_settings: None,
             pool_selected: false,
@@ -380,14 +368,6 @@ impl LumaPrintApp {
                     self.ui_scale = scale.clamp(0.5, 3.0);
                 }
                 self.screen.calibration = settings.screen_pixels_per_mm;
-                self.language = settings
-                    .language
-                    .as_deref()
-                    .and_then(lumaprint_i18n::Language::from_code);
-                lumaprint_i18n::set_language(
-                    self.language
-                        .unwrap_or_else(lumaprint_i18n::Language::from_env),
-                );
                 self.dirty_preview = true;
             }
             SettingsLoad::Missing => {}
@@ -415,29 +395,21 @@ impl LumaPrintApp {
         settings.ui_theme = Some(self.theme_kind.settings_key());
         settings.ui_scale = Some(self.ui_scale);
         settings.screen_pixels_per_mm = self.screen.calibration;
-        settings.language = self.language.map(|l| l.code().to_string());
+        // The language follows the system; an older saved choice is dropped.
+        settings.language = None;
         settings
     }
 
-    /// Sets the UI language from the saved settings, or from the system locale when none is
-    /// saved. Call before the app (and its session) is created, so texts the engine builds at
-    /// startup are already in the right language.
+    /// Sets the UI language from the system locale (as the KDE shell does; there is no
+    /// language menu). Call before the app (and its session) is created, so texts the engine
+    /// builds at startup are already in the right language.
     pub fn init_language() {
-        let saved = settings_file_path()
-            .and_then(|path| match load_settings_file(&path) {
-                SettingsLoad::Loaded(settings) => settings.language,
-                _ => None,
-            })
-            .and_then(|code| lumaprint_i18n::Language::from_code(&code));
-        lumaprint_i18n::set_language(saved.unwrap_or_else(lumaprint_i18n::Language::from_env));
+        lumaprint_i18n::set_language(lumaprint_i18n::Language::from_env());
     }
 
-    /// Switches the UI language (`None` = follow the system locale). Texts the UI builds every
-    /// frame switch at once; texts that were created earlier (status line, preset names) keep
-    /// their language.
-    fn set_ui_language(&mut self, language: Option<lumaprint_i18n::Language>) {
-        self.language = language;
-        lumaprint_i18n::set_language(language.unwrap_or_else(lumaprint_i18n::Language::from_env));
+    /// Switches the UI language for the manual screenshots (English and German pictures).
+    fn set_screenshot_language(&mut self, language: lumaprint_i18n::Language) {
+        lumaprint_i18n::set_language(language);
         // Layout warnings are created by the layout solver; recompute them in the new language.
         self.dirty_preview = true;
     }
@@ -481,6 +453,11 @@ impl LumaPrintApp {
     }
 
     fn exec(&mut self, cmd: EngineCommand) {
+        let _ = self.exec_ok(cmd);
+    }
+
+    /// Like `exec`, and tells whether the command succeeded.
+    fn exec_ok(&mut self, cmd: EngineCommand) -> bool {
         match &cmd {
             EngineCommand::AssignImageToSlot {
                 image_id: Some(_), ..
@@ -490,6 +467,7 @@ impl LumaPrintApp {
             }
             | EngineCommand::PlacePoolImageOnSheet { .. }
             | EngineCommand::ImportAndPlaceOnSheet { .. }
+            | EngineCommand::AddDecodedImage { place: Some(_), .. }
             | EngineCommand::AutoDistributePoolImages { .. }
             | EngineCommand::SelectSlot { .. } => {
                 self.slot_selected = true;
@@ -501,10 +479,15 @@ impl LumaPrintApp {
             }
             _ => {}
         }
-        if let Err(e) = self.session.execute(cmd) {
-            self.notices.error(e.to_string());
-        }
+        let result = self.session.execute(cmd);
         self.dirty_preview = true;
+        match result {
+            Ok(()) => true,
+            Err(e) => {
+                self.notices.error(e.to_string());
+                false
+            }
+        }
     }
 
     fn sync_wayland_color_management(&mut self) {
@@ -532,7 +515,7 @@ impl LumaPrintApp {
         self.ensure_theme_and_fonts(ctx);
         self.handle_keyboard_shortcuts(ctx);
         self.poll_native_dialog(ctx);
-        self.process_pending_print_job(ctx);
+        self.poll_jobs(ctx);
         self.handle_os_dropped_files(ctx);
         self.sync_wayland_color_management();
         self.ensure_thumbnails(ctx);
@@ -560,6 +543,8 @@ impl LumaPrintApp {
         self.draw_drag_tooltip(ctx);
         self.draw_modals(ctx);
         self.draw_notices(ctx);
+        self.draw_import_progress(ctx);
+        self.handle_close_while_jobs_run(ctx);
     }
 
     /// Notices from the engine and the UI over the bottom centre of the canvas (not in the
@@ -585,6 +570,16 @@ impl LumaPrintApp {
     }
 }
 
+/// Jobs add their images through the app's command path; failures become notices.
+impl JobHost for LumaPrintApp {
+    fn exec_job_command(&mut self, cmd: EngineCommand) -> bool {
+        self.exec_ok(cmd)
+    }
+    fn job_error(&mut self, message: String) {
+        self.notices.error(message);
+    }
+}
+
 impl eframe::App for LumaPrintApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         // One undo step per gesture (slider drag, frame drag, run of wheel steps).
@@ -599,6 +594,9 @@ impl eframe::App for LumaPrintApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Quit was confirmed: stop the jobs (a sheet already given to CUPS stays queued).
+        self.jobs
+            .cancel_all_and_wait(std::time::Duration::from_secs(10));
         self.autosave_settings(f64::MAX, true);
     }
 }

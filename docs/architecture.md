@@ -16,7 +16,9 @@
 | **L3** | `lumaprint-render` | Memory-friendly, multithreaded (`rayon`) 16-bit strip/band renderer, Lanczos3 scaling, adaptive *Output sharpening*, Gallery Wrap mirroring/blur & 1:1 test strip cropping |
 | **L4** | `lumaprint-cups`, `lumaprint-ipp` | Generic system printer integration via CUPS (`lpstat`, `lpoptions`, PPD parser, 8-bit PNG spooling via `lp`) as well as a generic IPP status/ink-level client (`marker-levels`) |
 | **L5** | `lumaprint-engine` | `Session` with undo/redo stack, command registry (`every action is a command`), and constraint engine |
+| **L6** | `lumaprint-shell` | Toolkit-independent shell logic shared by the GUI shells: selection rules, canvas pointer interaction (hit tests, frame drag, shift crop, drop rules), template studio state, photo size presets, user guide lookup, JSON view models of the settings panels |
 | **L6** | `lumaprint-ui-egui` | Dark fine-art desktop interface (`egui`/`eframe`) + offscreen snapshot renderer for visual tests |
+| **L6** | `lumaprint-ffi` + `apps/lumaprint-kde/` | Native KDE Plasma shell `lumaprint-kde`: a C ABI (JSON commands/queries, 16-bit sheet previews) around `lumaprint-shell`, linked as a static library into a Qt 6 / KDE Frameworks 6 Widgets application built by the root `CMakeLists.txt` (see [manual chapter 8](manual/en/8-kde-shell.md)) |
 
 ## 2. Separation of Concerns: Layout/Color Management vs. Printer Driver (`L4`)
 

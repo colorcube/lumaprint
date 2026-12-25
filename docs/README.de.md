@@ -15,6 +15,7 @@ Praktische Dokumentation und Fine-Art-Druck-Workflows für Anwender:
 * **[5. Farbmanagement, Softproof & Advanced B&W](manual/de/5-farbmanagement-softproof-und-abw.md):** `Normal`- vs. `Erweitert`-Ansicht, interaktiver Softproof mit Papierweiß-Simulation und Gamut-Warnung sowie das 2D-Tonungsrad für Advanced B&W.
 * **[6. Grundlagen: Farbräume & ICC-Profile erklärt](manual/de/6-farbraeume-und-profile-erklaert.md):** Arbeitsfarbräume (`sRGB`, `Adobe RGB`, `Display P3`, `ProPhoto RGB`), Drucker-Farbverwaltung vs. Host-ICC-Profile und Zusammenspiel von Basismedium und ICC-Profil bei Drittanbieter-Papieren.
 * **[7. Profi-Funktionen, 16-Bit-Export & IPP-Tintenstand](manual/de/7-pro-funktionen-und-ipp.md):** Sammelbogen mit Auto-Nesting, Probestreifen im 1:1-Originalmaßstab, adaptive Druck-Nachschärfung, Passepartout-Signaturtext und generische IPP-Tintenstandsanzeige.
+* **[8. KDE-Plasma-Oberfläche](manual/de/8-kde-oberflaeche.md):** Die native KDE-/Qt-Oberfläche `lumaprint-kde`: lokale Installation, farbverwaltete Arbeitsfläche neben dem sRGB-Fenster, Menüs und Unterschiede zur egui-Oberfläche.
 
 ### HTML-Handbücher mit Zensical generieren
 

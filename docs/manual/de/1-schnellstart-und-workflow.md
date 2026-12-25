@@ -11,10 +11,10 @@ Dieses Kapitel zeigt die Installation von **LumaPrint**, den Start der Desktop-A
 ```bash
 cargo build --release --workspace
 sudo install -m 0755 target/release/lumaprint target/release/lumaprint-cli /usr/local/bin/
-./bin/install-desktop
+./scripts/install-desktop
 ```
 
-Der Aufruf `./bin/install-desktop` installiert den Desktop-Starter (`de.colorcube.lumaprint.desktop`), die AppStream-Metadaten sowie die Anwendungs-Icons in `~/.local/share`, sodass **LumaPrint** direkt im Anwendungsmenü (KDE Plasma, GNOME, Xfce) erscheint.
+Der Aufruf `./scripts/install-desktop` installiert den Desktop-Starter (`de.colorcube.lumaprint.desktop`), die AppStream-Metadaten sowie die Anwendungs-Icons in `~/.local/share`, sodass **LumaPrint** direkt im Anwendungsmenü (KDE Plasma, GNOME, Xfce) erscheint.
 
 ### LumaPrint starten
 
@@ -39,8 +39,8 @@ lumaprint ~/Fotos/FineArt_01.tif ~/Fotos/FineArt_02.tif
 
 ### Schritt 1: Bilder in den Bilder-Pool laden (Linkes Dock)
 
-1. Klicke im **🖼 Bilder-Pool** links auf **+ Hinzufügen** (`Strg+O`) oder ziehe `.tif`-, `.png`-, `.jpg`- oder `.webp`-Dateien per Drag & Drop aus dem Dateimanager in das Fenster.
-2. Um ein Bild auf dem aktuellen Bogen zu platzieren, **doppelklicke** es im Bilder-Pool, **ziehe** es auf einen Slot auf dem Bogen oder klicke auf **🪄 Auf Bögen verteilen**, um alle unplatzierten Bilder automatisch auf Druckbögen zu verteilen.
+1. Klicke im **Bilder-Pool** links auf **+ Hinzufügen** (`Strg+O`) oder ziehe `.tif`-, `.png`-, `.jpg`- oder `.webp`-Dateien per Drag & Drop aus dem Dateimanager in das Fenster.
+2. Um ein Bild auf dem aktuellen Bogen zu platzieren, **doppelklicke** es im Bilder-Pool, **ziehe** es auf einen Slot auf dem Bogen oder klicke auf **Auf Bögen verteilen**, um alle unplatzierten Bilder automatisch auf Druckbögen zu verteilen.
 
 ### Schritt 2: Drucker, Medientyp & Papierformat wählen (Rechtes Dock → `1. Druckereinstellungen`)
 
@@ -65,8 +65,9 @@ lumaprint ~/Fotos/FineArt_01.tif ~/Fotos/FineArt_02.tif
    - **Farbmanagement (ICC-Papierprofil):** LumaPrint wendet das `.icc`-Profil des Papiers an (standardmäßig Relativ farbmetrisch + Tiefenkompensation/BPC) und schaltet die interne Farbkorrektur des Druckertreibers automatisch ab (`NoColorAdjustment`).
    - **Drucker-Automatik:** Übergibt das Bild im weiten `Adobe RGB (1998)`-Farbraum (`LUT 0x06`, wie *Epson Print Layout*) an den Druckertreiber.
    - **Schwarzweiß (Advanced B&W):** Aktiviert den neutralen oder getonten Schwarzweiß-Modus (Ansicht **Erweitert**).
-2. Optional: Aktiviere oben in der Werkzeugleiste **👁 Softproof** (`Strg+Umschalt+S`) und **Papierweiß**, um den Weißpunkt und die Schwarzdichte des Papiers unter `D50 (5000K)`-Normlicht live am Monitor zu prüfen.
-3. Wähle im festen Fußbereich des rechten Docks den **Umfang** (`Alle Bögen` oder `Aktueller Bogen`), aktiviere bei Bedarf **Probestreifen (1:1 Ausschnitt drucken)** für einen papiersparenden Teststreifen und klicke auf **🖨 Drucken** (oder wechsle auf den Tab **💾 Export**, um den Bogen als 16-Bit-TIFF/PNG zu speichern).
+2. Optional: Aktiviere oben in der Werkzeugleiste **Softproof** (`Strg+Umschalt+S`) und **Papierweiß**, um den Weißpunkt und die Schwarzdichte des Papiers unter `D50 (5000K)`-Normlicht live am Monitor zu prüfen.
+3. Wähle im festen Fußbereich des rechten Docks den **Umfang** (`Alle Bögen` oder `Aktueller Bogen`), aktiviere bei Bedarf **Probestreifen (1:1 Ausschnitt drucken)** für einen papiersparenden Teststreifen und klicke auf **Drucken** (oder wechsle auf den Tab **Export**, um den Bogen als 16-Bit-TIFF/PNG zu speichern).
+4. Drucken und Export laufen im Hintergrund: Ein Fortschrittsbalken zeigt Bogen und Schritt, **✕** bricht ab, und das Fenster bleibt bedienbar. Es läuft immer nur ein Druck oder Export. Ein abgebrochener Druck hält vor dem nächsten Bogen an, der an CUPS ginge; schon gesendete Bögen bleiben in der Druckerwarteschlange. Gedruckt wird der Stand beim Klick; spätere Änderungen gelten für den nächsten Druck. Auch Importe laufen im Hintergrund: Die Bilder erscheinen einzeln, der Fortschritt steht unten links über der Arbeitsfläche, und ein Import ist ein Rückgängig-Schritt. Wer das Fenster schließt, während ein Auftrag läuft, wird vorher gefragt.
 
 ---
 

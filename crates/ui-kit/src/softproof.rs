@@ -11,7 +11,7 @@ use crate::menu_checkbox_with_shortcut;
 pub fn softproof_toolbar(ui: &mut Ui, sp: &mut SoftproofConfig) -> bool {
     let mut changed = false;
     if ui
-        .selectable_label(sp.enabled, tr!("👁 Soft proof"))
+        .selectable_label(sp.enabled, tr!("Soft proof"))
         .on_hover_text(tr!(
             "Simulates the selected paper ICC profile on screen (Ctrl+Shift+S)"
         ))
@@ -37,7 +37,7 @@ pub fn softproof_toolbar(ui: &mut Ui, sp: &mut SoftproofConfig) -> bool {
             });
     }
     if ui
-        .selectable_label(sp.gamut_warning, tr!("⚠ Gamut warning"))
+        .selectable_label(sp.gamut_warning, tr!("Gamut warning"))
         .on_hover_text(tr!(
             "Highlights colors that cannot be printed (Ctrl+Shift+G)"
         ))

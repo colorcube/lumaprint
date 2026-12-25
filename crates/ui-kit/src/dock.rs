@@ -523,11 +523,11 @@ fn dock_tab(
 }
 
 fn pool_label(info: &DockInfo) -> String {
-    tr!("🖼 Image pool ({count})", count = info.pool_count)
+    tr!("Image pool ({count})", count = info.pool_count)
 }
 
 fn page_list_label(info: &DockInfo) -> String {
-    tr!("📄 Sheet list ({count})", count = info.page_count)
+    tr!("Sheet list ({count})", count = info.page_count)
 }
 
 /// Tab row of the left or bottom dock: one tab per dock it holds, plus a collapse button.
@@ -566,7 +566,7 @@ fn tab_row(
             } else {
                 (
                     format!("🖼 Pool ({})", info.pool_count),
-                    tr!("📄 Sheets ({count})", count = info.page_count),
+                    tr!("Sheets ({count})", count = info.page_count),
                 )
             };
             let tab_w = measure_tab_width(ui, &pool_lbl)
@@ -935,7 +935,7 @@ pub fn right_dock_header(
     let tabs_max_w = (ui.available_width() - COLLAPSE_BUTTON_W - 8.0).max(60.0);
     let row = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
-        let settings_lbl = tr!("⚙ Settings");
+        let settings_lbl = tr!("Settings");
         let pool_lbl = pool_label(info);
         let tab_w = measure_tab_width(ui, settings_lbl)
             .max(measure_tab_width(ui, &pool_lbl))

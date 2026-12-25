@@ -9,7 +9,11 @@
 
 LumaPrint is **printer-independent** and works out of the box with any printer installed in CUPS (such as the custom Epson SureColor SC-P900 `epson-p900-escpr-cups` driver, Gutenprint, vendor PPDs, or IPP Everywhere queues), while automatically preventing double color management between the application and the printer driver.
 
-![LumaPrint – Fine-Art Print Layout & 16-Bit Color Studio](docs/manual/en/images/ui_overview_standard.png)
+LumaPrint comes with **two user interfaces on the same core**: the cross-desktop egui application `lumaprint` and the native **KDE Plasma** application `lumaprint-kde` (Qt 6 / KDE Frameworks 6: KDE menus, docks, shortcuts and colour schemes). Layout, colour management, soft proof, printing and export behave the same in both, and they share their settings.
+
+![LumaPrint (egui) – Fine-Art Print Layout & 16-Bit Color Studio](docs/manual/en/images/ui_overview_standard.png)
+
+![LumaPrint for KDE Plasma (lumaprint-kde)](docs/manual/en/images/ui_overview_kde.png)
 
 ## Documentation
 
@@ -49,33 +53,80 @@ sudo dnf install ./lumaprint-*.x86_64.rpm
 
 # Debian / Ubuntu (.deb):
 sudo apt install ./lumaprint_*_amd64.deb
+
+# KDE Plasma interface on Fedora 45 (.rpm):
+sudo dnf install ./lumaprint-kde-*.fc45.x86_64.rpm
 ```
 
-Or build and start directly from a source checkout:
+Or build from a source checkout, as described in the next section.
+
+**Native KDE Plasma interface (`lumaprint-kde`, optional):** the same studio as a Qt 6 / KDE
+Frameworks 6 application with KDE menus, docks and colour schemes, built from the same Rust
+core; see [manual chapter 8](docs/manual/en/8-kde-shell.md).
+
+#### Build from source
+
+Both programs are built from one checkout. `lumaprint` (egui) needs only the Rust toolchain and
+the libraries from step 1:
 
 ```bash
-cargo run --release -p lumaprint
+cargo build --release -p lumaprint           # binary: target/release/lumaprint
+cargo run --release -p lumaprint             # build and start
+cargo run --release -p lumaprint -- a.tif    # start with images in the pool
 
-# Or install into ~/.local/bin and ~/.local/share for the current user:
-./bin/install-desktop              # builds --release and installs into ~/.local/{bin,share}
-./bin/install-desktop --uninstall  # removes the installed files
+# Install into ~/.local/{bin,share} for the current user (desktop entry, icons):
+./scripts/install-desktop
+./scripts/install-desktop --uninstall
 ```
+
+`lumaprint-kde` is built with CMake, which builds the Rust core (`lumaprint-ffi`) through cargo
+and then the Qt shell. In addition to step 1 it needs CMake, Ninja (or make), a C++20 compiler,
+Qt 6.6+ and the KDE Frameworks 6 development packages:
+
+```bash
+# Fedora
+sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel kf6-kxmlgui-devel \
+    kf6-kconfigwidgets-devel kf6-kcolorscheme-devel kf6-kcoreaddons-devel \
+    kf6-ki18n-devel kf6-kwidgetsaddons-devel
+
+# Debian 13+ / Ubuntu 25.04+ (KF6 packages)
+sudo apt install cmake ninja-build g++ qt6-base-dev libkf6xmlgui-dev \
+    libkf6configwidgets-dev libkf6colorscheme-dev libkf6coreaddons-dev \
+    libkf6i18n-dev libkf6widgetsaddons-dev
+
+# Arch Linux
+sudo pacman -S cmake ninja qt6-base kxmlgui kconfigwidgets kcolorscheme kcoreaddons \
+    ki18n kwidgetsaddons
+```
+
+```bash
+cmake -S . -B target/kde -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build target/kde                     # binary: target/kde/lumaprint-kde
+./target/kde/lumaprint-kde                   # start (image files or folders as arguments)
+
+# Release build and install into ~/.local (binary, desktop entry, icon):
+scripts/install-kde-local.sh                 # PREFIX=/opt/lumaprint scripts/install-kde-local.sh
+scripts/uninstall-kde-local.sh
+```
+
+Both programs share the settings file `~/.config/lumaprint/settings.json` and can be installed
+side by side.
 
 ### 3. Your First Fine-Art Print in 4 Steps
 
-*(The UI defaults to English and automatically switches to German on German systems; switchable anytime under **Settings → Language**.)*
+*(The UI follows the system language: German on German systems, English otherwise.)*
 
-1. **Add Images to the Pool:** Click **`➕ Add`** (`➕ Hinzufügen`) in the **Image Pool** dock (or drag & drop image files/folders directly from your file manager into the window).
-2. **Place Images on Sheets:** Drag an image from the Pool onto the dashed slot on **Sheet 1**, or click **`🪄 Distribute to Sheets`** (`🪄 Auf Bögen verteilen`) to automatically distribute all unplaced images across one or more print sheets.
+1. **Add Images to the Pool:** Click **`Add`** (`Hinzufügen`) in the **Image Pool** dock (or drag & drop image files/folders directly from your file manager into the window).
+2. **Place Images on Sheets:** Drag an image from the Pool onto the dashed slot on **Sheet 1**, or click **`Distribute to Sheets`** (`Auf Bögen verteilen`) to automatically distribute all unplaced images across one or more print sheets.
 3. **Select Printer, Paper & Color Mode:**
-   - In the right **Print (`🖨 Print`)** dock, choose your **CUPS printer queue**, **Media Type** (including custom media imported from [`ep-media-installer` (`epmi`)](https://github.com/colorcube/ep-media-installer)), **Paper Size**, and **Paper Feed**.
+   - In the right **Print settings** dock, choose your **CUPS printer queue**, **Media Type** (including custom media imported from [`ep-media-installer` (`epmi`)](https://github.com/colorcube/ep-media-installer)), **Paper Size**, and **Paper Feed**.
    - Under **Color Management**, stay in **`Normal`** view for automatic, foolproof operation:
      - **`Color-Managed (ICC Paper Profile)`** (`Farbverbindlich (ICC-Papierprofil)`): LumaPrint transforms the 16-bit image using the paper's ICC profile (*Relative Colorimetric + Black Point Compensation*) and instructs the CUPS driver to disable internal color adjustment (`NoColorAdjustment`).
      - **`Printer Auto`** (`Drucker-Automatik`): Sends the image in *Adobe RGB (1998)* and lets the printer driver perform color conversion (automatically switches to ICC mode if you select third-party custom media or enable Softproof).
    - Switch to **`Advanced`** (`Erweitert`) if you need **Advanced B&W Photo (`ABW`)**, manual ICC profile selection, custom rendering intents, or raw **Calibration (`No Color Management`)** targets.
 4. **Softproof, Print, or Export:**
-   - Toggle **`👁 Softproof`** (with optional **Paper White simulation**, viewing light `D50` / `D65` / `3200K`, and **`⚠ Gamut Warning`**) in the top toolbar to preview how the print will look on your specific paper.
-   - In the sticky footer at the bottom right, choose **`[ 🖨 Print ]`** to verify printer reachability and spool at native 720 DPI to CUPS, or switch to **`[ 💾 Export ]`** to export 16-bit TIFF/PNG sheets (`300` / `360` / `720` / `1440 dpi`).
+   - Toggle **`Softproof`** (with optional **Paper White simulation**, viewing light `D50` / `D65` / `3200K`, and **`Gamut Warning`**) in the top toolbar to preview how the print will look on your specific paper.
+   - In the sticky footer at the bottom right, choose **`[ Print ]`** to verify printer reachability and spool at native 720 DPI to CUPS, or switch to **`[ Export ]`** to export 16-bit TIFF/PNG sheets (`300` / `360` / `720` / `1440 dpi`).
 
 ### 4. Headless CLI Quickstart (`lumaprint-cli`)
 
@@ -121,7 +172,7 @@ While **LumaPrint** works with any CUPS printer (Gutenprint, TurboPrint, vendor 
 
 | Project | Version | Compatible With | Role |
 | :--- | :--- | :--- | :--- |
-| **`LumaPrint` (this repository)** | `0.1.x` | Any CUPS queue<br>`epson-p900-escpr-cups >= 0.3.0`<br>`ep-media-installer >= 0.1.0` | Printer-independent 16-bit Fine-Art print layout, live softproofing, and Advanced B&W studio |
+| **`LumaPrint` (this repository)** | `0.2.x` | Any CUPS queue<br>`epson-p900-escpr-cups >= 0.3.0`<br>`ep-media-installer >= 0.1.0` | Printer-independent 16-bit Fine-Art print layout, live softproofing, and Advanced B&W studio |
 | **[`epson-p900-escpr-cups`](https://github.com/colorcube/epson-p900-escpr-cups)** | `0.3.x` | `LumaPrint >= 0.1.0`<br>`ep-media-installer >= 0.1.0`<br>Any CUPS client | Native Rust CUPS filter (`rastertop900escpr`), dynamic PPD generator, and privileged helper for Epson SureColor SC-P900 / SC-P700 |
 | **[`ep-media-installer` (`epmi`)](https://github.com/colorcube/ep-media-installer)** | `0.1.x` | `epson-p900-escpr-cups >= 0.3.0`<br>`LumaPrint >= 0.1.0` | CLI & GUI (`epmi-gui`) for managing the printer's 30 NVRAM custom media slots via SNMP, `.emx` / cloud media, and system-wide ICC profiles |
 
@@ -131,14 +182,14 @@ While **LumaPrint** works with any CUPS printer (Gutenprint, TurboPrint, vendor 
 
 ### Multi-Page Image Pool & Sheet Workflow
 - **Non-Destructive Image Pool:** Load individual 8-bit/16-bit TIFF, PNG, JPEG, or PPM files or entire directories into the Pool without cluttering your active sheet. Usage badges (`○ Unplaced`, `● Placed (S1)`, `● 2× (S1, S3)`) track where each image is placed.
-- **Multi-Sheet Navigator & Light-Table (`⊞ All Sheets`):** Work on a single sheet in detail (`▢ Single Sheet`) or switch to the multi-sheet light-table overview (`Ctrl+2`) to drag & drop images across slots and sheets.
+- **Multi-Sheet Navigator & Light-Table (`All Sheets`):** Work on a single sheet in detail (`Single Sheet`) or switch to the multi-sheet light-table overview (`Ctrl+2`) to drag & drop images across slots and sheets.
 - **Freely Configurable Docks:** Drag & drop the **Image Pool** and **Sheet List** docks by their tab headers to dock them on the left, right (tabbed), bottom inside the canvas, or full-width across the bottom; collapse any edge with `F8` / `F9` / `F10`.
 
 ### 5 Studio Layout Modes & 2-Stage Template Studio
 - **Standard (`Single Image`):** Size by **Margins** or exact **Image Size** with proportional aspect-ratio locking, one-click centering, custom frame borders (`mm` + custom color palette), and borderless printing (*Auto-Expand Min/Mid/Max* vs. *Retain Size*).
 - **Collection Sheet (`Free Composer`):** Place up to 25 images of arbitrary physical sizes (`9×13`, `10×15`, `13×18`, or custom `mm`) on a sheet with automatic 2D bin-packing and multi-sheet overflow balancing.
 - **Template & 2-Stage Template Studio:**
-  - **Stage 1 (Grid & Bento Wizard):** Configure an $N \times M$ grid with exact outer margins and gutters, then select adjacent cells on the canvas to merge (`🔗 Merge`) or split (`✂ Split`) into custom Bento layouts.
+  - **Stage 1 (Grid & Bento Wizard):** Configure an $N \times M$ grid with exact outer margins and gutters, then select adjacent cells on the canvas to merge (`Merge`) or split (`✂ Split`) into custom Bento layouts.
   - **Stage 2 (Free Slot Editor):** Unlock free positioning and 8-handle resizing with magnetic alignment snapping and exact millimeter input (`X`, `Y`, `Width`, `Height`).
   - Supports **corner crop marks** and **automatic slot captions** (`#01`, filename, dimensions).
 - **Gallery Wrap:** Calculates required paper dimensions, frame depth, back-wrap margin, corner cut marks, and 6 edge-wrap modes (*None, Solid Color, Mirror, Mirror with Soft Shadow/Blur, Extend Image, Extend Image with Soft Shadow/Blur*).
@@ -183,7 +234,9 @@ LumaPrint enforces a strict, dependency-acyclic layered architecture where the c
 | **L4** | [`crates/cups`](crates/cups) | CUPS queue discovery, PPD parser, custom media loader, reachability verifier, and `lp` spooler |
 | **L4** | [`crates/ipp`](crates/ipp) | Generic IPP (`RFC 8011`) client for live printer status and ink/toner levels |
 | **L5** | [`crates/engine`](crates/engine) | Stateful `Session`, undo/redo history, command execution (`EngineCommand`), and media constraint solver |
+| **L6** | [`crates/shell`](crates/shell) | Toolkit-independent shell logic shared by the egui and KDE interfaces (selection, canvas interaction, drop rules, panel view models) |
 | **L6** | [`crates/ui-egui`](crates/ui-egui) | Hardware-accelerated `egui`/`eframe` desktop studio with Wayland color management (`wp_color_manager_v1`) |
+| **L6** | [`crates/ffi`](crates/ffi) + [`apps/lumaprint-kde`](apps/lumaprint-kde) | C ABI of the core and the native KDE Plasma / Qt 6 interface `lumaprint-kde` (built with CMake) |
 | **App** | [`apps/lumaprint`](apps/lumaprint) | Desktop GUI binary |
 | **App** | [`apps/lumaprint-cli`](apps/lumaprint-cli) | Headless CLI binary for batch rendering, scripting, and CI testing |
 

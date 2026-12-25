@@ -1,0 +1,75 @@
+# nfpm configuration for lumaprint-kde, the native KDE Plasma shell (.rpm for Fedora).
+# Build and stage first (from the repository root; the paths below are relative to it):
+#   cmake -S . -B target/kde-rpm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+#   cmake --build target/kde-rpm
+#   DESTDIR="$PWD/target/kde-stage" cmake --install target/kde-rpm
+# Package:
+#   VERSION=0.2.0 nfpm package --config packaging/nfpm-kde.yaml --packager rpm --target dist/
+# The icon is the same file as in the lumaprint package; RPM lets both own it.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: "lumaprint-kde"
+arch: "amd64"
+platform: "linux"
+version: "${VERSION}"
+section: "graphics"
+priority: "optional"
+maintainer: "René Fritz <rf@colorcube.de>"
+description: |
+  LumaPrint for KDE Plasma — the printer-independent 16-bit fine-art print layout,
+  live ICC softproofing and Advanced B&W studio as a native Qt 6 / KDE Frameworks 6
+  application. Same core and settings as the lumaprint package.
+vendor: "colorcube"
+homepage: "https://github.com/colorcube/lumaprint"
+license: "GPL-3.0-or-later"
+
+overrides:
+  rpm:
+    depends:
+      - lcms2
+      - libwayland-client
+      - qt6-qtbase-gui
+      - kf6-kxmlgui
+      - kf6-kconfigwidgets
+      - kf6-kcolorscheme
+      - kf6-kcoreaddons
+      - kf6-ki18n
+      - kf6-kwidgetsaddons
+    recommends:
+      - cups-client
+      - epson-p900-escpr-cups >= 0.3.0
+      - ep-media-installer >= 0.1.0
+
+contents:
+  - src: ./target/kde-stage/usr/bin/lumaprint-kde
+    dst: /usr/bin/lumaprint-kde
+    file_info:
+      mode: 0755
+
+  - src: ./target/kde-stage/usr/share/applications/de.colorcube.lumaprint-kde.desktop
+    dst: /usr/share/applications/de.colorcube.lumaprint-kde.desktop
+    file_info:
+      mode: 0644
+
+  - src: ./target/kde-stage/usr/share/icons/hicolor/scalable/apps/de.colorcube.lumaprint.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/de.colorcube.lumaprint.svg
+    file_info:
+      mode: 0644
+
+  - src: ./target/kde-stage/usr/share/lumaprint-kde/color-schemes
+    dst: /usr/share/lumaprint-kde/color-schemes
+    type: tree
+
+  - src: ./README.md
+    dst: /usr/share/doc/lumaprint-kde/README.md
+    file_info:
+      mode: 0644
+
+  - src: ./LICENSE
+    dst: /usr/share/doc/lumaprint-kde/LICENSE
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: ./packaging/postinstall.sh
+  postremove: ./packaging/postinstall.sh

@@ -1,0 +1,9 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/kxmlgui5/lumaprint-kde">
+        <file>lumaprint-kdeui.rc</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file>lumaprint.svg</file>
+    </qresource>
+</RCC>

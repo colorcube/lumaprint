@@ -1,11 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 – 2026-12-25
+
+### New
+
+- **KDE Plasma interface `lumaprint-kde`:** a second, native Qt 6 / KDE Frameworks 6 interface on the same core (layout, colour management, soft proof, printing and export behave identically; both share the settings file). KDE menus and shortcuts, docks for pool, sheet list, printer, sheet layout, colour management, print and export, KDE colour schemes and Breeze icons, a colour-managed canvas (Wayland colour management), crop dialog, template studio, drag and drop. Built with CMake (`apps/lumaprint-kde`), installed locally with `scripts/install-kde-local.sh`; manual chapter 8.
+- **Fedora package for the KDE interface:** each release builds `lumaprint-kde-<version>-1.fc45.x86_64.rpm` in a Fedora 45 container (`packaging/nfpm-kde.yaml`).
+- **The egui themes as KDE colour schemes:** *LumaPrint Pro* (dark gray, medium gray like EPL, light gray, light) and *LumaPrint Studio* (dark, light) under *Settings → Color Scheme* of the KDE interface; they are not listed in other KDE programs.
+- **Print, export and import run in the background** (both interfaces): a progress bar shows sheet and step and can cancel – a cancelled print stops before the next sheet goes to CUPS. The window stays usable; only one print or export runs at a time, and a job prints the state at its start. Imports add their images one by one, show their progress and are one undo step. Closing the window while a job runs asks first.
 
 ### Changed
 
+- **egui menus like the KDE interface:** *File | Edit | View | Sheet | Image | Settings | Help* with the same entries in both interfaces: print and export in *File*, *Delete selection* in *Edit*, unit of measurement, workspace background and *Panels* (show/hide and dock positions, formerly *Settings → Arrange docks*) in *View*, new *Sheet* and *Image* menus. New shortcuts `Ctrl+O` (add images), `Ctrl+P` (print), `Ctrl+E` (export), `Ctrl+N` (new sheet).
+- **Texts without emoji:** menus, context menus, buttons and messages of the egui interface use plain texts with the same English and German terms as the KDE interface.
+- **Language follows the system:** the language menu is gone (German on German systems, English otherwise); a saved language choice is ignored.
+- **Fixed frame (sizing *Frame*):** the size menu of the image context menu sets the frame size and keeps the *Frame* mode; rotating an image keeps the frame and only turns the image.
+- **No message after a successful import** – the images are visible in the pool anyway; failures are still reported.
+- **Repository layout:** the KDE shell lives in `apps/lumaprint-kde/`, `bin/install-desktop` moved to `scripts/install-desktop`, `nfpm.yaml` to `packaging/`, and the CMake build folders to `target/kde*`. The CMake build takes its version from `Cargo.toml`.
+
 - **README:** new section on the sibling app LumaZine (photo zines and booklets).
-- **Menus like in KDE apps:** every entry has an icon column on the left (icon, check box or radio mark, or empty, so all texts start at the same place), the text, and the shortcut right-aligned and dimmed, with translated modifier names (*Strg+Umschalt+S*). Submenus and headings line up; context menus (sheet, image slot, pool) too. *Distribute pool onto sheets* moved from *File* to *Edit*, *Reset all settings* to *Settings*; new *File → Quit* (`Ctrl+Q`). Shared with LumaZine as `lumaprint_ui_kit::MenuItem` / `menu_entry` / `menu_check` / `menu_radio` / `menu_sub` / `menu_heading`.
+- **Menus like in KDE apps:** every entry has an icon column on the left (icon, check box or radio mark, or empty, so all texts start at the same place), the text, and the shortcut right-aligned and dimmed, with translated modifier names (*Strg+Umschalt+S*). Submenus and headings line up; context menus (sheet, image slot, pool) too. *Reset all settings* moved to *Settings*; new *File → Quit* (`Ctrl+Q`). Shared with LumaZine as `lumaprint_ui_kit::MenuItem` / `menu_entry` / `menu_check` / `menu_radio` / `menu_sub` / `menu_heading`.
 - **Active states look alike:** every on/off control (toolbar toggles, alignment and bold/italic buttons, the position picker) shows "on" like a selected choice – filled with the theme's accent – and "off" in the normal text colour; only unavailable controls are faint.
 - **Image action strip:** a little taller (46 pt) with a separator line to the canvas and icon-high dividers (the strip keeps its height), in the theme's toolbar colour (it was a fixed dark tint that turned icons black on light themes); without an image it stays empty instead of showing greyed icons. Icons stay in the text colour (equally bright with a grey accent): the active mode is underlined in the accent, hover shows a background, *remove* turns the danger colour.
 
@@ -16,6 +30,9 @@
 - **German wording:** *Lineale anzeigen* (instead of *Zeige Lineal*), *90° nach links/rechts drehen*, and the UI size options in lower case (*90 % (kompakt)*), matching LumaZine.
 
 ### Internal
+- New crates **`lumaprint-shell`** (toolkit-independent shell logic: selection, canvas interaction, drop rules, template studio state, panel view models as JSON) and **`lumaprint-ffi`** (panic-safe C ABI with JSON commands/queries and 16-bit previews for the KDE interface).
+- Background jobs: `lumaprint_shell::jobs::Jobs` (one thread per job, `JobHost` for the shell's command path), engine `Session::prepare_print` / `prepare_export` → `OutputJob` (document copy, placed images as shared `Arc<ImageBuffer16>`, ICC profile, CUPS request), `decode_image_file` + `EngineCommand::AddDecodedImage` (one undo step per import job), `RenderObserver` in `lumaprint-render` for progress and cancelling between steps.
+- `lumaprint_ui_kit::kde_scheme` writes the KDE `.colors` files from the egui theme tokens; a test keeps `apps/lumaprint-kde/resources/color-schemes` in sync.
 - **Notices in the kit:** `lumaprint_ui_kit::Notices` / `notices_overlay` (shared with LumaZine); the engine reports `EngineNotice`s (`Session::take_notices`) instead of setting `status_message`.
 - **Bordered spool crop shared:** cutting a bordered sheet to the PPD's imageable area before `lp` moved from `lumaprint-render` to `lumaprint_cups::bordered_spool_crop` / `ppd_max_imageable_dots` (unchanged), so LumaZine sends its sheets the same way.
 - **Text: paragraph spacing.** `lumaprint_text::TextStyle::paragraph_spacing` (in lines, default 0) adds space between paragraphs; layout, rasterizing, measuring, *fit to frame* and the editing geometry all include it.
