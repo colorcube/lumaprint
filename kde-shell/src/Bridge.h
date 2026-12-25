@@ -17,8 +17,11 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QList>
 #include <QObject>
 #include <QString>
+
+class QTimer;
 
 namespace lumaprint {
 
@@ -59,12 +62,22 @@ public:
     }
 
     /// Named query that changes the model (panel operations such as "printer.select",
-    /// "layout.patch", "color.softproof", "print"): like query(), then notifyIfChanged().
+    /// "layout.patch", "color.softproof"): like query(), then notifyIfChanged().
     QJsonValue op(const char* name, const QJsonValue& args = QJsonValue()) {
         QJsonValue result = query(name, args);
         notifyIfChanged();
         return result;
     }
+
+    /// Starts a job on its own thread ("job.print", "job.export", "job.import"). Answers
+    /// {"ok": true, "id": n} and then polls the job until it ends (jobProgress, jobFinished),
+    /// or {"ok": false, "message": …} when the start was refused.
+    QJsonObject startJob(const char* name, const QJsonValue& args = QJsonValue());
+    /// Asks job `id` to stop; it still ends with jobFinished.
+    void cancelJob(quint64 id);
+    bool hasJobs() const { return !m_jobs.isEmpty(); }
+    /// Cancels all jobs and waits up to `ms` for them to end (on quit).
+    void cancelJobsAndWait(int ms);
 
     /// Canvas pointer event (see lp_canvas_event).
     QJsonObject canvasEvent(const QJsonObject& event);
@@ -88,12 +101,19 @@ signals:
     void changed();
     /// A message for the notification area.
     void notice(bool error, const QString& text);
+    /// Progress of a running job (a JobStatus: id, kind, fraction, text, cancelling).
+    void jobProgress(const QJsonObject& status);
+    /// A job ended; `status["feedback"]` says how ({ok, message}).
+    void jobFinished(const QJsonObject& status);
 
 private:
     void flushNotices();
+    void pollJobs();
 
     LpShell* m_handle = nullptr;
     quint64 m_lastGeneration = 0;
+    QTimer* m_jobTimer = nullptr;
+    QList<quint64> m_jobs;
 };
 
 } // namespace lumaprint

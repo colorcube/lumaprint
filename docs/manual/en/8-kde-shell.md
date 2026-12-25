@@ -115,7 +115,12 @@ better:
   shown; information and errors are. Information closes after a few seconds, errors stay
   until closed.
 - **Large folders** (more than 50 images) ask in a KDE message box before they are imported.
-- **Print** runs in the foreground; the window shows a busy cursor and the result as a message.
+- **Print, export and import run in the background:** the window stays usable. The Print and
+  Export docks show a progress bar (sheet, step) with a cancel button; only one print or export
+  runs at a time. A cancelled print stops before the next sheet goes to CUPS; sheets already
+  sent stay in the printer queue. A job prints the state at its start; later edits apply to the
+  next print. Imports show their progress in the status bar, the images appear one by one, and
+  one import is one undo step. Quitting while a job runs asks first.
 
 ## For developers
 
@@ -158,3 +163,13 @@ back for 80 ms so the drop gap does not close and reopen, and docks do not slide
 (`AnimatedDocks` off) because a sliding gap keeps moving the canvas edge under the pointer.
 A dock restored as floating is shown again once the main window is up, otherwise it stays
 invisible on Wayland.
+
+Print, export and import are jobs on their own threads (`lumaprint-shell::jobs`); the
+controller and its session stay on the GUI thread. `Session::prepare_print` /
+`prepare_export` build an `OutputJob`: a copy of the document, the placed images as shared
+`Arc<ImageBuffer16>`, the ICC profile and the CUPS request. The renderer reports its steps per
+sheet (`RenderObserver`) and can be cancelled between them. An import decodes on a thread
+(`decode_image_file`) and passes each image through a channel with room for one image;
+`EngineCommand::AddDecodedImage` adds it on the GUI thread, and consecutive images of one job
+share an undo step. The KDE shell starts jobs with the queries `job.print`, `job.export` and
+`job.import` and polls them every 100 ms (`job.poll`); no callback crosses threads.

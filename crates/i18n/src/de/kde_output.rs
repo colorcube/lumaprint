@@ -29,4 +29,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "The image is no longer in the pool.",
         "Das Bild ist nicht mehr im Bilder-Pool.",
     ),
+    ("Preparing…", "Wird vorbereitet…"),
+    ("Cancelling…", "Wird abgebrochen…"),
 ];

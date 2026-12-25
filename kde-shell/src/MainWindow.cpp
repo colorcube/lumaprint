@@ -40,6 +40,8 @@
 #include <QDockWidget>
 #include <QScopedValueRollback>
 #include <QTimer>
+#include <QToolButton>
+#include <QProgressBar>
 #include <QLoggingCategory>
 #include <QDrag>
 #include <QDragEnterEvent>
@@ -179,6 +181,22 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
     m_zoomLabel = new QLabel(statusBar());
     m_spaceLabel->setToolTip(T("Colour space of the canvas surface (the rest of the window is sRGB)"));
     statusBar()->addWidget(m_warning, 1);
+    m_importBar = new QProgressBar(statusBar());
+    m_importBar->setRange(0, 1000);
+    m_importBar->setMaximumWidth(260);
+    m_importBar->setVisible(false);
+    m_importCancel = new QToolButton(statusBar());
+    m_importCancel->setIcon(QIcon::fromTheme(QStringLiteral("process-stop")));
+    m_importCancel->setToolTip(T("Cancel the import (images added so far stay in the pool)"));
+    m_importCancel->setAutoRaise(true);
+    m_importCancel->setVisible(false);
+    connect(m_importCancel, &QToolButton::clicked, this, [this] {
+        for (quint64 id : std::as_const(m_importJobs)) {
+            m_bridge->cancelJob(id);
+        }
+    });
+    statusBar()->addPermanentWidget(m_importBar);
+    statusBar()->addPermanentWidget(m_importCancel);
     statusBar()->addPermanentWidget(m_spaceLabel);
     statusBar()->addPermanentWidget(m_zoomLabel);
 
@@ -240,6 +258,8 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
 
     connect(m_bridge, &Bridge::changed, this, &MainWindow::refresh);
     connect(m_bridge, &Bridge::notice, this, &MainWindow::showNotice);
+    connect(m_bridge, &Bridge::jobProgress, this, &MainWindow::updateImportProgress);
+    connect(m_bridge, &Bridge::jobFinished, this, &MainWindow::updateImportProgress);
     m_autosave.setInterval(1000);
     connect(&m_autosave, &QTimer::timeout, this, [this] { m_bridge->query("save_settings"); });
     m_autosave.start();
@@ -981,7 +1001,40 @@ void MainWindow::importPaths(const QStringList& paths) {
     if (!files || files->isEmpty()) {
         return;
     }
-    m_bridge->exec("ImportImageFiles", QJsonObject{{QStringLiteral("paths"), QJsonArray::fromStringList(*files)}});
+    startImport(*files, QJsonValue());
+}
+
+void MainWindow::startImport(const QStringList& files, const QJsonValue& place) {
+    // Decoding runs on a thread in the core; the images appear one by one.
+    QJsonObject args{{QStringLiteral("paths"), QJsonArray::fromStringList(files)}};
+    if (place.isObject()) {
+        args.insert(QStringLiteral("place"), place);
+    }
+    const QJsonObject started = m_bridge->startJob("job.import", args);
+    if (started.value(QStringLiteral("ok")).toBool()) {
+        m_importJobs.append(static_cast<quint64>(started.value(QStringLiteral("id")).toDouble()));
+        updateImportProgress(QJsonObject());
+    }
+}
+
+void MainWindow::updateImportProgress(const QJsonObject& status) {
+    if (status.contains(QStringLiteral("id"))) {
+        const quint64 id = static_cast<quint64>(status.value(QStringLiteral("id")).toDouble());
+        if (!m_importJobs.contains(id)) {
+            return;
+        }
+        if (!status.value(QStringLiteral("running")).toBool()) {
+            m_importJobs.removeAll(id);
+        } else {
+            m_importBar->setValue(static_cast<int>(std::lround(status.value(QStringLiteral("fraction")).toDouble() * 1000.0)));
+            m_importBar->setFormat(Tf("Importing: {progress}", {{"progress", status.value(QStringLiteral("text")).toString()}}));
+        }
+    } else if (!m_importJobs.isEmpty()) {
+        m_importBar->setValue(0);
+        m_importBar->setFormat(T("Importing…"));
+    }
+    m_importBar->setVisible(!m_importJobs.isEmpty());
+    m_importCancel->setVisible(!m_importJobs.isEmpty());
 }
 
 void MainWindow::filesDropped(const QStringList& paths, int page, int slot) {
@@ -989,22 +1042,17 @@ void MainWindow::filesDropped(const QStringList& paths, int page, int slot) {
     if (!files || files->isEmpty()) {
         return;
     }
-    const QJsonArray list = QJsonArray::fromStringList(*files);
-    m_bridge->action(QJsonValue(QStringLiteral("BeginGesture")));
     if (page < 0) {
+        // The "new sheet" card: a new sheet, the images from there on.
         m_bridge->exec("AddPage", QJsonObject{{QStringLiteral("initial_image_id"), QJsonValue()}});
-        m_bridge->exec("ImportAndPlaceOnSheet",
-                       QJsonObject{{QStringLiteral("paths"), list}, {QStringLiteral("target_slot"), QJsonValue()}});
-    } else {
-        if (page != m_state.value(QStringLiteral("active_page")).toInt()) {
-            m_bridge->exec("SelectPage", QJsonObject{{QStringLiteral("page_index"), page}});
-        }
-        m_bridge->exec("ImportAndPlaceOnSheet",
-                       QJsonObject{{QStringLiteral("paths"), list},
-                                   {QStringLiteral("target_slot"),
-                                    slot >= 0 ? QJsonValue(QJsonArray{page, slot}) : QJsonValue()}});
+        page = m_bridge->queryObject("state").value(QStringLiteral("active_page")).toInt();
+        slot = -1;
+    } else if (page != m_state.value(QStringLiteral("active_page")).toInt()) {
+        m_bridge->exec("SelectPage", QJsonObject{{QStringLiteral("page_index"), page}});
     }
-    m_bridge->action(QJsonValue(QStringLiteral("EndGesture")));
+    startImport(*files, QJsonObject{{QStringLiteral("start_page"), page},
+                                    {QStringLiteral("target_slot"),
+                                     slot >= 0 ? QJsonValue(QJsonArray{page, slot}) : QJsonValue()}});
 }
 
 void MainWindow::addImages() {
@@ -1266,6 +1314,18 @@ bool MainWindow::event(QEvent* event) {
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
+    if (m_bridge->hasJobs()) {
+        const auto answer = KMessageBox::questionTwoActions(
+            this, T("A print, export or import is still running. Cancel it and quit?"), T("Quit"),
+            KGuiItem(T("Cancel and quit"), QStringLiteral("application-exit")),
+            KGuiItem(T("Keep running"), QStringLiteral("media-playback-start")));
+        if (answer != KMessageBox::PrimaryAction) {
+            event->ignore();
+            return;
+        }
+        // A sheet already handed to CUPS stays in the printer queue.
+        m_bridge->cancelJobsAndWait(10000);
+    }
     m_bridge->query("save_settings");
     KXmlGuiWindow::closeEvent(event);
 }

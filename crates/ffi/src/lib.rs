@@ -263,12 +263,57 @@ pub extern "C" fn lp_query(
 fn query(ctrl: &mut Controller, name: &str, args: &Value) -> Value {
     let arg_str = |key: &str| args.get(key).and_then(Value::as_str).unwrap_or_default();
     match name {
-        "print" => serde_json::to_value(ctrl.print()).unwrap_or(Value::Null),
-        "export" => serde_json::to_value(ctrl.export(arg_str("path"))).unwrap_or(Value::Null),
         "refresh_status" => {
             ctrl.refresh_printer_status();
             Value::Bool(true)
         }
+        // Jobs on their own threads: start answers {"ok": true, "id": n} or the feedback of
+        // a refused start; "job.poll" answers a JobStatus (null once forgotten).
+        "job.print" => job_started(ctrl.start_print()),
+        "job.export" => job_started(ctrl.start_export(arg_str("path"))),
+        "job.import" => {
+            let paths: Vec<String> = args
+                .get("paths")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let place = args.get("place").and_then(|p| {
+                let start_page = usize::try_from(p.get("start_page")?.as_u64()?).ok()?;
+                let target_slot = p.get("target_slot").and_then(|t| {
+                    let pair = t.as_array()?;
+                    Some((
+                        usize::try_from(pair.first()?.as_u64()?).ok()?,
+                        usize::try_from(pair.get(1)?.as_u64()?).ok()?,
+                    ))
+                });
+                Some(lumaprint_engine::ImportPlacement {
+                    start_page,
+                    target_slot,
+                })
+            });
+            json!({ "ok": true, "id": ctrl.start_import(paths, place) })
+        }
+        "job.poll" => {
+            let id = args.get("id").and_then(Value::as_u64).unwrap_or_default();
+            ctrl.poll_job(id)
+                .and_then(|s| serde_json::to_value(s).ok())
+                .unwrap_or(Value::Null)
+        }
+        "job.cancel" => {
+            if let Some(id) = args.get("id").and_then(Value::as_u64) {
+                ctrl.cancel_job(id);
+            }
+            Value::Bool(true)
+        }
+        "jobs" => json!({
+            "ids": ctrl.job_ids(),
+            "output_running": ctrl.output_job_running(),
+        }),
         "notices" => serde_json::to_value(ctrl.take_notices()).unwrap_or(Value::Null),
         "save_settings" => {
             ctrl.save_settings_if_changed();
@@ -290,6 +335,13 @@ fn query(ctrl: &mut Controller, name: &str, args: &Value) -> Value {
         }
         "wayland_probe" => wayland_json(),
         _ => lumaprint_shell::vm::query(ctrl, name, args),
+    }
+}
+
+fn job_started(started: Result<u64, lumaprint_shell::controller::JobFeedback>) -> Value {
+    match started {
+        Ok(id) => json!({ "ok": true, "id": id }),
+        Err(feedback) => json!({ "ok": false, "message": feedback.message }),
     }
 }
 
@@ -539,6 +591,41 @@ mod tests {
         assert!(lp_image_thumbnail(h, 1, 50, 50, &mut img));
         assert_eq!(img.bytes_per_channel, 1);
         lp_image_free(&mut img);
+        lp_destroy(h);
+    }
+
+    #[test]
+    fn jobs_start_poll_and_finish_through_queries() {
+        let h = lp_create(false);
+        let cmd = CString::new("\"AddDemoImages\"").unwrap();
+        assert!(lp_exec(h, cmd.as_ptr()));
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("out.png");
+        let started = q(
+            h,
+            "job.export",
+            &json!({ "path": path.display().to_string() }).to_string(),
+        );
+        assert_eq!(started["ok"], Value::Bool(true));
+        let id = started["id"].as_u64().unwrap();
+        assert_eq!(q(h, "jobs", "null")["output_running"], Value::Bool(true));
+        let refused = q(h, "job.print", "null");
+        assert_eq!(refused["ok"], Value::Bool(false));
+        let start = std::time::Instant::now();
+        let status = loop {
+            let s = q(h, "job.poll", &json!({ "id": id }).to_string());
+            if s["running"] == Value::Bool(false) {
+                break s;
+            }
+            assert!(start.elapsed().as_secs() < 60);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        assert_eq!(status["feedback"]["ok"], Value::Bool(true), "{status}");
+        assert!(path.exists());
+        assert_eq!(
+            q(h, "job.poll", &json!({ "id": id }).to_string()),
+            Value::Null
+        );
         lp_destroy(h);
     }
 

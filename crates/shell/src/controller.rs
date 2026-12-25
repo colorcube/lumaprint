@@ -290,6 +290,8 @@ pub struct Controller {
     saved_settings: Option<PersistentSettings>,
     /// Shell settings of the egui shell in the shared settings file, written back unchanged.
     foreign_settings: Option<PersistentSettings>,
+    /// Print, export and import jobs running on their own threads.
+    pub(crate) jobs: crate::jobs::Jobs,
 }
 
 impl Default for Controller {
@@ -313,6 +315,7 @@ impl Controller {
             settings_path: None,
             saved_settings: None,
             foreign_settings: None,
+            jobs: crate::jobs::Jobs::default(),
         }
     }
 
@@ -361,6 +364,7 @@ impl Controller {
             }
             | EngineCommand::PlacePoolImageOnSheet { .. }
             | EngineCommand::ImportAndPlaceOnSheet { .. }
+            | EngineCommand::AddDecodedImage { place: Some(_), .. }
             | EngineCommand::AutoDistributePoolImages { .. }
             | EngineCommand::SelectSlot { .. } => self.slot_selected = true,
             EngineCommand::AssignImageToSlot { image_id: None, .. }
@@ -1698,47 +1702,6 @@ pub struct JobFeedback {
 }
 
 impl Controller {
-    /// Sends the print job to the printer at 720 dpi (synchronous, like the egui shell).
-    pub fn print(&mut self) -> JobFeedback {
-        let result = self.session.send_print_job_to_printer(720);
-        self.touch();
-        match result {
-            Ok(message) => JobFeedback { ok: true, message },
-            Err(e) => JobFeedback {
-                ok: false,
-                message: match e {
-                    lumaprint_engine::EngineError::Cups(ce) => ce.to_string(),
-                    lumaprint_engine::EngineError::InvalidParam(msg) => msg,
-                    other => tr!("Print error: {error}", error = other),
-                },
-            },
-        }
-    }
-
-    /// Exports the sheet(s) as a 16-bit file; adds the format's extension when `path` has none.
-    pub fn export(&mut self, path: &str) -> JobFeedback {
-        let mut path = PathBuf::from(path);
-        if path.extension().is_none() {
-            path.set_extension(self.session.doc.export.format.extension());
-        }
-        let shown = path.to_string_lossy().into_owned();
-        let dpi = self.session.doc.export.dpi.max(72);
-        match self.session.export_print_file(&path, dpi) {
-            Ok(()) => JobFeedback {
-                ok: true,
-                message: tr!(
-                    "Sheet ({dpi} dpi) exported to '{path}'.",
-                    dpi = dpi,
-                    path = shown
-                ),
-            },
-            Err(e) => JobFeedback {
-                ok: false,
-                message: tr!("Export error: {error}", error = e),
-            },
-        }
-    }
-
     /// Queries ink levels and printer state over IPP.
     pub fn refresh_printer_status(&mut self) {
         self.session.refresh_printer_status(800);

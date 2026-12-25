@@ -1480,6 +1480,7 @@ dependencies = [
  "lumaprint-i18n",
  "lumaprint-shell",
  "serde_json",
+ "tempfile",
  "wayland-client",
  "wayland-protocols",
 ]

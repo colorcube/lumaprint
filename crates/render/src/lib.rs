@@ -23,18 +23,49 @@ use lumaprint_geom::{RectMm, mm_to_dots};
 use lumaprint_layout::{SolvedPageLayout, solve_page_layout_at};
 use rayon::prelude::*;
 use std::collections::HashMap;
+use std::sync::Arc;
 use thiserror::Error;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum RenderError {
     #[error("color buffer error: {0}")]
     Color(#[from] ColorError),
+    #[error("rendering cancelled")]
+    Cancelled,
 }
+
+/// A step of rendering one sheet, reported to a [`RenderObserver`] before it starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenderStep {
+    /// Resampling and colour conversion of image `index` (0-based) of `count` on the sheet.
+    Image { index: usize, count: usize },
+    /// Output sharpening of the whole sheet.
+    Sharpening,
+}
+
+/// Follows a long render (print, export) and may cancel it.
+pub trait RenderObserver: Sync {
+    /// Called before each step; `false` cancels the render with [`RenderError::Cancelled`].
+    fn step(&self, step: RenderStep) -> bool;
+}
+
+/// Observer that never cancels (previews, tests).
+pub struct NoObserver;
+
+impl RenderObserver for NoObserver {
+    fn step(&self, _step: RenderStep) -> bool {
+        true
+    }
+}
+
+/// Decoded source images by id, with their working colour space. The pixels are shared
+/// (`Arc`), so a print or export job on another thread can hold them without copying.
+pub type ImageBuffers = HashMap<u64, (Arc<ImageBuffer16>, WorkingColorSpace)>;
 
 /// Renders the currently active page (`doc.active_page_index`) into a 16-bit RGB buffer at `target_dpi`.
 pub fn render_page_16bit(
     doc: &PrintJobDocument,
-    image_buffers: &HashMap<u64, (ImageBuffer16, WorkingColorSpace)>,
+    image_buffers: &ImageBuffers,
     icc_profile: Option<&IccProfile>,
     target_dpi: u32,
     for_screen_preview: bool,
@@ -53,9 +84,28 @@ pub fn render_page_16bit(
 pub fn render_export_page_at_16bit(
     doc: &PrintJobDocument,
     page_index: usize,
-    image_buffers: &HashMap<u64, (ImageBuffer16, WorkingColorSpace)>,
+    image_buffers: &ImageBuffers,
     icc_profile: Option<&IccProfile>,
     target_dpi: u32,
+) -> Result<(ImageBuffer16, SolvedPageLayout), RenderError> {
+    render_export_page_at_16bit_observed(
+        doc,
+        page_index,
+        image_buffers,
+        icc_profile,
+        target_dpi,
+        &NoObserver,
+    )
+}
+
+/// [`render_export_page_at_16bit`] that reports its steps to `observer`, which may cancel.
+pub fn render_export_page_at_16bit_observed(
+    doc: &PrintJobDocument,
+    page_index: usize,
+    image_buffers: &ImageBuffers,
+    icc_profile: Option<&IccProfile>,
+    target_dpi: u32,
+    observer: &dyn RenderObserver,
 ) -> Result<(ImageBuffer16, SolvedPageLayout), RenderError> {
     let mut export_doc = doc.clone();
     match doc.export.color_space {
@@ -75,13 +125,14 @@ pub fn render_export_page_at_16bit(
             export_doc.color.adjustments = Default::default();
         }
     }
-    render_page_at_16bit(
+    render_page_at_16bit_observed(
         &export_doc,
         page_index,
         image_buffers,
         icc_profile,
         target_dpi,
         false,
+        observer,
     )
 }
 
@@ -89,10 +140,31 @@ pub fn render_export_page_at_16bit(
 pub fn render_page_at_16bit(
     doc: &PrintJobDocument,
     page_index: usize,
-    image_buffers: &HashMap<u64, (ImageBuffer16, WorkingColorSpace)>,
+    image_buffers: &ImageBuffers,
     icc_profile: Option<&IccProfile>,
     target_dpi: u32,
     for_screen_preview: bool,
+) -> Result<(ImageBuffer16, SolvedPageLayout), RenderError> {
+    render_page_at_16bit_observed(
+        doc,
+        page_index,
+        image_buffers,
+        icc_profile,
+        target_dpi,
+        for_screen_preview,
+        &NoObserver,
+    )
+}
+
+/// [`render_page_at_16bit`] that reports its steps to `observer`, which may cancel.
+pub fn render_page_at_16bit_observed(
+    doc: &PrintJobDocument,
+    page_index: usize,
+    image_buffers: &ImageBuffers,
+    icc_profile: Option<&IccProfile>,
+    target_dpi: u32,
+    for_screen_preview: bool,
+    observer: &dyn RenderObserver,
 ) -> Result<(ImageBuffer16, SolvedPageLayout), RenderError> {
     let solved = solve_page_layout_at(doc, page_index);
     let (full_w, full_h) = solved.paper_size_mm.to_dots(target_dpi);
@@ -155,10 +227,26 @@ pub fn render_page_at_16bit(
     );
 
     // Draw each solved image slot
+    let image_count = solved
+        .slots
+        .iter()
+        .filter(|s| {
+            s.assigned_image_id
+                .is_some_and(|id| image_buffers.contains_key(&id))
+        })
+        .count();
+    let mut image_index = 0usize;
     for slot in &solved.slots {
         if let Some(img_id) = slot.assigned_image_id
             && let Some((src_buf, src_space)) = image_buffers.get(&img_id)
         {
+            if !observer.step(RenderStep::Image {
+                index: image_index,
+                count: image_count,
+            }) {
+                return Err(RenderError::Cancelled);
+            }
+            image_index += 1;
             let src_entry = doc.images.iter().find(|e| e.id == img_id);
             let crop = src_entry.map(|e| e.crop).unwrap_or_default();
 
@@ -266,6 +354,9 @@ pub fn render_page_at_16bit(
 
     // Apply adaptive Output Sharpening for print rendering (disabled during screen preview)
     if !for_screen_preview && doc.color.output_sharpening != OutputSharpening::Off {
+        if !observer.step(RenderStep::Sharpening) {
+            return Err(RenderError::Cancelled);
+        }
         let is_matte = find_media_type(&doc.printer.media_key)
             .map(|m| m.uses_matte_black)
             .unwrap_or(false);
@@ -296,19 +387,39 @@ pub fn render_page_at_16bit(
 pub fn render_cups_spool_page_at_16bit(
     doc: &PrintJobDocument,
     page_index: usize,
-    image_buffers: &HashMap<u64, (ImageBuffer16, WorkingColorSpace)>,
+    image_buffers: &ImageBuffers,
     icc_profile: Option<&IccProfile>,
     target_dpi: u32,
 ) -> Result<(ImageBuffer16, SolvedPageLayout), RenderError> {
+    render_cups_spool_page_at_16bit_observed(
+        doc,
+        page_index,
+        image_buffers,
+        icc_profile,
+        target_dpi,
+        &NoObserver,
+    )
+}
+
+/// [`render_cups_spool_page_at_16bit`] that reports its steps to `observer`, which may cancel.
+pub fn render_cups_spool_page_at_16bit_observed(
+    doc: &PrintJobDocument,
+    page_index: usize,
+    image_buffers: &ImageBuffers,
+    icc_profile: Option<&IccProfile>,
+    target_dpi: u32,
+    observer: &dyn RenderObserver,
+) -> Result<(ImageBuffer16, SolvedPageLayout), RenderError> {
     let mut full_doc = doc.clone();
     full_doc.test_strip.enabled = false;
-    let (mut page_buf, solved) = render_page_at_16bit(
+    let (mut page_buf, solved) = render_page_at_16bit_observed(
         &full_doc,
         page_index,
         image_buffers,
         icc_profile,
         target_dpi,
         false,
+        observer,
     )?;
 
     let full_w = page_buf.width;
@@ -1123,7 +1234,7 @@ mod tests {
         });
         doc.slot_assignments = vec![Some(1)];
         let mut map = HashMap::new();
-        map.insert(1, (img, WorkingColorSpace::Srgb));
+        map.insert(1, (Arc::new(img), WorkingColorSpace::Srgb));
 
         let (full_buf, solved) = render_page_16bit(&doc, &map, None, 50, false).unwrap();
         assert!(full_buf.width > 400 && full_buf.height > 550);
@@ -1143,6 +1254,63 @@ mod tests {
         assert_eq!(spool_buf.width, (full_buf.width - 2 * m_px).min(max_w));
         assert_eq!(spool_buf.height, (full_buf.height - 2 * m_px).min(max_h));
         assert_eq!(spool_buf.get_pixel(0, 0), Some(Rgb16::WHITE));
+    }
+
+    #[test]
+    fn observer_sees_the_steps_and_can_cancel() {
+        use std::sync::Mutex;
+        struct Log {
+            steps: Mutex<Vec<RenderStep>>,
+            cancel_at_sharpening: bool,
+        }
+        impl RenderObserver for Log {
+            fn step(&self, step: RenderStep) -> bool {
+                if let Ok(mut steps) = self.steps.lock() {
+                    steps.push(step);
+                }
+                !(self.cancel_at_sharpening && step == RenderStep::Sharpening)
+            }
+        }
+        let mut doc = PrintJobDocument::default();
+        doc.images.push(SourceImageEntry {
+            id: 1,
+            path: "test.tif".into(),
+            display_name: "test.tif".into(),
+            meta: Default::default(),
+            crop: Default::default(),
+            composer_size_mm: SizeMm {
+                width_mm: 100.0,
+                height_mm: 100.0,
+            },
+            composer_pos_mm: (10.0, 10.0),
+        });
+        doc.slot_assignments = vec![Some(1)];
+        doc.color.output_sharpening = OutputSharpening::Standard;
+        let img = ImageBuffer16::new_solid(100, 100, Rgb16::new(10000, 20000, 40000)).unwrap();
+        let mut map = HashMap::new();
+        map.insert(1, (Arc::new(img), WorkingColorSpace::Srgb));
+
+        let log = Log {
+            steps: Mutex::new(Vec::new()),
+            cancel_at_sharpening: false,
+        };
+        render_export_page_at_16bit_observed(&doc, 0, &map, None, 50, &log).unwrap();
+        assert_eq!(
+            *log.steps.lock().unwrap(),
+            vec![
+                RenderStep::Image { index: 0, count: 1 },
+                RenderStep::Sharpening
+            ]
+        );
+
+        let cancel = Log {
+            steps: Mutex::new(Vec::new()),
+            cancel_at_sharpening: true,
+        };
+        assert!(matches!(
+            render_cups_spool_page_at_16bit_observed(&doc, 0, &map, None, 50, &cancel),
+            Err(RenderError::Cancelled)
+        ));
     }
 
     #[test]

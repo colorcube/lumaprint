@@ -78,6 +78,29 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Keine unterstützten Bilddateien in '{folder}' gefunden.",
     ),
     ("Print error: {error}", "Druckfehler: {error}"),
+    // Print, export and import jobs (lumaprint-shell::jobs)
+    (
+        "A print or export is still running.",
+        "Ein Druck oder Export läuft noch.",
+    ),
+    (
+        "Export cancelled after {count} sheet(s).",
+        "Export nach {count} Bogen/Bögen abgebrochen.",
+    ),
+    (
+        "Printing cancelled; {count} sheet(s) had already been sent to the printer.",
+        "Druck abgebrochen; {count} Bogen/Bögen waren schon an den Drucker gesendet.",
+    ),
+    (
+        "Sheet {sheet} of {sheets}: {phase}",
+        "Bogen {sheet} von {sheets}: {phase}",
+    ),
+    ("checking the printer", "Drucker wird geprüft"),
+    ("rendering", "wird berechnet"),
+    ("sending to the printer", "wird an den Drucker gesendet"),
+    ("sharpening", "wird nachgeschärft"),
+    ("writing the file", "Datei wird geschrieben"),
+    ("{done} of {total} images", "{done} von {total} Bildern"),
     (
         "📥 Drop {count} file(s): on the image pool at the left, or directly onto the sheet to place them",
         "📥 {count} Datei(en) ablegen: links in den Bilder-Pool oder direkt auf den Bogen zum Platzieren",

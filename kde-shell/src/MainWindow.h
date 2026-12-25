@@ -10,6 +10,7 @@
 #include <QColorSpace>
 #include <QJsonObject>
 #include <QPointer>
+#include <QList>
 #include <QTimer>
 
 #include <optional>
@@ -19,6 +20,8 @@ class QActionGroup;
 class QComboBox;
 class QDockWidget;
 class QLabel;
+class QProgressBar;
+class QToolButton;
 class KSelectAction;
 class KToggleAction;
 
@@ -38,6 +41,8 @@ public:
 
     /// Adds image files and folders to the pool (folders are scanned; large folders ask first).
     void importPaths(const QStringList& paths);
+    /// Imports `files` on a thread; `place` ({start_page, target_slot}) puts them onto sheets.
+    void startImport(const QStringList& files, const QJsonValue& place);
     /// Developer aid (LUMAPRINT_KDE_SNAPSHOT): saves the window and the canvas as PNG files.
     void saveSnapshot(const QString& dir);
     void importDemo(bool distribute) {
@@ -63,6 +68,7 @@ private:
     void onSurfaceColorSpace(const QColorSpace& applied);
     void refresh();
     void applyContainerTitles();
+    void updateImportProgress(const QJsonObject& status);
     void refreshZoom();
     void updateScreenScale();
     void showNotice(bool error, const QString& text);
@@ -142,7 +148,10 @@ private:
 
     QTimer m_autosave;
     bool m_refreshing = false;
-    bool m_refreshAgain = false; // a refresh was requested while refreshing
+    bool m_refreshAgain = false;
+    QList<quint64> m_importJobs;
+    QProgressBar* m_importBar = nullptr;
+    QToolButton* m_importCancel = nullptr; // a refresh was requested while refreshing
 };
 
 } // namespace lumaprint

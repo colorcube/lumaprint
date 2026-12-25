@@ -27,6 +27,19 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Panels", "Bedienfelder"),
     ("Image toolbar", "Bild-Werkzeugleiste"),
     ("Main toolbar", "Haupt-Werkzeugleiste"),
+    // Background jobs (import, quit while a job runs)
+    ("Importing…", "Wird importiert…"),
+    ("Importing: {progress}", "Import: {progress}"),
+    (
+        "Cancel the import (images added so far stay in the pool)",
+        "Import abbrechen (bereits hinzugefügte Bilder bleiben im Pool)",
+    ),
+    (
+        "A print, export or import is still running. Cancel it and quit?",
+        "Ein Druck, Export oder Import läuft noch. Abbrechen und beenden?",
+    ),
+    ("Cancel and quit", "Abbrechen und beenden"),
+    ("Keep running", "Weiterlaufen lassen"),
     ("Shee&t", "B&ogen"),
     ("&Image", "B&ild"),
     ("Fit image", "Bild einpassen"),

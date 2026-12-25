@@ -1,6 +1,9 @@
 #include "Bridge.h"
 
+#include <QElapsedTimer>
 #include <QLocale>
+#include <QThread>
+#include <QTimer>
 
 namespace lumaprint {
 
@@ -91,8 +94,68 @@ QString fmtNum(double value, int decimals) {
 }
 
 Bridge::Bridge(bool persistSettings, QObject* parent)
-    : QObject(parent), m_handle(lp_create(persistSettings)) {
+    : QObject(parent), m_handle(lp_create(persistSettings)), m_jobTimer(new QTimer(this)) {
     m_lastGeneration = generation();
+    // Jobs run on threads in the Rust core; they are polled here, so no callback ever comes
+    // from another thread.
+    m_jobTimer->setInterval(100);
+    connect(m_jobTimer, &QTimer::timeout, this, &Bridge::pollJobs);
+}
+
+QJsonObject Bridge::startJob(const char* name, const QJsonValue& args) {
+    const QJsonObject answer = query(name, args).toObject();
+    if (answer.value(QStringLiteral("ok")).toBool()) {
+        m_jobs.append(static_cast<quint64>(answer.value(QStringLiteral("id")).toDouble()));
+        if (!m_jobTimer->isActive()) {
+            m_jobTimer->start();
+        }
+        // First progress (and an import's first image) right away, but only after the caller
+        // stored the id: a job that ends at once must not report before.
+        QTimer::singleShot(0, this, &Bridge::pollJobs);
+    }
+    notifyIfChanged();
+    return answer;
+}
+
+void Bridge::cancelJob(quint64 id) {
+    query("job.cancel", QJsonObject{{QStringLiteral("id"), static_cast<qint64>(id)}});
+    pollJobs();
+}
+
+void Bridge::pollJobs() {
+    const QList<quint64> ids = m_jobs;
+    for (quint64 id : ids) {
+        const QJsonValue v = query("job.poll", QJsonObject{{QStringLiteral("id"), static_cast<qint64>(id)}});
+        if (!v.isObject()) {
+            m_jobs.removeAll(id); // unknown to the core (should not happen)
+            continue;
+        }
+        const QJsonObject status = v.toObject();
+        if (status.value(QStringLiteral("running")).toBool()) {
+            emit jobProgress(status);
+        } else {
+            m_jobs.removeAll(id);
+            emit jobFinished(status);
+        }
+    }
+    if (m_jobs.isEmpty()) {
+        m_jobTimer->stop();
+    }
+    notifyIfChanged(); // imported images, notices
+}
+
+void Bridge::cancelJobsAndWait(int ms) {
+    for (quint64 id : std::as_const(m_jobs)) {
+        query("job.cancel", QJsonObject{{QStringLiteral("id"), static_cast<qint64>(id)}});
+    }
+    QElapsedTimer clock;
+    clock.start();
+    while (!m_jobs.isEmpty() && clock.elapsed() < ms) {
+        pollJobs();
+        if (!m_jobs.isEmpty()) {
+            QThread::msleep(20);
+        }
+    }
 }
 
 Bridge::~Bridge() {
