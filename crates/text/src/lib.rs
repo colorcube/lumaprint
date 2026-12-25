@@ -399,7 +399,31 @@ fn extent(buffer: &Buffer, style: &TextStyle) -> (f32, f32) {
         .layout_runs()
         .fold((0.0_f32, 0.0_f32), |(h, w), run| {
             let top = run.line_top + paragraph_offset(style, run.line_i);
-            (h.max(top + run.line_height), w.max(run.line_w))
+            (
+                h.max(top + run.line_height),
+                w.max(visible_line_width(&run)),
+            )
+        })
+}
+
+/// Width of a laid-out line without the white space it ends with (`line_w` counts the space
+/// after the last word of a wrapped line, which then looks wider than the box).
+fn visible_line_width(run: &cosmic_text::LayoutRun<'_>) -> f32 {
+    run.glyphs
+        .iter()
+        .filter(|g| {
+            run.text
+                .get(g.start..g.end)
+                .is_some_and(|t| !t.chars().all(char::is_whitespace))
+        })
+        .map(|g| g.x + g.w)
+        .fold(None, |end: Option<f32>, x| {
+            Some(end.map_or(x, |e| e.max(x)))
+        })
+        .map_or(0.0, |end| {
+            // Glyph positions include the alignment offset; the line starts at its first glyph.
+            let start = run.glyphs.iter().map(|g| g.x).fold(f32::INFINITY, f32::min);
+            (end - start).max(0.0)
         })
 }
 
@@ -542,6 +566,30 @@ mod tests {
         let (w, h) = measure(&"Word ".repeat(40), &style, 40.0);
         assert!(w <= 40.0 + 0.01, "line wider than the box: {w}");
         assert!(h > one_line * 3.0, "expected several lines, height {h}");
+    }
+
+    #[test]
+    fn measured_width_does_not_depend_on_the_alignment() {
+        if !fonts_available() {
+            return;
+        }
+        let text = "Word Word Word Word Word Word Word Word";
+        let width = |horizontal| {
+            let style = TextStyle {
+                horizontal,
+                ..TextStyle::default()
+            };
+            measure(text, &style, 30.0).0
+        };
+        let start = width(AxisAlign::Start);
+        for align in [AxisAlign::Center, AxisAlign::End] {
+            assert!(
+                (width(align) - start).abs() < 0.01,
+                "{align:?}: {} vs {start}",
+                width(align)
+            );
+        }
+        assert!(start <= 30.0 + 0.01);
     }
 
     #[test]
