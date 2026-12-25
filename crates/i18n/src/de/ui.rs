@@ -768,7 +768,7 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Der ausgewählte Ordner enthält {count} Bilder.\nSollen wirklich alle {count} Bilder in den Bilder-Pool geladen werden?",
     ),
     ("Cancel", "Abbrechen"),
-    ("ℹ About LumaPrint", "ℹ Über LumaPrint"),
+    ("About LumaPrint", "Über LumaPrint"),
     (
         "LumaPrint is a vendor-independent 16-bit fine-art layout, soft proof and printing tool for Linux/CUPS (inspired by Epson Print Layout).",
         "LumaPrint ist ein herstellerunabhängiges 16-Bit-Fine-Art-Layout-, Softproof- und Druckwerkzeug für Linux/CUPS (inspiriert von Epson Print Layout).",

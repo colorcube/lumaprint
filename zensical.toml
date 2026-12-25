@@ -1,6 +1,6 @@
 [project]
 site_name = "LumaPrint – User Guide"
-site_description = "Fine-Art Print Layout, Live Softproofing, and 16-Bit Color Studio for Linux"
+site_description = "LumaPrint – Fine-Art Print Layout Studio for Linux: 16-bit layout, live soft proofing and printing"
 site_author = "LumaPrint Contributors"
 site_url = "https://colorcube.github.io/lumaprint/manual/"
 repo_url = "https://github.com/colorcube/lumaprint"

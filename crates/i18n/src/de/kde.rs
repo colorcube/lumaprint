@@ -133,10 +133,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
     ("Clear all slots", "Alle Bildstellen leeren"),
     // Command line and about
     (
-        "Fine-art print layout and color management studio",
-        "Fine-Art-Drucklayout- und Farbmanagement-Studio",
-    ),
-    (
         "Images or folders to add to the image pool",
         "Bilder oder Ordner für den Bilder-Pool",
     ),

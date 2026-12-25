@@ -1,8 +1,10 @@
 <p align="center"><img src="images/lumaprint.svg" width="96" alt="LumaPrint icon"></p>
 
-# LumaPrint — Benutzerhandbuch
+# LumaPrint — Fine-Art Print Layout Studio
 
-**LumaPrint** ist ein natives 16-Bit Fine-Art-Drucklayout-, Live-Softproof- und Advanced-B&W-Studio für Linux (`Wayland` & `X11`).
+*Benutzerhandbuch*
+
+**LumaPrint** ist ein natives 16-Bit-Fine-Art-Drucklayout-Studio für Linux (`Wayland` & `X11`), mit Live-Softproof und Advanced B&W.
 
 Angelehnt an den Workflow von *Epson Print Layout* sowie *Qimage / Mirage*, schließt LumaPrint unter Linux die Lücke zwischen Bildbearbeitung (Darktable, RawTherapee, GIMP) und hochwertigen Fotodruckern – mit tiefer Hardware-Integration für den **Epson SureColor SC-P900** und **SC-P700** sowie universeller Unterstützung für jeden in CUPS eingerichteten Systemdrucker.
 

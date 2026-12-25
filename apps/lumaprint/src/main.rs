@@ -70,9 +70,7 @@ fn main() -> ExitCode {
 
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(
-                "LumaPrint — Fine-Art Print Layout & Color Management (Epson SC-P900 / SC-P700)",
-            )
+            .with_title("LumaPrint — Fine-Art Print Layout Studio")
             .with_app_id("de.colorcube.lumaprint")
             .with_icon(lumaprint_ui_egui::app_icon_data())
             .with_inner_size([1520.0, 960.0])

@@ -547,7 +547,7 @@ impl LumaPrintApp {
                 })
                 .clone();
             let mut open = self.show_about_modal;
-            egui::Window::new(tr!("ℹ About LumaPrint"))
+            egui::Window::new(tr!("About LumaPrint"))
                 .id(egui::Id::new("about_modal"))
                 .open(&mut open)
                 .collapsible(false)
@@ -559,7 +559,7 @@ impl LumaPrintApp {
                         ui.image((icon_tex.id(), Vec2::splat(48.0)));
                         ui.vertical(|ui| {
                             ui.label(
-                                RichText::new("LumaPrint – Fine-Art Print & Layout Studio")
+                                RichText::new("LumaPrint – Fine-Art Print Layout Studio")
                                     .size(16.0)
                                     .strong()
                                     .color(self.tokens.accent),

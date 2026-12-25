@@ -1,6 +1,6 @@
 <p align="center"><img src="share/icons/hicolor/scalable/apps/de.colorcube.lumaprint.svg" width="112" alt="LumaPrint icon"></p>
 
-# LumaPrint — Fine-Art Print Layout Color Studio
+# LumaPrint — Fine-Art Print Layout Studio
 
 **LumaPrint** is a fine-art print layout, live softproofing, and 16-bit color management application for Linux, written in Rust. Inspired by **Epson Print Layout** and **TurboPrint Composer**, it combines a studio-style layout workflow with ICC color management (LittleCMS 2) and **CUPS / IPP** integration. 
 
@@ -11,7 +11,7 @@ LumaPrint is **printer-independent** and works out of the box with any printer i
 
 LumaPrint comes with **two user interfaces on the same core**: the cross-desktop egui application `lumaprint` and the native **KDE Plasma** application `lumaprint-kde` (Qt 6 / KDE Frameworks 6: KDE menus, docks, shortcuts and colour schemes). Layout, colour management, soft proof, printing and export behave the same in both, and they share their settings.
 
-![LumaPrint (egui) – Fine-Art Print Layout & 16-Bit Color Studio](docs/manual/en/images/ui_overview_standard.png)
+![LumaPrint (egui) – Fine-Art Print Layout Studio](docs/manual/en/images/ui_overview_standard.png)
 *`lumaprint` – the cross-desktop egui interface (default theme Pro medium gray)*
 
 ![LumaPrint for KDE Plasma (lumaprint-kde)](docs/manual/en/images/ui_overview_kde.png)

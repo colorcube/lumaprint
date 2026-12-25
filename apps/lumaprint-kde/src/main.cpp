@@ -97,7 +97,7 @@ int main(int argc, char** argv) {
     const QString version = rawVersion ? QString::fromUtf8(rawVersion) : QStringLiteral(LUMAPRINT_VERSION);
     lp_string_free(rawVersion);
     KAboutData about(QStringLiteral("lumaprint-kde"), QStringLiteral("LumaPrint"), version,
-                     lumaprint::T("Fine-art print layout and color management studio"),
+                     QStringLiteral("Fine-Art Print Layout Studio"),
                      KAboutLicense::GPL_V3, QStringLiteral("© 2026 René Fritz"), QString(),
                      QStringLiteral("https://github.com/colorcube/lumaprint"));
     about.setLicense(KAboutLicense::GPL_V3, KAboutLicense::OrLaterVersions);
