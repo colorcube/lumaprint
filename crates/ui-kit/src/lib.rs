@@ -20,6 +20,7 @@ pub mod dock;
 pub mod guides;
 pub mod handles;
 pub mod image_section;
+pub mod kde_scheme;
 pub mod menu;
 pub mod notices;
 pub mod page_cards;

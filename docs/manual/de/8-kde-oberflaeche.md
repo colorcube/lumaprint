@@ -94,7 +94,11 @@ Die KDE-Oberfläche behält die Funktion der egui-Oberfläche, nutzt aber KDE-L�
 besser passen:
 
 - **Schriftgröße** und **Themes** kommen von KDE (*Systemeinstellungen*, *Einstellungen →
-  Farbschema*); die egui-Menüs für Theme und Oberflächenskalierung entfallen.
+  Farbschema*); die egui-Menüs für Theme und Oberflächenskalierung entfallen. *Farbschema*
+  bietet zusätzlich die egui-Themes als KDE-Farbschemata an: *LumaPrint Pro* in Dunkelgrau,
+  Mittelgrau (wie EPL), Hellgrau und Hell sowie *LumaPrint Studio* Dunkel und Hell. Sie werden
+  mit LumaPrint installiert (`share/lumaprint-kde/color-schemes`) und erscheinen nicht in anderen
+  KDE-Programmen.
 - **Einstellungsdatei:** Beide Oberflächen teilen sich `~/.config/lumaprint/settings.json`. Die
   KDE-Oberfläche lässt die egui-eigenen Werte (Theme, Skalierung) unverändert.
 - **Breeze-Symbole:** Menüs und Knöpfe zeigen Breeze-Symbole; die Texte sind dieselben wie in

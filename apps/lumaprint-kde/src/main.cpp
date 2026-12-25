@@ -11,6 +11,7 @@
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFileInfo>
 #include <QIcon>
 #include <QSurfaceFormat>
 #include <QDropEvent>
@@ -54,7 +55,28 @@ private:
 };
 } // namespace
 
+// The colour schemes made from the egui themes (resources/color-schemes) sit in
+// <prefix>/share/lumaprint-kde/color-schemes, in the build tree next to the binary. KDE finds
+// colour schemes in the "color-schemes" folder of each data directory: adding ours to this
+// process's XDG_DATA_DIRS offers them here without listing them in other KDE programs.
+void addOwnColorSchemes() {
+    const QFileInfo exe(QStringLiteral("/proc/self/exe"));
+    const QDir dir = QFileInfo(exe.canonicalFilePath()).dir();
+    for (const QString& candidate : {dir.filePath(QStringLiteral("../share/lumaprint-kde")),
+                                     dir.filePath(QStringLiteral("share/lumaprint-kde"))}) {
+        if (QDir(candidate + QStringLiteral("/color-schemes")).exists()) {
+            QByteArray dirs = qgetenv("XDG_DATA_DIRS");
+            if (dirs.isEmpty()) {
+                dirs = QByteArrayLiteral("/usr/local/share:/usr/share"); // the XDG default
+            }
+            qputenv("XDG_DATA_DIRS", QDir::cleanPath(candidate).toLocal8Bit() + ':' + dirs);
+            return;
+        }
+    }
+}
+
 int main(int argc, char** argv) {
+    addOwnColorSchemes();
     // The canvas is a QOpenGLWindow of its own; sharing contexts keeps it working when the
     // window container is re-created (another monitor colour space).
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);

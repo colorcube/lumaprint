@@ -122,6 +122,16 @@ target_link_libraries(lumaprint-kde PRIVATE
     PkgConfig::LCMS2 PkgConfig::WAYLAND_CLIENT ${CMAKE_DL_LIBS} Threads::Threads m
 )
 
+# Colour schemes made from the egui themes (kept in sync by a lumaprint-ui-kit test). The
+# binary finds them in share/lumaprint-kde next to it (build tree) or above it (installed).
+file(GLOB LUMAPRINT_COLOR_SCHEMES CONFIGURE_DEPENDS
+     "${CMAKE_CURRENT_SOURCE_DIR}/apps/lumaprint-kde/resources/color-schemes/*.colors")
+foreach(scheme IN LISTS LUMAPRINT_COLOR_SCHEMES)
+    get_filename_component(scheme_name "${scheme}" NAME)
+    configure_file("${scheme}" "${CMAKE_BINARY_DIR}/share/lumaprint-kde/color-schemes/${scheme_name}" COPYONLY)
+endforeach()
+install(FILES ${LUMAPRINT_COLOR_SCHEMES} DESTINATION "${CMAKE_INSTALL_DATADIR}/lumaprint-kde/color-schemes")
+
 install(TARGETS lumaprint-kde RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 install(FILES apps/lumaprint-kde/resources/de.colorcube.lumaprint-kde.desktop
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")

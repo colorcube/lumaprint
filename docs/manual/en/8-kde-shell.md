@@ -90,7 +90,10 @@ The KDE shell keeps the function of the egui shell, but uses KDE solutions where
 better:
 
 - **Font size** and **themes** come from KDE (*System Settings*, *Settings → Color Scheme*);
-  the egui theme and UI scale menus do not exist here.
+  the egui theme and UI scale menus do not exist here. *Color Scheme* also offers the egui
+  themes as KDE colour schemes: *LumaPrint Pro* in dark gray, medium gray (like EPL), light
+  gray and light, and *LumaPrint Studio* dark and light. They come with LumaPrint
+  (`share/lumaprint-kde/color-schemes`) and are not listed in other KDE programs.
 - **Settings file:** both shells share `~/.config/lumaprint/settings.json`. The KDE shell keeps
   the egui-only values (theme, UI scale) unchanged.
 - **Breeze icons:** menus and buttons show Breeze icons; the texts are the same as in egui.
