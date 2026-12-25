@@ -337,20 +337,13 @@ impl Controller {
         });
     }
 
-    /// Notices of the shell and the engine since the last call. Confirmations of outcomes the
-    /// user already sees ([`EngineNotice::Done`], e.g. "3 images imported") are left out.
+    /// Notices of the shell and the engine since the last call.
     pub fn take_notices(&mut self) -> Vec<Notice> {
         let mut out = std::mem::take(&mut self.notices);
-        out.extend(
-            self.session
-                .take_notices()
-                .into_iter()
-                .filter_map(|n| match n {
-                    EngineNotice::Info(text) => Some(Notice { error: false, text }),
-                    EngineNotice::Error(text) => Some(Notice { error: true, text }),
-                    EngineNotice::Done(_) => None,
-                }),
-        );
+        out.extend(self.session.take_notices().into_iter().map(|n| match n {
+            EngineNotice::Info(text) => Notice { error: false, text },
+            EngineNotice::Error(text) => Notice { error: true, text },
+        }));
         out
     }
 

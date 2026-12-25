@@ -462,9 +462,6 @@ pub struct Session {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EngineNotice {
     Info(String),
-    /// Confirms an outcome the user already sees (e.g. images appearing in the pool); a GUI may
-    /// leave it out.
-    Done(String),
     Error(String),
 }
 
@@ -1049,24 +1046,14 @@ impl Session {
                     self.discard_failed_undo();
                     return Err(err);
                 }
-                let any_failed = first_err.is_some();
-                let message = if let Some(err) = first_err {
-                    tr!(
+                // Success needs no notice: the images appear in the pool.
+                if let Some(err) = first_err {
+                    self.notify(EngineNotice::Error(tr!(
                         "{count} image(s) imported into the image pool ({failed} failed: {error}).",
                         count = count,
                         failed = failed,
                         error = err
-                    )
-                } else {
-                    tr!(
-                        "{count} image(s) imported into the image pool.",
-                        count = count
-                    )
-                };
-                if any_failed {
-                    self.notify(EngineNotice::Error(message));
-                } else {
-                    self.notify(EngineNotice::Done(message));
+                    )));
                 }
             }
             EngineCommand::ImportAndPlaceOnSheet { paths, target_slot } => {
@@ -1116,26 +1103,15 @@ impl Session {
                     self.doc.active_slot_index = placed_slot;
                 }
                 self.doc.load_active_page_from_list();
-                let any_failed = first_err.is_some();
-                let message = if let Some(err) = first_err {
-                    tr!(
+                // Success needs no notice: the images appear on the sheets.
+                if let Some(err) = first_err {
+                    self.notify(EngineNotice::Error(tr!(
                         "{count} image(s) imported and placed on sheets ({pages} sheet(s) in total; {failed} failed: {error}).",
                         count = imported_ids.len(),
                         pages = self.doc.pages.len(),
                         failed = failed,
                         error = err
-                    )
-                } else {
-                    tr!(
-                        "{count} image(s) imported and placed on sheets ({pages} sheet(s) in total).",
-                        count = imported_ids.len(),
-                        pages = self.doc.pages.len()
-                    )
-                };
-                if any_failed {
-                    self.notify(EngineNotice::Error(message));
-                } else {
-                    self.notify(EngineNotice::Done(message));
+                    )));
                 }
                 return Ok(());
             }

@@ -3,16 +3,8 @@
 pub(crate) static DE: &[(&str, &str)] = &[
     ("Baryta A3+ · Ultra quality", "Baryta A3+ · Ultra-Qualität"),
     (
-        "{count} image(s) imported into the image pool.",
-        "{count} Bild(er) in den Bilder-Pool importiert.",
-    ),
-    (
         "{count} image(s) imported into the image pool ({failed} failed: {error}).",
         "{count} Bild(er) in den Bilder-Pool importiert ({failed} fehlgeschlagen: {error}).",
-    ),
-    (
-        "{count} image(s) imported and placed on sheets ({pages} sheet(s) in total).",
-        "{count} Bild(er) importiert und auf Bögen platziert ({pages} Bogen/Bögen insgesamt).",
     ),
     (
         "{count} image(s) imported and placed on sheets ({pages} sheet(s) in total; {failed} failed: {error}).",
