@@ -51,20 +51,59 @@ sudo dnf install ./lumaprint-*.x86_64.rpm
 sudo apt install ./lumaprint_*_amd64.deb
 ```
 
-Or build and start directly from a source checkout:
-
-```bash
-cargo run --release -p lumaprint
-
-# Or install into ~/.local/bin and ~/.local/share for the current user:
-./bin/install-desktop              # builds --release and installs into ~/.local/{bin,share}
-./bin/install-desktop --uninstall  # removes the installed files
-```
+Or build from a source checkout, as described in the next section.
 
 **Native KDE Plasma interface (`lumaprint-kde`, optional):** the same studio as a Qt 6 / KDE
-Frameworks 6 application with KDE menus, docks and colour schemes. Build and install it for the
-current user with `scripts/install-kde-local.sh` (needs CMake, Qt 6.6+ and the KF6 development
-packages); see [manual chapter 8](docs/manual/en/8-kde-shell.md).
+Frameworks 6 application with KDE menus, docks and colour schemes, built from the same Rust
+core; see [manual chapter 8](docs/manual/en/8-kde-shell.md).
+
+#### Build from source
+
+Both programs are built from one checkout. `lumaprint` (egui) needs only the Rust toolchain and
+the libraries from step 1:
+
+```bash
+cargo build --release -p lumaprint           # binary: target/release/lumaprint
+cargo run --release -p lumaprint             # build and start
+cargo run --release -p lumaprint -- a.tif    # start with images in the pool
+
+# Install into ~/.local/{bin,share} for the current user (desktop entry, icons):
+./bin/install-desktop
+./bin/install-desktop --uninstall
+```
+
+`lumaprint-kde` is built with CMake, which builds the Rust core (`lumaprint-ffi`) through cargo
+and then the Qt shell. In addition to step 1 it needs CMake, Ninja (or make), a C++20 compiler,
+Qt 6.6+ and the KDE Frameworks 6 development packages:
+
+```bash
+# Fedora
+sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel kf6-kxmlgui-devel \
+    kf6-kconfigwidgets-devel kf6-kcolorscheme-devel kf6-kcoreaddons-devel \
+    kf6-ki18n-devel kf6-kwidgetsaddons-devel
+
+# Debian 13+ / Ubuntu 25.04+ (KF6 packages)
+sudo apt install cmake ninja-build g++ qt6-base-dev libkf6xmlgui-dev \
+    libkf6configwidgets-dev libkf6colorscheme-dev libkf6coreaddons-dev \
+    libkf6i18n-dev libkf6widgetsaddons-dev
+
+# Arch Linux
+sudo pacman -S cmake ninja qt6-base kxmlgui kconfigwidgets kcolorscheme kcoreaddons \
+    ki18n kwidgetsaddons
+```
+
+```bash
+cmake -S . -B build-kde -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build build-kde                      # binary: build-kde/lumaprint-kde
+./build-kde/lumaprint-kde                    # start (image files or folders as arguments)
+
+# Release build and install into ~/.local (binary, desktop entry, icon):
+scripts/install-kde-local.sh                 # PREFIX=/opt/lumaprint scripts/install-kde-local.sh
+scripts/uninstall-kde-local.sh
+```
+
+Both programs share the settings file `~/.config/lumaprint/settings.json` and can be installed
+side by side.
 
 ### 3. Your First Fine-Art Print in 4 Steps
 
