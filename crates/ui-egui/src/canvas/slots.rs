@@ -517,6 +517,12 @@ impl LumaPrintApp {
                             .iter()
                             .find(|i| i.id == img_id)
                             .cloned();
+                        // A fixed frame (sizing "Frame") is sized as a frame, without an
+                        // aspect lock; the image sits inside it.
+                        let is_frame = matches!(
+                            &page_layout_clone,
+                            LayoutMode::Standard(s) if s.criterion == SizingCriterion::Frame
+                        );
                         let mut cur_size = match &page_layout_clone {
                             LayoutMode::FreeComposer(comp) => img_entry_opt
                                 .as_ref()
@@ -525,6 +531,10 @@ impl LumaPrintApp {
                                     width_mm: slot.slot_rect_mm.width_mm,
                                     height_mm: slot.slot_rect_mm.height_mm,
                                 }),
+                            _ if is_frame => SizeMm {
+                                width_mm: slot.slot_rect_mm.width_mm,
+                                height_mm: slot.slot_rect_mm.height_mm,
+                            },
                             _ => SizeMm {
                                 width_mm: slot.image_draw_rect_mm.width_mm,
                                 height_mm: slot.image_draw_rect_mm.height_mm,
@@ -537,188 +547,189 @@ impl LumaPrintApp {
                             .max(0.05);
                         let keep_aspect = match &page_layout_clone {
                             LayoutMode::FreeComposer(comp) => comp.keep_aspect_ratio,
-                            LayoutMode::Standard(s) => s.keep_aspect_ratio,
+                            LayoutMode::Standard(s) => s.keep_aspect_ratio && !is_frame,
                             _ => true,
                         };
 
-                        menu_sub(
-                            ui,
-                            "",
-                            &tr!(
+                        let size_title = if is_frame {
+                            tr!(
+                                "📏 Frame size ({width} × {height} mm)…",
+                                width = format!("{:.0}", cur_size.width_mm),
+                                height = format!("{:.0}", cur_size.height_mm)
+                            )
+                        } else {
+                            tr!(
                                 "📏 Image size ({width} × {height} mm)…",
                                 width = format!("{:.0}", cur_size.width_mm),
                                 height = format!("{:.0}", cur_size.height_mm)
-                            ),
-                            |ui| {
-                                ui.set_min_width(230.0);
-                                ui.label(
-                                    RichText::new(tr!("Custom size (width × height):"))
-                                        .small()
-                                        .color(self.tokens.text_dim),
-                                );
-                                ui.horizontal(|ui| {
-                                    let unit = self.session.doc.display_unit;
-                                    let w_changed = add_length_drag(
-                                        ui,
-                                        &mut cur_size.width_mm,
-                                        10.0..=800.0,
-                                        0.5,
-                                        "",
-                                        unit,
-                                    )
-                                    .changed();
-                                    ui.label("×");
-                                    let h_changed = add_length_drag(
-                                        ui,
-                                        &mut cur_size.height_mm,
-                                        10.0..=800.0,
-                                        0.5,
-                                        "",
-                                        unit,
-                                    )
-                                    .changed();
-                                    if ui
-                                        .button("⇄")
-                                        .on_hover_text(tr!(
-                                            "Swap width and height (portrait/landscape)"
-                                        ))
-                                        .clicked()
-                                    {
-                                        std::mem::swap(
-                                            &mut cur_size.width_mm,
-                                            &mut cur_size.height_mm,
-                                        );
-                                        pending_cmd = Some(EngineCommand::SetComposerSlotSize {
-                                            page_index,
-                                            slot_index: Some(slot.slot_index),
-                                            size_mm: cur_size,
-                                            orient_to_image: false,
-                                        });
-                                    } else if w_changed {
-                                        if keep_aspect {
-                                            cur_size.height_mm =
-                                                (cur_size.width_mm / img_aspect).clamp(10.0, 800.0);
-                                        }
-                                        pending_cmd = Some(EngineCommand::SetComposerSlotSize {
-                                            page_index,
-                                            slot_index: Some(slot.slot_index),
-                                            size_mm: cur_size,
-                                            orient_to_image: false,
-                                        });
-                                    } else if h_changed {
-                                        if keep_aspect {
-                                            cur_size.width_mm = (cur_size.height_mm * img_aspect)
-                                                .clamp(10.0, 800.0);
-                                        }
-                                        pending_cmd = Some(EngineCommand::SetComposerSlotSize {
-                                            page_index,
-                                            slot_index: Some(slot.slot_index),
-                                            size_mm: cur_size,
-                                            orient_to_image: false,
-                                        });
-                                    }
-                                });
-
-                                let mut lock_aspect = keep_aspect;
-                                if ui
-                                    .checkbox(&mut lock_aspect, tr!("🔒 Lock aspect ratio"))
-                                    .changed()
-                                {
-                                    match page_layout_clone.clone() {
-                                        LayoutMode::FreeComposer(mut comp) => {
-                                            comp.keep_aspect_ratio = lock_aspect;
-                                            pending_cmd = Some(EngineCommand::SetLayoutMode(
-                                                LayoutMode::FreeComposer(comp),
-                                            ));
-                                        }
-                                        LayoutMode::Standard(mut s) => {
-                                            s.keep_aspect_ratio = lock_aspect;
-                                            pending_cmd = Some(EngineCommand::SetLayoutMode(
-                                                LayoutMode::Standard(s),
-                                            ));
-                                        }
-                                        _ => {}
-                                    }
-                                }
-
-                                if let Some((orig, dpi)) = img_entry_opt
-                                    .as_ref()
-                                    .and_then(SourceImageEntry::original_size_mm)
-                                {
-                                    ui.separator();
-                                    let label = tr!(
-                                        "Original size ({width} × {height} mm, {dpi} dpi)",
-                                        width = fmt_mm(orig.width_mm),
-                                        height = fmt_mm(orig.height_mm),
-                                        dpi = format!("{dpi:.0}")
-                                    );
-                                    if ui
-                                        .selectable_label(
-                                            matches_photo_size_preset(cur_size, orig),
-                                            label,
-                                        )
-                                        .clicked()
-                                    {
-                                        pending_cmd = Some(EngineCommand::SetComposerSlotSize {
-                                            page_index,
-                                            slot_index: Some(slot.slot_index),
-                                            size_mm: orig,
-                                            orient_to_image: false,
-                                        });
-                                        ui.close_menu();
-                                    }
-                                }
-
-                                ui.separator();
-                                ui.label(
-                                    RichText::new(tr!(
-                                        "Standard photo sizes (auto portrait/landscape):"
-                                    ))
+                            )
+                        };
+                        menu_sub(ui, "", &size_title, |ui| {
+                            ui.set_min_width(230.0);
+                            ui.label(
+                                RichText::new(tr!("Custom size (width × height):"))
                                     .small()
                                     .color(self.tokens.text_dim),
-                                );
+                            );
+                            ui.horizontal(|ui| {
                                 let unit = self.session.doc.display_unit;
-                                let matched_lbl = match_photo_size_preset_label(cur_size, unit);
-                                for (group_idx, group) in
-                                    photo_size_preset_groups(unit).into_iter().enumerate()
+                                let w_changed = add_length_drag(
+                                    ui,
+                                    &mut cur_size.width_mm,
+                                    10.0..=800.0,
+                                    0.5,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
+                                ui.label("×");
+                                let h_changed = add_length_drag(
+                                    ui,
+                                    &mut cur_size.height_mm,
+                                    10.0..=800.0,
+                                    0.5,
+                                    "",
+                                    unit,
+                                )
+                                .changed();
+                                if ui
+                                    .button("⇄")
+                                    .on_hover_text(tr!(
+                                        "Swap width and height (portrait/landscape)"
+                                    ))
+                                    .clicked()
                                 {
-                                    if group_idx > 0 {
-                                        ui.separator();
+                                    std::mem::swap(&mut cur_size.width_mm, &mut cur_size.height_mm);
+                                    pending_cmd = Some(EngineCommand::SetComposerSlotSize {
+                                        page_index,
+                                        slot_index: Some(slot.slot_index),
+                                        size_mm: cur_size,
+                                        orient_to_image: false,
+                                    });
+                                } else if w_changed {
+                                    if keep_aspect {
+                                        cur_size.height_mm =
+                                            (cur_size.width_mm / img_aspect).clamp(10.0, 800.0);
                                     }
-                                    for &(lbl, preset_sz) in group {
-                                        let is_match = matched_lbl == Some(lbl);
-                                        if ui.selectable_label(is_match, tr(lbl)).clicked() {
-                                            pending_cmd =
-                                                Some(EngineCommand::SetComposerSlotSize {
-                                                    page_index,
-                                                    slot_index: Some(slot.slot_index),
-                                                    size_mm: preset_sz,
-                                                    orient_to_image: true,
-                                                });
-                                            ui.close_menu();
-                                        }
+                                    pending_cmd = Some(EngineCommand::SetComposerSlotSize {
+                                        page_index,
+                                        slot_index: Some(slot.slot_index),
+                                        size_mm: cur_size,
+                                        orient_to_image: false,
+                                    });
+                                } else if h_changed {
+                                    if keep_aspect {
+                                        cur_size.width_mm =
+                                            (cur_size.height_mm * img_aspect).clamp(10.0, 800.0);
                                     }
+                                    pending_cmd = Some(EngineCommand::SetComposerSlotSize {
+                                        page_index,
+                                        slot_index: Some(slot.slot_index),
+                                        size_mm: cur_size,
+                                        orient_to_image: false,
+                                    });
                                 }
+                            });
 
-                                if is_sammel {
+                            let mut lock_aspect = keep_aspect;
+                            if !is_frame
+                                && ui
+                                    .checkbox(&mut lock_aspect, tr!("🔒 Lock aspect ratio"))
+                                    .changed()
+                            {
+                                match page_layout_clone.clone() {
+                                    LayoutMode::FreeComposer(mut comp) => {
+                                        comp.keep_aspect_ratio = lock_aspect;
+                                        pending_cmd = Some(EngineCommand::SetLayoutMode(
+                                            LayoutMode::FreeComposer(comp),
+                                        ));
+                                    }
+                                    LayoutMode::Standard(mut s) => {
+                                        s.keep_aspect_ratio = lock_aspect;
+                                        pending_cmd = Some(EngineCommand::SetLayoutMode(
+                                            LayoutMode::Standard(s),
+                                        ));
+                                    }
+                                    _ => {}
+                                }
+                            }
+
+                            if let Some((orig, dpi)) = img_entry_opt
+                                .as_ref()
+                                .and_then(SourceImageEntry::original_size_mm)
+                            {
+                                ui.separator();
+                                let label = tr!(
+                                    "Original size ({width} × {height} mm, {dpi} dpi)",
+                                    width = fmt_mm(orig.width_mm),
+                                    height = fmt_mm(orig.height_mm),
+                                    dpi = format!("{dpi:.0}")
+                                );
+                                if ui
+                                    .selectable_label(
+                                        matches_photo_size_preset(cur_size, orig),
+                                        label,
+                                    )
+                                    .clicked()
+                                {
+                                    pending_cmd = Some(EngineCommand::SetComposerSlotSize {
+                                        page_index,
+                                        slot_index: Some(slot.slot_index),
+                                        size_mm: orig,
+                                        orient_to_image: false,
+                                    });
+                                    ui.close_menu();
+                                }
+                            }
+
+                            ui.separator();
+                            ui.label(
+                                RichText::new(tr!(
+                                    "Standard photo sizes (auto portrait/landscape):"
+                                ))
+                                .small()
+                                .color(self.tokens.text_dim),
+                            );
+                            let unit = self.session.doc.display_unit;
+                            let matched_lbl = match_photo_size_preset_label(cur_size, unit);
+                            for (group_idx, group) in
+                                photo_size_preset_groups(unit).into_iter().enumerate()
+                            {
+                                if group_idx > 0 {
                                     ui.separator();
-                                    if ui
-                                        .add(MenuItem::new(tr!(
-                                            "📦 Apply size to all images on the sheet"
-                                        )))
-                                        .clicked()
-                                    {
+                                }
+                                for &(lbl, preset_sz) in group {
+                                    let is_match = matched_lbl == Some(lbl);
+                                    if ui.selectable_label(is_match, tr(lbl)).clicked() {
                                         pending_cmd = Some(EngineCommand::SetComposerSlotSize {
                                             page_index,
-                                            slot_index: None,
-                                            size_mm: cur_size,
+                                            slot_index: Some(slot.slot_index),
+                                            size_mm: preset_sz,
                                             orient_to_image: true,
                                         });
                                         ui.close_menu();
                                     }
                                 }
-                            },
-                        );
+                            }
+
+                            if is_sammel {
+                                ui.separator();
+                                if ui
+                                    .add(MenuItem::new(tr!(
+                                        "📦 Apply size to all images on the sheet"
+                                    )))
+                                    .clicked()
+                                {
+                                    pending_cmd = Some(EngineCommand::SetComposerSlotSize {
+                                        page_index,
+                                        slot_index: None,
+                                        size_mm: cur_size,
+                                        orient_to_image: true,
+                                    });
+                                    ui.close_menu();
+                                }
+                            }
+                        });
 
                         if is_sammel
                             && ui

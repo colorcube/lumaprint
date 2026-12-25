@@ -1114,19 +1114,26 @@ void MainWindow::showCanvasContextMenu(const QJsonObject& context, int page, con
             return (std::abs(w - pw) < 0.6 && std::abs(h - ph) < 0.6) ||
                    (std::abs(w - ph) < 0.6 && std::abs(h - pw) < 0.6);
         };
+        // A fixed frame (standard sheet, sizing "Frame") is sized as a frame; the image sits inside.
+        const bool frame = context.value(QStringLiteral("frame")).toBool();
+        const QString rw = QString::number(qRound(w));
+        const QString rh = QString::number(qRound(h));
         QMenu* sizeMenu = menu.addMenu(QIcon::fromTheme(QStringLiteral("transform-scale")),
-                                       Tf("Image size ({width} × {height} mm)",
-                                          {{"width", QString::number(qRound(w))}, {"height", QString::number(qRound(h))}}));
+                                       frame ? Tf("Frame size ({width} × {height} mm)", {{"width", rw}, {"height", rh}})
+                                             : Tf("Image size ({width} × {height} mm)", {{"width", rw}, {"height", rh}}));
         sizeMenu->addAction(QIcon::fromTheme(QStringLiteral("document-edit")), T("Custom size…"), this, [=, this] {
             FrameSizeDialog dlg(m_bridge, context, this);
             dlg.exec();
         });
-        QAction* lock = sizeMenu->addAction(T("Lock aspect ratio"));
-        lock->setCheckable(true);
-        lock->setChecked(context.value(QStringLiteral("keep_aspect")).toBool());
-        connect(lock, &QAction::toggled, this, [=, this](bool on) {
-            m_bridge->action("SetKeepAspect", QJsonObject{{QStringLiteral("page_index"), pageIndex}, {QStringLiteral("keep"), on}});
-        });
+        if (!frame) {
+            QAction* lock = sizeMenu->addAction(T("Lock aspect ratio"));
+            lock->setCheckable(true);
+            lock->setChecked(context.value(QStringLiteral("keep_aspect")).toBool());
+            connect(lock, &QAction::toggled, this, [=, this](bool on) {
+                m_bridge->action("SetKeepAspect",
+                                 QJsonObject{{QStringLiteral("page_index"), pageIndex}, {QStringLiteral("keep"), on}});
+            });
+        }
         const QJsonArray original = context.value(QStringLiteral("original")).toArray();
         if (original.size() == 2) {
             const QJsonObject o = original.at(0).toObject();

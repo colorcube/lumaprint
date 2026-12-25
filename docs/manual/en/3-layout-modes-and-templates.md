@@ -26,7 +26,7 @@ Under **2. Sheet layout** (cf. EPL User Guide pp. 25–28, 32–35, 43–44), **
 When printing a photo to fit a specific frame or mat opening (such as `8 × 10 in`, `11 × 14 in`, or `Square 15 × 15 cm`) without distorting the image:
 
 1. Under **Size**, switch to **Frame**.
-2. Choose a standard size from **Format** (both US inch presets such as `4 × 6 in`, `5 × 7 in`, `8 × 10 in`, `11 × 14 in`, `16 × 20 in` and metric/DIN presets are included, automatically ordered by your active display unit `mm` / `in`) or enter **Width × Height** directly.
+2. Choose a standard size from **Format** (both US inch presets such as `4 × 6 in`, `5 × 7 in`, `8 × 10 in`, `11 × 14 in`, `16 × 20 in` and metric/DIN presets are included, automatically ordered by your active display unit `mm` / `in`) or enter **Width × Height** directly. The context menu of the image offers the same as *Frame size (… mm)*: photo formats, original size and exact width × height. They change the frame and keep the **Frame** mode.
 3. Drag a photo into the frame: the frame stays at the exact target dimensions and the photo is **never stretched or distorted**.
 4. Use the canvas toolbar above the sheet to toggle between **Fit** (entire image visible inside the frame) and **Fill** (fills the entire frame edge to edge).
 5. In **Fill** mode (or when zoomed in), fine-tune the visible crop directly on the sheet:

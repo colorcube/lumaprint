@@ -358,6 +358,10 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "📏 Bildmaße ({width} × {height} mm)…",
     ),
     (
+        "📏 Frame size ({width} × {height} mm)…",
+        "📏 Rahmenmaße ({width} × {height} mm)…",
+    ),
+    (
         "Custom size (width × height):",
         "Eigene Maße (Breite × Höhe):",
     ),

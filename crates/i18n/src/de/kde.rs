@@ -80,6 +80,11 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Image size ({width} × {height} mm)",
         "Bildmaße ({width} × {height} mm)",
     ),
+    (
+        "Frame size ({width} × {height} mm)",
+        "Rahmenmaße ({width} × {height} mm)",
+    ),
+    ("Frame size", "Rahmenmaße"),
     ("Custom size…", "Eigene Maße…"),
     (
         "Apply size to all images on the sheet",

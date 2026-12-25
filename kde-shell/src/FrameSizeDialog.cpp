@@ -19,7 +19,10 @@ FrameSizeDialog::FrameSizeDialog(Bridge* bridge, const QJsonObject& context, QWi
     : QDialog(parent), m_bridge(bridge), m_context(context), m_width(new LengthSpin(this)),
       m_height(new LengthSpin(this)), m_lock(new QCheckBox(T("Lock aspect ratio"), this)),
       m_all(new QCheckBox(T("Apply size to all images on the sheet"), this)) {
-    setWindowTitle(T("Image size"));
+    // A fixed frame is sized freely (its proportions are its own); otherwise the image size,
+    // optionally locked to the image's aspect ratio.
+    m_frame = context.value(QStringLiteral("frame")).toBool();
+    setWindowTitle(m_frame ? T("Frame size") : T("Image size"));
     const QString unit = m_bridge->queryObject("state").value(QStringLiteral("display_unit")).toString();
     const QJsonObject size = context.value(QStringLiteral("size_mm")).toObject();
     m_aspect = std::max(0.05, context.value(QStringLiteral("image_aspect")).toDouble(1.5));
@@ -49,7 +52,12 @@ FrameSizeDialog::FrameSizeDialog(Bridge* bridge, const QJsonObject& context, QWi
 
     auto* form = new QFormLayout();
     form->addRow(T("Custom size (width × height):"), sizeRow);
-    form->addRow(QString(), m_lock);
+    if (m_frame) {
+        m_lock->setChecked(false);
+        m_lock->hide();
+    } else {
+        form->addRow(QString(), m_lock);
+    }
     const bool gang = context.value(QStringLiteral("layout")).toString() == QStringLiteral("gang");
     m_all->setVisible(gang);
     if (gang) {
@@ -91,7 +99,7 @@ void FrameSizeDialog::heightEdited(double mm) {
 void FrameSizeDialog::apply() {
     const int page = m_context.value(QStringLiteral("page_index")).toInt();
     m_bridge->action(QJsonValue(QStringLiteral("BeginGesture")));
-    if (m_lock->isChecked() != m_context.value(QStringLiteral("keep_aspect")).toBool(true)) {
+    if (!m_frame && m_lock->isChecked() != m_context.value(QStringLiteral("keep_aspect")).toBool(true)) {
         m_bridge->action("SetKeepAspect", QJsonObject{{QStringLiteral("page_index"), page},
                                                       {QStringLiteral("keep"), m_lock->isChecked()}});
     }

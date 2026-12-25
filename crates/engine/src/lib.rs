@@ -1597,7 +1597,11 @@ impl Session {
                             } else {
                                 clamped
                             };
-                            std_spec.criterion = if orient_to_image {
+                            // A photo format (oriented to the image) sets a fixed frame; an
+                            // exact size keeps a fixed frame as one and is an image size otherwise.
+                            std_spec.criterion = if orient_to_image
+                                || std_spec.criterion == SizingCriterion::Frame
+                            {
                                 SizingCriterion::Frame
                             } else {
                                 SizingCriterion::ImageSize
@@ -3326,6 +3330,50 @@ mod tests {
         let draw = solved.slots[0].image_draw_rect_mm;
         assert!((draw.width_mm - 112.89).abs() < 0.05, "{draw:?}");
         assert!((draw.height_mm - 112.89).abs() < 0.05, "{draw:?}");
+    }
+
+    #[test]
+    fn exact_size_keeps_a_fixed_frame_and_sets_an_image_size_otherwise() {
+        let mut session = Session::new();
+        let mut spec = lumaprint_doc::StandardLayoutSpec {
+            criterion: SizingCriterion::Frame,
+            ..lumaprint_doc::StandardLayoutSpec::default()
+        };
+        spec.manual_rect_mm.width_mm = 100.0;
+        spec.manual_rect_mm.height_mm = 100.0;
+        session
+            .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)))
+            .unwrap();
+        let resize = |session: &mut Session| {
+            session
+                .execute(EngineCommand::SetComposerSlotSize {
+                    page_index: 0,
+                    slot_index: Some(0),
+                    size_mm: SizeMm {
+                        width_mm: 120.0,
+                        height_mm: 80.0,
+                    },
+                    orient_to_image: false,
+                })
+                .unwrap();
+            let LayoutMode::Standard(spec) = &session.doc.layout else {
+                panic!("standard layout expected");
+            };
+            (spec.criterion, spec.manual_rect_mm)
+        };
+        let (criterion, rect) = resize(&mut session);
+        assert_eq!(criterion, SizingCriterion::Frame);
+        assert!((rect.width_mm - 120.0).abs() < 1e-9 && (rect.height_mm - 80.0).abs() < 1e-9);
+
+        let mut spec = lumaprint_doc::StandardLayoutSpec {
+            criterion: SizingCriterion::Margin,
+            ..lumaprint_doc::StandardLayoutSpec::default()
+        };
+        spec.manual_rect_mm.width_mm = 100.0;
+        session
+            .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)))
+            .unwrap();
+        assert_eq!(resize(&mut session).0, SizingCriterion::ImageSize);
     }
 
     #[test]

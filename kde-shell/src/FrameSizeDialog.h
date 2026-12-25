@@ -27,6 +27,7 @@ private:
     Bridge* m_bridge;
     QJsonObject m_context;
     double m_aspect = 1.5;
+    bool m_frame = false; // fixed frame of a standard sheet: no aspect lock
     LengthSpin* m_width;
     LengthSpin* m_height;
     QCheckBox* m_lock;

@@ -104,7 +104,8 @@ better:
   canvas with Shift + drag and Shift + wheel.
 - **Image size of a frame:** the presets are a submenu of the context menu; *Custom size…*
   opens a small dialog (width × height, lock aspect ratio, for gang sheets *Apply size to all
-  images on the sheet*).
+  images on the sheet*). With the sizing **Frame** the submenu is *Frame size* and has no aspect
+  lock: it sets the fixed frame, as in the egui shell.
 - **Printer panel:** ink levels are horizontal bars; presets can also be deleted there.
 - **Template studio** is a resizable dialog; the steps, quick templates, stamps, inspector,
   snapping and keyboard behaviour match egui.

@@ -108,7 +108,9 @@ besser passen:
   (Zoom/Versatz) ändert man auf der Arbeitsfläche mit Umschalt + Ziehen und Umschalt + Mausrad.
 - **Bildmaße eines Rahmens:** Die Standardformate sind ein Untermenü des Kontextmenüs;
   *Eigene Maße…* öffnet einen kleinen Dialog (Breite × Höhe, Seitenverhältnis sperren, auf
-  Sammelbögen *Größe auf alle Bilder des Bogens anwenden*).
+  Sammelbögen *Größe auf alle Bilder des Bogens anwenden*). Bei den Maßen **Rahmen** heißt das
+  Untermenü *Rahmenmaße* und hat keine Seitenverhältnis-Sperre: Es setzt den festen Rahmen, wie
+  in der egui-Oberfläche.
 - **Drucker-Dock:** Tintenstände sind waagrechte Balken; Voreinstellungen lassen sich dort auch
   löschen.
 - **Vorlagen-Studio** ist ein frei skalierbarer Dialog; Schritte, Schnellvorlagen, Stempel,

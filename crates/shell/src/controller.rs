@@ -120,6 +120,9 @@ pub struct SlotContext {
     /// `"standard"`, `"gang"`, `"template"`, `"gallery"`, `"panorama"`.
     pub layout: String,
     pub size_mm: SizeMm,
+    /// The standard sheet has a fixed frame (`SizingCriterion::Frame`): `size_mm` is the frame,
+    /// not the image inside it, and it has no aspect lock.
+    pub frame: bool,
     pub keep_aspect: bool,
     pub image_aspect: f64,
     pub original: Option<(SizeMm, f64)>,
@@ -995,14 +998,20 @@ impl Controller {
                 width_mm: slot.slot_rect_mm.width_mm,
                 height_mm: slot.slot_rect_mm.height_mm,
             },
+            (LayoutMode::Standard(s), _) if s.criterion == SizingCriterion::Frame => SizeMm {
+                width_mm: slot.slot_rect_mm.width_mm,
+                height_mm: slot.slot_rect_mm.height_mm,
+            },
             _ => SizeMm {
                 width_mm: slot.image_draw_rect_mm.width_mm,
                 height_mm: slot.image_draw_rect_mm.height_mm,
             },
         };
+        let frame =
+            matches!(&layout, LayoutMode::Standard(s) if s.criterion == SizingCriterion::Frame);
         let keep_aspect = match &layout {
             LayoutMode::FreeComposer(c) => c.keep_aspect_ratio,
-            LayoutMode::Standard(s) => s.keep_aspect_ratio,
+            LayoutMode::Standard(s) => s.keep_aspect_ratio && !frame,
             _ => true,
         };
         let pool = self
@@ -1016,6 +1025,7 @@ impl Controller {
             image_id: slot.assigned_image_id,
             layout: layout_key(&layout).into(),
             size_mm,
+            frame,
             keep_aspect,
             image_aspect: img
                 .as_ref()
@@ -1759,6 +1769,38 @@ mod tests {
             .first()
             .cloned()
             .expect("slot")
+    }
+
+    #[test]
+    fn slot_context_reports_a_fixed_frame_as_frame_size() {
+        let mut c = demo();
+        let mut spec = StandardLayoutSpec {
+            criterion: SizingCriterion::Frame,
+            ..StandardLayoutSpec::default()
+        };
+        spec.manual_rect_mm.width_mm = 150.0;
+        spec.manual_rect_mm.height_mm = 150.0;
+        c.exec(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)));
+        let r = first_slot(&c).slot_rect_mm;
+        let ctx = c
+            .slot_context(
+                0,
+                (r.x_mm + r.width_mm / 2.0, r.y_mm + r.height_mm / 2.0),
+                0.3,
+            )
+            .expect("frame under the pointer");
+        assert!(ctx.frame);
+        assert!(!ctx.keep_aspect);
+        assert!(
+            (ctx.size_mm.width_mm - 150.0).abs() < 0.01,
+            "{:?}",
+            ctx.size_mm
+        );
+        assert!(
+            (ctx.size_mm.height_mm - 150.0).abs() < 0.01,
+            "{:?}",
+            ctx.size_mm
+        );
     }
 
     #[test]
