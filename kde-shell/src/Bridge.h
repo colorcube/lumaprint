@@ -58,6 +58,14 @@ public:
         return query(name, args).toArray();
     }
 
+    /// Named query that changes the model (panel operations such as "printer.select",
+    /// "layout.patch", "color.softproof", "print"): like query(), then notifyIfChanged().
+    QJsonValue op(const char* name, const QJsonValue& args = QJsonValue()) {
+        QJsonValue result = query(name, args);
+        notifyIfChanged();
+        return result;
+    }
+
     /// Canvas pointer event (see lp_canvas_event).
     QJsonObject canvasEvent(const QJsonObject& event);
 

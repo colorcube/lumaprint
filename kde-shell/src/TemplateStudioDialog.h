@@ -17,7 +17,6 @@ class QCheckBox;
 class QComboBox;
 class QDialogButtonBox;
 class QFormLayout;
-class QGroupBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -133,7 +132,7 @@ private:
 
     // Stage 2
     QCheckBox* m_snap = nullptr;
-    QGroupBox* m_inspector = nullptr;
+    class Section* m_inspector = nullptr;
     QStackedWidget* m_inspectorStack = nullptr;
     LengthSpin* m_slotX = nullptr;
     LengthSpin* m_slotY = nullptr;

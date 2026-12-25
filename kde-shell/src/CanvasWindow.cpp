@@ -1057,7 +1057,8 @@ void CanvasWindow::mousePressEvent(QMouseEvent* event) {
             const QPoint global = event->globalPosition().toPoint();
             if (!ctx.isEmpty()) {
                 emit contextMenuRequested(ctx, sp->page, global);
-            } else if (overview()) {
+            } else if (overview() || m_sheetRect.contains(pos)) {
+                // Empty paper: the sheet menu, in both views.
                 emit contextMenuRequested(QJsonObject(), sp->page, global);
             }
         }
@@ -1209,10 +1210,22 @@ void CanvasWindow::wheelEvent(QWheelEvent* event) {
         return;
     }
     if (mods & Qt::ShiftModifier) {
-        // Shift + wheel zooms the image inside the frame under the pointer.
+        // Shift + wheel zooms the image inside the frame under the pointer, one zoom step per
+        // wheel notch (120). Touchpads and hi-res wheels send many small deltas: they are
+        // collected until they add up to a notch.
         const double d = angle.y() != 0 ? angle.y() : angle.x();
-        if (const auto sp = sheetPointAt(pos); sp && std::abs(d) > 0.01) {
-            pointerEvent("wheel", *sp, mods, d > 0 ? 1.0 : -1.0);
+        if (event->phase() == Qt::ScrollBegin || (m_frameWheel > 0) != (d > 0)) {
+            m_frameWheel = 0.0;
+        }
+        m_frameWheel += d;
+        if (const auto sp = sheetPointAt(pos); sp) {
+            while (std::abs(m_frameWheel) >= 120.0) {
+                const double step = m_frameWheel > 0 ? 1.0 : -1.0;
+                m_frameWheel -= step * 120.0;
+                pointerEvent("wheel", *sp, mods, step);
+            }
+        } else {
+            m_frameWheel = 0.0;
         }
         event->accept();
         return;

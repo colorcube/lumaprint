@@ -124,9 +124,16 @@ Section::Section(const QString& title, QWidget* parent, bool first) : QWidget(pa
         v->addSpacing(style()->pixelMetric(QStyle::PM_LayoutVerticalSpacing));
         v->addWidget(new KSeparator(Qt::Horizontal, this));
     }
-    v->addWidget(sectionLabel(title, this));
+    m_title = sectionLabel(title, this);
+    m_title->setVisible(!title.isEmpty());
+    v->addWidget(m_title);
     m_body = new QWidget(this);
     v->addWidget(m_body);
+}
+
+void Section::setTitle(const QString& title) {
+    m_title->setText(title);
+    m_title->setVisible(!title.isEmpty());
 }
 
 ColorButton::ColorButton(QWidget* parent) : QToolButton(parent) {

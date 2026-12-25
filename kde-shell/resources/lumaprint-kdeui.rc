@@ -27,7 +27,7 @@
       <Action name="view_backdrop"/>
       <Action name="view_panels"/>
     </Menu>
-    <Menu name="sheet"><text>&amp;Sheet</text>
+    <Menu name="sheet"><text>Shee&amp;t</text>
       <Action name="sheet_new"/>
       <Action name="sheet_duplicate"/>
       <Action name="sheet_clear"/>

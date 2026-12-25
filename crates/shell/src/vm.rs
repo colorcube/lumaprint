@@ -201,7 +201,10 @@ pub fn is_gang(ctrl: &Controller) -> bool {
 #[must_use]
 pub fn render_key(ctrl: &Controller) -> u64 {
     use std::hash::{Hash, Hasher};
+    // One copy: the active sheet lives in `doc.layout`/`doc.slot_assignments`, so it is first
+    // written into the page list, then the selection and view fields are neutralised.
     let mut doc = ctrl.session.doc.clone();
+    doc.sync_active_page_to_list();
     doc.active_slot_index = 0;
     doc.active_image_index = 0;
     doc.active_page_index = 0;
@@ -211,10 +214,6 @@ pub fn render_key(ctrl: &Controller) -> u64 {
     doc.show_rulers = false;
     doc.pool_filter_unassigned_only = false;
     doc.canvas_view_mode = CanvasViewMode::SinglePage;
-    // The active sheet lives in `doc.layout`/`doc.slot_assignments`: include it via the list.
-    let mut active = ctrl.session.doc.clone();
-    active.sync_active_page_to_list();
-    doc.pages = active.pages;
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     serde_json::to_string(&doc)
         .unwrap_or_default()

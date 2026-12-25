@@ -62,8 +62,10 @@ class Section : public QWidget {
 public:
     Section(const QString& title, QWidget* parent, bool first = false);
     QWidget* body() const { return m_body; }
+    void setTitle(const QString& title);
 
 private:
+    QLabel* m_title;
     QWidget* m_body;
 };
 

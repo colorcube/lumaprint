@@ -8,7 +8,6 @@
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QGridLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QJsonArray>
@@ -681,8 +680,10 @@ TemplateStudioDialog::TemplateStudioDialog(Bridge* bridge, QWidget* parent) : QD
     m_stages->addWidget(stage2);
     leftLayout->addWidget(m_stages);
 
-    auto* common = new QGroupBox(T("Cut marks & caption"), left);
+    auto* commonSection = new Section(T("Cut marks & caption"), left);
+    QWidget* common = commonSection->body();
     auto* commonForm = new QFormLayout(common);
+    commonForm->setContentsMargins(0, 0, 0, 0);
     m_cutMarks = new QCheckBox(T("Corner cut marks around each slot"), common);
     commonForm->addRow(m_cutMarks);
     m_caption = new QComboBox(common);
@@ -691,7 +692,7 @@ TemplateStudioDialog::TemplateStudioDialog(Bridge* bridge, QWidget* parent) : QD
     m_caption->addItem(T("Slot no. + file name (#01 …)"), QStringLiteral("NumberAndFilename"));
     m_caption->addItem(T("Image size (mm) & resolution (ppi)"), QStringLiteral("DimensionsAndPpi"));
     commonForm->addRow(T("Caption:"), m_caption);
-    leftLayout->addWidget(common);
+    leftLayout->addWidget(commonSection);
     leftLayout->addStretch(1);
     scroll->setWidget(left);
     scroll->setMinimumWidth(330);
@@ -764,8 +765,10 @@ void TemplateStudioDialog::buildStage1(QWidget* page) {
     layout->setContentsMargins(0, 0, 0, 0);
 
     // 1. Base grid & margins
-    auto* gridBox = new QGroupBox(T("1. Base grid & margins (mm)"), page);
+    auto* gridBoxSection = new Section(T("1. Base grid & margins (mm)"), page, true);
+    QWidget* gridBox = gridBoxSection->body();
     m_gridForm = new QFormLayout(gridBox);
+    m_gridForm->setContentsMargins(0, 0, 0, 0);
 
     auto* rowsCols = new QWidget(gridBox);
     auto* rc = new QHBoxLayout(rowsCols);
@@ -820,7 +823,7 @@ void TemplateStudioDialog::buildStage1(QWidget* page) {
     m_gapH = makeSpin(gridBox, 50.0);
     m_gapV = makeSpin(gridBox, 50.0);
     m_gridForm->addRow(T("Gutter H / V:"), pairRow(gridBox, m_gapH, m_gapV));
-    layout->addWidget(gridBox);
+    layout->addWidget(gridBoxSection);
 
     auto setInt = [this](const char* key, int v) {
         QJsonObject s = m_state;
@@ -858,8 +861,10 @@ void TemplateStudioDialog::buildStage1(QWidget* page) {
     connect(m_gapV, &LengthSpin::mmEdited, this, [setDouble](double mm) { setDouble("gap_v_mm", mm); });
 
     // 2. Merge cells
-    auto* mergeBox = new QGroupBox(T("2. Merge cells (bento layout)"), page);
+    auto* mergeBoxSection = new Section(T("2. Merge cells (bento layout)"), page);
+    QWidget* mergeBox = mergeBoxSection->body();
     auto* mergeLayout = new QVBoxLayout(mergeBox);
+    mergeLayout->setContentsMargins(0, 0, 0, 0);
     auto* hint = new QLabel(T("Click cells in the sheet on the right, or drag across several cells:"), mergeBox);
     hint->setWordWrap(true);
     mergeLayout->addWidget(hint);
@@ -886,11 +891,13 @@ void TemplateStudioDialog::buildStage1(QWidget* page) {
         connect(b, &QPushButton::clicked, this, [this, i] { studioOp("QuickTemplate", i); });
     }
     mergeLayout->addLayout(quick);
-    layout->addWidget(mergeBox);
+    layout->addWidget(mergeBoxSection);
 
     // 3. One-way switch to the free slot editor
-    auto* freeBox = new QGroupBox(T("3. Free slot editor (one-way)"), page);
+    auto* freeBoxSection = new Section(T("3. Free slot editor (one-way)"), page);
+    QWidget* freeBox = freeBoxSection->body();
     auto* freeLayout = new QVBoxLayout(freeBox);
+    freeLayout->setContentsMargins(0, 0, 0, 0);
     auto* freeHint = new QLabel(
         T("For free mouse placement & exact millimeter sizes. You cannot go back to the grid afterwards."), freeBox);
     freeHint->setWordWrap(true);
@@ -898,7 +905,7 @@ void TemplateStudioDialog::buildStage1(QWidget* page) {
     auto* enterFree = smallButton(T("Switch to free mode (no way back)"), "object-unlocked", freeBox);
     freeLayout->addWidget(enterFree, 0, Qt::AlignLeft);
     connect(enterFree, &QPushButton::clicked, this, [this] { studioOp("EnterFreeMode"); });
-    layout->addWidget(freeBox);
+    layout->addWidget(freeBoxSection);
 }
 
 void TemplateStudioDialog::buildStage2(QWidget* page) {
@@ -906,8 +913,10 @@ void TemplateStudioDialog::buildStage2(QWidget* page) {
     layout->setContentsMargins(0, 0, 0, 0);
 
     // 1. Stamps & snapping
-    auto* addBox = new QGroupBox(T("1. Add slots & snapping"), page);
+    auto* addBoxSection = new Section(T("1. Add slots & snapping"), page, true);
+    QWidget* addBox = addBoxSection->body();
     auto* addLayout = new QVBoxLayout(addBox);
+    addLayout->setContentsMargins(0, 0, 0, 0);
     m_snap = new QCheckBox(T("Magnetic snapping (edges, center & slots)"), addBox);
     m_snap->setIcon(QIcon::fromTheme(QStringLiteral("snap-nodes-cusp")));
     addLayout->addWidget(m_snap);
@@ -943,11 +952,12 @@ void TemplateStudioDialog::buildStage2(QWidget* page) {
         ++i;
     }
     addLayout->addLayout(stampGrid);
-    layout->addWidget(addBox);
+    layout->addWidget(addBoxSection);
 
     // 2. Inspector of the selected slot
-    m_inspector = new QGroupBox(page);
-    auto* inspectorLayout = new QVBoxLayout(m_inspector);
+    m_inspector = new Section(QString(), page);
+    auto* inspectorLayout = new QVBoxLayout(m_inspector->body());
+    inspectorLayout->setContentsMargins(0, 0, 0, 0);
     m_inspectorStack = new QStackedWidget(m_inspector);
     auto* empty = new QLabel(T("Click a slot in the sheet on the right to edit its exact millimeter size."),
                              m_inspectorStack);

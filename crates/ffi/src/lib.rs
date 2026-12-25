@@ -53,9 +53,18 @@ impl LpImage {
         }
     }
 
-    fn from_bytes(width: u32, height: u32, bytes_per_channel: u32, bytes: Vec<u8>) -> Self {
-        let boxed = bytes.into_boxed_slice();
-        let len = boxed.len();
+    /// Takes the pixels as 64-bit words: every scanline of an RGBA image (4 or 8 bytes per
+    /// pixel) then starts 8-byte aligned, which QImage needs to use the buffer without a copy.
+    /// `len` counts the bytes of pixel data; the last word may carry padding.
+    fn from_words(
+        width: u32,
+        height: u32,
+        bytes_per_channel: u32,
+        len: usize,
+        words: Vec<u64>,
+    ) -> Self {
+        let boxed = words.into_boxed_slice();
+        debug_assert_eq!(boxed.len(), len.div_ceil(8));
         Self {
             width,
             height,
@@ -66,12 +75,35 @@ impl LpImage {
     }
 
     fn from_rgba8(img: Rgba<u8>) -> Self {
-        Self::from_bytes(img.width, img.height, 1, img.data)
+        let len = img.data.len();
+        let words = img
+            .data
+            .chunks(8)
+            .map(|c| {
+                let mut b = [0u8; 8];
+                for (dst, src) in b.iter_mut().zip(c) {
+                    *dst = *src;
+                }
+                u64::from_ne_bytes(b)
+            })
+            .collect();
+        Self::from_words(img.width, img.height, 1, len, words)
     }
 
     fn from_rgba16(img: Rgba<u16>) -> Self {
-        let bytes: Vec<u8> = img.data.iter().flat_map(|v| v.to_ne_bytes()).collect();
-        Self::from_bytes(img.width, img.height, 2, bytes)
+        let len = img.data.len() * 2;
+        let words = img
+            .data
+            .chunks(4)
+            .map(|c| {
+                let mut b = [0u8; 8];
+                for (dst, v) in b.as_chunks_mut::<2>().0.iter_mut().zip(c) {
+                    *dst = v.to_ne_bytes();
+                }
+                u64::from_ne_bytes(b)
+            })
+            .collect();
+        Self::from_words(img.width, img.height, 2, len, words)
     }
 }
 
@@ -150,8 +182,14 @@ pub extern "C" fn lp_image_free(image: *mut LpImage) {
         // SAFETY: `image` points to an `LpImage` filled by this library.
         let img = unsafe { &mut *image };
         if !img.data.is_null() {
-            // SAFETY: `data`/`len` come from `Box::into_raw` of a boxed byte slice.
-            drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(img.data, img.len)) });
+            // SAFETY: `data` comes from `Box::into_raw` of a boxed `[u64]` of `len.div_ceil(8)`
+            // words (`LpImage::from_words`).
+            drop(unsafe {
+                Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+                    img.data.cast::<u64>(),
+                    img.len.div_ceil(8),
+                ))
+            });
         }
         *img = LpImage::empty();
     }));
@@ -434,6 +472,41 @@ fn wayland_json() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn images_are_aligned_and_keep_their_pixels() {
+        let px16: Vec<u16> = (0..3 * 2 * 4).map(|v| v * 1000 + 1).collect();
+        let mut img = LpImage::from_rgba16(Rgba {
+            width: 3,
+            height: 2,
+            data: px16.clone(),
+        });
+        assert_eq!(img.data as usize % 8, 0);
+        assert_eq!(img.len, px16.len() * 2);
+        let bytes = unsafe { std::slice::from_raw_parts(img.data, img.len) };
+        let back: Vec<u16> = bytes
+            .chunks(2)
+            .map(|c| u16::from_ne_bytes([c[0], c[1]]))
+            .collect();
+        assert_eq!(back, px16);
+        lp_image_free(&mut img);
+        assert!(img.data.is_null());
+
+        // 3 × 1 pixels of 8 bit = 12 bytes: the last word is padded.
+        let px8: Vec<u8> = (1..=12).collect();
+        let mut img = LpImage::from_rgba8(Rgba {
+            width: 3,
+            height: 1,
+            data: px8.clone(),
+        });
+        assert_eq!(img.data as usize % 8, 0);
+        assert_eq!(img.len, 12);
+        assert_eq!(
+            unsafe { std::slice::from_raw_parts(img.data, img.len) },
+            &px8[..]
+        );
+        lp_image_free(&mut img);
+    }
 
     fn q(h: *mut LpShell, name: &str, args: &str) -> Value {
         let n = CString::new(name).unwrap();

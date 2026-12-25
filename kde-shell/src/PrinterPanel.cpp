@@ -76,8 +76,7 @@ PrinterPanel::PrinterPanel(Bridge* bridge, QWidget* parent) : QWidget(parent), m
 
 bool PrinterPanel::op(const char* name, const QJsonObject& args) {
     const QByteArray full = QByteArray("printer.") + name;
-    const QJsonObject answer = m_bridge->queryObject(full.constData(), args);
-    m_bridge->notifyIfChanged();
+    const QJsonObject answer = m_bridge->op(full.constData(), args).toObject();
     return answer.value(QStringLiteral("ok")).toBool();
 }
 

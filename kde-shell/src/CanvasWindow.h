@@ -185,6 +185,7 @@ private:
     double m_realFactor = 1.0;
     double m_fitScale = 1.0;       // px per mm in Fit
     double m_pixelsPerMm = 96.0 / 25.4;
+    double m_frameWheel = 0.0;     // Shift + wheel deltas not yet used for a frame zoom step
     QPointF m_pan;                 // offset of the sheet centre from the canvas centre
     QRectF m_sheetRect;            // single sheet on screen
     double m_scale = 1.0;          // px per mm (single sheet)

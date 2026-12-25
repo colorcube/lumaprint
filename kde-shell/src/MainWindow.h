@@ -52,6 +52,7 @@ protected:
     void dropEvent(QDropEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
     bool event(QEvent* event) override;
+    void saveNewToolbarConfig() override;
     void closeEvent(QCloseEvent* event) override;
 
 private:
@@ -61,6 +62,7 @@ private:
     QColorSpace desiredSurfaceSpace() const;
     void onSurfaceColorSpace(const QColorSpace& applied);
     void refresh();
+    void applyContainerTitles();
     void refreshZoom();
     void updateScreenScale();
     void showNotice(bool error, const QString& text);
@@ -140,6 +142,7 @@ private:
 
     QTimer m_autosave;
     bool m_refreshing = false;
+    bool m_refreshAgain = false; // a refresh was requested while refreshing
 };
 
 } // namespace lumaprint

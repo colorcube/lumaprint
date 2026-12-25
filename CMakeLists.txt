@@ -17,6 +17,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(GNUInstallDirs)
 
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build type" FORCE)
+    message(STATUS "No CMAKE_BUILD_TYPE given, using ${CMAKE_BUILD_TYPE}")
+endif()
+
 option(LUMAPRINT_CARGO_OFFLINE "Pass --offline to Cargo" OFF)
 
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Widgets OpenGL)
@@ -26,6 +31,10 @@ find_package(KF6ColorScheme 6.0 REQUIRED)
 find_package(KF6CoreAddons 6.0 REQUIRED)
 find_package(KF6I18n 6.0 REQUIRED)
 find_package(KF6WidgetsAddons 6.0 REQUIRED)
+find_package(PkgConfig REQUIRED)
+find_package(Threads REQUIRED)
+pkg_check_modules(LCMS2 REQUIRED IMPORTED_TARGET lcms2)
+pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 
 # --- Rust core: crates/ffi -> liblumaprint_ffi.a -------------------------------------------
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
@@ -110,7 +119,7 @@ target_link_libraries(lumaprint-kde PRIVATE
     "${LUMAPRINT_FFI_LIB}"
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::OpenGL
     KF6::XmlGui KF6::ConfigWidgets KF6::ColorScheme KF6::CoreAddons KF6::I18n KF6::WidgetsAddons
-    lcms2 wayland-client dl pthread m
+    PkgConfig::LCMS2 PkgConfig::WAYLAND_CLIENT ${CMAKE_DL_LIBS} Threads::Threads m
 )
 
 install(TARGETS lumaprint-kde RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")

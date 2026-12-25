@@ -39,21 +39,30 @@ QJsonValue parseJson(const QString& text) {
     return doc.array().first();
 }
 
+/// Wraps the pixels of `img` in a QImage without copying them; the QImage frees them through
+/// lp_image_free when its last copy goes away. `img` is empty afterwards.
 QImage takeImage(LpImage& img) {
-    QImage out;
-    if (img.data && img.width > 0 && img.height > 0) {
-        const int w = static_cast<int>(img.width);
-        const int h = static_cast<int>(img.height);
-        if (img.bytes_per_channel == 2) {
-            QImage view(img.data, w, h, w * 8, QImage::Format_RGBA64);
-            out = view.copy();
-        } else {
-            QImage view(img.data, w, h, w * 4, QImage::Format_RGBA8888);
-            out = view.copy();
-        }
+    const qsizetype w = img.width;
+    const qsizetype h = img.height;
+    const qsizetype bpp = img.bytes_per_channel == 2 ? 8 : 4;
+    const bool valid = img.data && w > 0 && h > 0 && w <= 32767 && h <= 32767 &&
+                       (img.bytes_per_channel == 1 || img.bytes_per_channel == 2) &&
+                       img.len >= static_cast<size_t>(w * h * bpp);
+    if (!valid) {
+        lp_image_free(&img);
+        return {};
     }
-    lp_image_free(&img);
-    return out;
+    auto* owned = new LpImage(img);
+    img = LpImage{};
+    return QImage(
+        owned->data, static_cast<int>(w), static_cast<int>(h), w * bpp,
+        bpp == 8 ? QImage::Format_RGBA64 : QImage::Format_RGBA8888,
+        [](void* info) {
+            auto* image = static_cast<LpImage*>(info);
+            lp_image_free(image);
+            delete image;
+        },
+        owned);
 }
 
 } // namespace

@@ -247,8 +247,7 @@ ColorPanel::ColorPanel(Bridge* bridge, QWidget* parent) : QWidget(parent), m_bri
 
 void ColorPanel::op(const char* name, const QJsonObject& args) {
     const quint64 before = m_bridge->generation();
-    m_bridge->query(name, args);
-    m_bridge->notifyIfChanged();
+    m_bridge->op(name, args);
     if (m_bridge->generation() == before) {
         refresh();
     }

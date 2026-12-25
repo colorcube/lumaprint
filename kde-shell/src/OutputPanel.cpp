@@ -132,8 +132,7 @@ OutputPanel::OutputPanel(Bridge* bridge, QWidget* parent) : QObject(parent), m_b
 }
 
 void OutputPanel::op(const char* name, const QJsonObject& args) {
-    m_bridge->query(name, args);
-    m_bridge->notifyIfChanged();
+    m_bridge->op(name, args);
 }
 
 void OutputPanel::refresh() {
@@ -192,7 +191,7 @@ void OutputPanel::print() {
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QCoreApplication::processEvents();
 
-    const QJsonObject result = m_bridge->queryObject("print");
+    const QJsonObject result = m_bridge->queryObject("print"); // changes notified at the end, once m_busy is off
 
     QApplication::restoreOverrideCursor();
     m_printButton->setText(T("Print"));
@@ -238,7 +237,8 @@ void OutputPanel::exportFile() {
     QApplication::setOverrideCursor(Qt::WaitCursor);
     QCoreApplication::processEvents();
 
-    const QJsonObject result = m_bridge->queryObject("export", QJsonObject{{QStringLiteral("path"), path}});
+    const QJsonObject result = m_bridge->queryObject(
+        "export", QJsonObject{{QStringLiteral("path"), path}}); // changes notified at the end, once m_busy is off
 
     QApplication::restoreOverrideCursor();
     m_exportButton->setEnabled(true);

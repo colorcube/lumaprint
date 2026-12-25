@@ -38,6 +38,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDockWidget>
+#include <QScopedValueRollback>
 #include <QTimer>
 #include <QLoggingCategory>
 #include <QDrag>
@@ -235,16 +236,7 @@ MainWindow::MainWindow(const QStringList& initialPaths, QWidget* parent)
             }
         }
     });
-    // Titles of our own menus and toolbars (the .rc file is not translated).
-    if (auto* m = qobject_cast<QMenu*>(guiFactory()->container(QStringLiteral("sheet"), this))) {
-        m->setTitle(T("Sheet"));
-    }
-    if (auto* m = qobject_cast<QMenu*>(guiFactory()->container(QStringLiteral("image"), this))) {
-        m->setTitle(T("Image"));
-    }
-    if (QWidget* tb = guiFactory()->container(QStringLiteral("imageToolBar"), this)) {
-        tb->setWindowTitle(T("Image toolbar"));
-    }
+    applyContainerTitles();
 
     connect(m_bridge, &Bridge::changed, this, &MainWindow::refresh);
     connect(m_bridge, &Bridge::notice, this, &MainWindow::showNotice);
@@ -457,8 +449,7 @@ void MainWindow::setupActions() {
         m_bridge->action("SetViewState", QJsonObject{{QStringLiteral("ShowRulers"), on}});
     });
     auto softproofOp = [this](const char* field, bool on) {
-        m_bridge->query("color.softproof", QJsonObject{{QString::fromLatin1(field), on}});
-        m_bridge->notifyIfChanged();
+        m_bridge->op("color.softproof", QJsonObject{{QString::fromLatin1(field), on}});
     };
     m_softproof = viewToggle("view_softproof", T("Soft proof"), "color-management",
                              QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S),
@@ -706,10 +697,40 @@ void MainWindow::updateScreenScale() {
     m_canvas->setPixelsPerMm(ppm);
 }
 
+void MainWindow::applyContainerTitles() {
+    // Titles of our own menus and toolbars: the .rc file is not translated. "&" marks the
+    // menu's Alt key; it must not clash with File, Edit, View, Settings and Help.
+    if (auto* m = qobject_cast<QMenu*>(guiFactory()->container(QStringLiteral("sheet"), this))) {
+        m->setTitle(T("Shee&t"));
+    }
+    if (auto* m = qobject_cast<QMenu*>(guiFactory()->container(QStringLiteral("image"), this))) {
+        m->setTitle(T("&Image"));
+    }
+    if (QWidget* tb = guiFactory()->container(QStringLiteral("mainToolBar"), this)) {
+        tb->setWindowTitle(T("Main toolbar"));
+    }
+    if (QWidget* tb = guiFactory()->container(QStringLiteral("imageToolBar"), this)) {
+        tb->setWindowTitle(T("Image toolbar"));
+    }
+}
+
+void MainWindow::saveNewToolbarConfig() {
+    // "Configure Toolbars…" rebuilds the containers from the .rc file (English titles).
+    KXmlGuiWindow::saveNewToolbarConfig();
+    applyContainerTitles();
+}
+
 // ------------------------------------------------------------------------------- refresh
 
 void MainWindow::refresh() {
-    m_refreshing = true;
+    // A change made while refreshing (e.g. createCanvas() reporting the resolved display
+    // space) would refresh again from inside; do that afterwards instead.
+    if (m_refreshing) {
+        m_refreshAgain = true;
+        return;
+    }
+    const QScopedValueRollback refreshing(m_refreshing, true);
+    m_refreshAgain = false;
     m_state = m_bridge->queryObject("state");
 
     // A new monitor mode needs a new surface (its colour space is fixed at creation).
@@ -808,13 +829,18 @@ void MainWindow::refresh() {
         const bool error = w.startsWith(QStringLiteral("ERROR")) || w.startsWith(QStringLiteral("FEHLER"));
         m_warning->setText(w);
         m_warning->setToolTip(w);
+        // Colours of the KDE scheme, readable on light and dark schemes alike.
+        const KColorScheme scheme(QPalette::Active, KColorScheme::Window);
         QPalette pal = m_warning->palette();
-        pal.setColor(QPalette::WindowText, error ? QColor(220, 60, 60) : QColor(230, 150, 30));
+        pal.setColor(QPalette::WindowText,
+                     scheme.foreground(error ? KColorScheme::NegativeText : KColorScheme::NeutralText).color());
         m_warning->setPalette(pal);
     }
     updateScreenScale();
     refreshZoom();
-    m_refreshing = false;
+    if (m_refreshAgain) {
+        QTimer::singleShot(0, this, &MainWindow::refresh);
+    }
 }
 
 void MainWindow::refreshZoom() {
@@ -1164,13 +1190,27 @@ void MainWindow::forwardKey(QKeyEvent* event) {
     if (key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt || key == Qt::Key_Meta) {
         return;
     }
-    const QKeySequence seq(QKeyCombination(event->modifiers() & ~Qt::KeypadModifier, Qt::Key(key)));
-    for (QAction* a : actionCollection()->actions()) {
-        if (a->isEnabled() && a->shortcuts().contains(seq)) {
-            a->trigger();
-            event->accept();
-            return;
+    const Qt::KeyboardModifiers mods = event->modifiers() & ~Qt::KeypadModifier;
+    auto trigger = [this, event](const QKeySequence& seq) {
+        for (QAction* a : actionCollection()->actions()) {
+            if (a->isEnabled() && a->shortcuts().contains(seq)) {
+                a->trigger();
+                event->accept();
+                return true;
+            }
         }
+        return false;
+    };
+    if (trigger(QKeySequence(QKeyCombination(mods, Qt::Key(key))))) {
+        return;
+    }
+    // Symbols typed with Shift (e.g. "+" as Shift+= on US layouts) arrive with the Shift
+    // modifier, while the shortcut is written without it ("Ctrl++"). Qt's own shortcut map
+    // tries both as well; letters and special keys keep Shift as typed.
+    const bool symbol = key >= Qt::Key_Exclam && key <= Qt::Key_AsciiTilde && !(key >= Qt::Key_A && key <= Qt::Key_Z) &&
+                        !(key >= Qt::Key_0 && key <= Qt::Key_9);
+    if (symbol && (mods & Qt::ShiftModifier)) {
+        trigger(QKeySequence(QKeyCombination(mods & ~Qt::ShiftModifier, Qt::Key(key))));
     }
 }
 
@@ -1317,14 +1357,12 @@ void MainWindow::calibrateScreen() {
     connect(apply, &QPushButton::clicked, &dlg, [&] {
         if (measured->value() > 1.0) {
             const double physical = bar->barLength() * dpr / measured->value();
-            m_bridge->query("set_screen_pixels_per_mm", QJsonObject{{QStringLiteral("value"), physical}});
-            m_bridge->notifyIfChanged();
+            m_bridge->op("set_screen_pixels_per_mm", QJsonObject{{QStringLiteral("value"), physical}});
             dlg.accept();
         }
     });
     connect(reset, &QPushButton::clicked, &dlg, [&] {
-        m_bridge->query("set_screen_pixels_per_mm", QJsonObject{{QStringLiteral("value"), QJsonValue()}});
-        m_bridge->notifyIfChanged();
+        m_bridge->op("set_screen_pixels_per_mm", QJsonObject{{QStringLiteral("value"), QJsonValue()}});
         dlg.accept();
     });
     dlg.exec();

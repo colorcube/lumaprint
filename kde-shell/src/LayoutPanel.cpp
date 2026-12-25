@@ -17,6 +17,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSignalBlocker>
+#include <QScopedValueRollback>
 #include <QStackedWidget>
 #include <QStandardItemModel>
 #include <QToolButton>
@@ -172,8 +173,7 @@ void LayoutPanel::op(const char* name, const QJsonValue& args) {
         return;
     }
     const QByteArray full = QByteArray("layout.") + name;
-    m_bridge->query(full.constData(), args);
-    m_bridge->notifyIfChanged();
+    m_bridge->op(full.constData(), args);
 }
 
 void LayoutPanel::patch(const QJsonObject& partial) {
@@ -633,7 +633,7 @@ void LayoutPanel::refresh() {
     if (vm.isEmpty()) {
         return;
     }
-    m_refreshing = true;
+    const QScopedValueRollback refreshing(m_refreshing, true);
     m_unit = str(vm, "unit");
     m_activePage = vm.value(QStringLiteral("active_page")).toInt();
     const QString kind = str(vm, "kind");
@@ -685,7 +685,6 @@ void LayoutPanel::refresh() {
         refreshGang(vm, spec);
         break;
     }
-    m_refreshing = false;
 }
 
 void LayoutPanel::refreshStandard(const QJsonObject& vm, const QJsonObject& spec) {

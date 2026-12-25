@@ -17,7 +17,8 @@ extern "C" {
 typedef struct LpShell LpShell;
 
 /* width x height pixels, 4 channels (RGBA), bytes_per_channel 1 (8 bit) or 2 (16 bit, native
- * endian). data is null for an empty image. */
+ * endian), rows without padding. data is null for an empty image, otherwise 8-byte aligned;
+ * len is the number of bytes of pixel data. */
 typedef struct LpImage {
     uint32_t width;
     uint32_t height;

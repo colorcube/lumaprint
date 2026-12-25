@@ -297,8 +297,7 @@ CropDialog::CropDialog(Bridge* bridge, quint64 imageId, QWidget* parent)
     m_reset = buttons->addButton(T("Reset crop"), QDialogButtonBox::ResetRole);
     m_reset->setIcon(QIcon::fromTheme(QStringLiteral("edit-reset")));
     connect(m_reset, &QPushButton::clicked, this, [this] {
-        m_bridge->query("output.reset_crop", QJsonObject{{QStringLiteral("image_id"), static_cast<qint64>(m_imageId)}});
-        m_bridge->notifyIfChanged();
+        m_bridge->op("output.reset_crop", QJsonObject{{QStringLiteral("image_id"), static_cast<qint64>(m_imageId)}});
     });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     root->addWidget(buttons);
@@ -376,9 +375,8 @@ void CropDialog::applyEdges(const std::array<double, 4>& edges) {
         list.append(e);
     }
     m_edges = edges;
-    m_bridge->query("output.set_crop_edges",
-                    QJsonObject{{QStringLiteral("image_id"), static_cast<qint64>(m_imageId)}, {QStringLiteral("edges"), list}});
-    m_bridge->notifyIfChanged();
+    m_bridge->op("output.set_crop_edges",
+                 QJsonObject{{QStringLiteral("image_id"), static_cast<qint64>(m_imageId)}, {QStringLiteral("edges"), list}});
 }
 
 } // namespace lumaprint
