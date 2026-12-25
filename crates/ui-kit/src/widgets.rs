@@ -179,35 +179,6 @@ pub fn menu_checkbox_with_shortcut(
     resp
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decimal_input_accepts_comma_and_point() {
-        assert_eq!(parse_decimal("112,9"), Some(112.9));
-        assert_eq!(parse_decimal(" 112.9 "), Some(112.9));
-        assert_eq!(parse_decimal("−3,5"), Some(-3.5));
-        assert_eq!(parse_decimal("12"), Some(12.0));
-        assert_eq!(parse_decimal("1,2,3"), None);
-        assert_eq!(parse_decimal("abc"), None);
-    }
-
-    #[test]
-    fn length_drag_and_slider_store_millimetres() {
-        let ctx = egui::Context::default();
-        let mut mm = 25.4;
-        let _ = ctx.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                add_length_drag(ui, &mut mm, 0.0..=100.0, 0.5, "", DisplayUnit::Inch);
-                add_length_slider(ui, &mut mm, 0.0..=100.0, DisplayUnit::Mm);
-                menu_radio_with_shortcut(ui, true, "A", "Ctrl+A");
-            });
-        });
-        assert!((mm - 25.4).abs() < 1e-9);
-    }
-}
-
 /// Pause between wheel steps (seconds) after which a new wheel gesture starts.
 const WHEEL_GESTURE_GAP_S: f64 = 0.5;
 /// Typing with pauses shorter than this is one undo step.
@@ -274,4 +245,33 @@ pub fn edit_gesture(ctx: &egui::Context) -> Option<u64> {
             .is_some_and(|t| now - t < TYPING_GESTURE_GAP_S);
     ctx.data_mut(|d| d.insert_temp(key, st));
     active.then_some(st.id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decimal_input_accepts_comma_and_point() {
+        assert_eq!(parse_decimal("112,9"), Some(112.9));
+        assert_eq!(parse_decimal(" 112.9 "), Some(112.9));
+        assert_eq!(parse_decimal("−3,5"), Some(-3.5));
+        assert_eq!(parse_decimal("12"), Some(12.0));
+        assert_eq!(parse_decimal("1,2,3"), None);
+        assert_eq!(parse_decimal("abc"), None);
+    }
+
+    #[test]
+    fn length_drag_and_slider_store_millimetres() {
+        let ctx = egui::Context::default();
+        let mut mm = 25.4;
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                add_length_drag(ui, &mut mm, 0.0..=100.0, 0.5, "", DisplayUnit::Inch);
+                add_length_slider(ui, &mut mm, 0.0..=100.0, DisplayUnit::Mm);
+                menu_radio_with_shortcut(ui, true, "A", "Ctrl+A");
+            });
+        });
+        assert!((mm - 25.4).abs() < 1e-9);
+    }
 }
