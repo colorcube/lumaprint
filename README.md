@@ -12,8 +12,10 @@ LumaPrint is **printer-independent** and works out of the box with any printer i
 LumaPrint comes with **two user interfaces on the same core**: the cross-desktop egui application `lumaprint` and the native **KDE Plasma** application `lumaprint-kde` (Qt 6 / KDE Frameworks 6: KDE menus, docks, shortcuts and colour schemes). Layout, colour management, soft proof, printing and export behave the same in both, and they share their settings.
 
 ![LumaPrint (egui) – Fine-Art Print Layout & 16-Bit Color Studio](docs/manual/en/images/ui_overview_standard.png)
+*`lumaprint` – the cross-desktop egui interface (default theme Pro medium gray)*
 
 ![LumaPrint for KDE Plasma (lumaprint-kde)](docs/manual/en/images/ui_overview_kde.png)
+*`lumaprint-kde` – the native KDE Plasma interface (colour scheme Breeze Dark)*
 
 ## Documentation
 

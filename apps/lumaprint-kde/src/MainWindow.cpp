@@ -46,6 +46,7 @@
 #include <QDrag>
 #include <QDragEnterEvent>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -1334,8 +1335,14 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 
 void MainWindow::saveSnapshot(const QString& dir) {
     grab().save(dir + QStringLiteral("/window.png"));
-    if (m_canvas) {
+    if (m_canvas && m_container) {
         m_canvas->requestSnapshot(dir + QStringLiteral("/canvas.png"));
+        // Where canvas.png belongs in window.png (the GL canvas is missing from grab()).
+        QFile pos(dir + QStringLiteral("/canvas-pos.txt"));
+        if (pos.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            const QPoint at = m_container->mapTo(this, QPoint(0, 0));
+            pos.write(QStringLiteral("+%1+%2\n").arg(at.x()).arg(at.y()).toUtf8());
+        }
     }
 }
 

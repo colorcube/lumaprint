@@ -334,6 +334,12 @@ fn query(ctrl: &mut Controller, name: &str, args: &Value) -> Value {
             Value::Bool(true)
         }
         "wayland_probe" => wayland_json(),
+        // Developer aid (LUMAPRINT_KDE_DEMO=3): the scene of the overview screenshot.
+        "demo_overview" => {
+            let ok = ctrl.session.setup_overview_screenshot_scene().is_ok();
+            ctrl.touch();
+            Value::from(ok)
+        }
         _ => lumaprint_shell::vm::query(ctrl, name, args),
     }
 }

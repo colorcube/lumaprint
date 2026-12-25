@@ -34,48 +34,7 @@ impl LumaPrintApp {
         if scene == 0 {
             self.set_screenshot_language(lang);
             self.session = Session::new();
-            let _ = self.session.populate_demo_for_screenshots();
-            let all_ids: Vec<u64> = self.session.doc.images.iter().map(|i| i.id).collect();
-            let col_h_ids = find_ids(&self.session.doc, "format-col-h");
-            let first_col_h = find_ids(&self.session.doc, "IMG_7681")
-                .first()
-                .copied()
-                .or_else(|| col_h_ids.first().copied())
-                .or_else(|| all_ids.first().copied())
-                .unwrap_or(1);
-            let _ = self
-                .session
-                .execute(EngineCommand::SetPaperSizeKey("A4".into()));
-            let _ = self
-                .session
-                .execute(EngineCommand::SetMediaKey("VelvetFineArt".into()));
-            let std_spec = StandardLayoutSpec {
-                orientation: Orientation::Landscape,
-                ..Default::default()
-            };
-            let _ = self
-                .session
-                .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(std_spec)));
-            let _ = self.session.execute(EngineCommand::PlacePoolImageOnSheet {
-                image_id: first_col_h,
-                page_index: 0,
-                slot_index: Some(0),
-            });
-            let second_id = col_h_ids
-                .iter()
-                .copied()
-                .find(|&id| id != first_col_h)
-                .or_else(|| all_ids.iter().copied().find(|&id| id != first_col_h));
-            if let Some(sec_id) = second_id {
-                let _ = self.session.execute(EngineCommand::AddPage {
-                    initial_image_id: Some(sec_id),
-                });
-            }
-            let _ = self
-                .session
-                .execute(EngineCommand::SelectPage { page_index: 0 });
-            self.session.doc.show_rulers = true;
-            self.session.doc.show_slot_guides = false;
+            let _ = self.session.setup_overview_screenshot_scene();
             self.slot_selected = false;
             self.page_texture = None;
             self.page_thumb_textures.clear();

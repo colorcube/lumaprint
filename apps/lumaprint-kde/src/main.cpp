@@ -124,8 +124,12 @@ int main(int argc, char** argv) {
     window->show();
 
     // Developer aids for checks without a person at the screen: LUMAPRINT_KDE_DEMO=1 loads
-    // the demo images (2: also distributes them onto the sheets), LUMAPRINT_KDE_SNAPSHOT=<dir> saves window.png/canvas.png and quits.
-    if (const int demo = qEnvironmentVariableIntValue("LUMAPRINT_KDE_DEMO"); demo > 0) {
+    // the demo images (2: also distributes them onto the sheets; 3: the scene of the overview
+    // screenshot with assets/screenshot-images, run from the repository root),
+    // LUMAPRINT_KDE_SNAPSHOT=<dir> saves window.png/canvas.png and quits.
+    if (const int demo = qEnvironmentVariableIntValue("LUMAPRINT_KDE_DEMO"); demo >= 3) {
+        window->overviewDemo();
+    } else if (demo > 0) {
         window->importDemo(demo >= 2);
     }
     const QString snapshotDir = qEnvironmentVariable("LUMAPRINT_KDE_SNAPSHOT");

@@ -45,6 +45,10 @@ public:
     void startImport(const QStringList& files, const QJsonValue& place);
     /// Developer aid (LUMAPRINT_KDE_SNAPSHOT): saves the window and the canvas as PNG files.
     void saveSnapshot(const QString& dir);
+    void overviewDemo() {
+        m_bridge->query("demo_overview");
+        m_bridge->notifyIfChanged();
+    }
     void importDemo(bool distribute) {
         m_bridge->exec(QJsonValue(QStringLiteral("AddDemoImages")));
         if (distribute) {

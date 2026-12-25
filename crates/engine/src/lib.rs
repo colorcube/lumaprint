@@ -2608,6 +2608,55 @@ impl Session {
         }
     }
 
+    /// The scene of the overview screenshots (egui and KDE): the screenshot images, A4
+    /// landscape on Velvet Fine Art, one image on sheet 1 and a second sheet with another one,
+    /// rulers on, slot frames off.
+    pub fn setup_overview_screenshot_scene(&mut self) -> Result<(), EngineError> {
+        self.populate_demo_for_screenshots()?;
+        let find_ids = |needle: &str| -> Vec<u64> {
+            self.doc
+                .images
+                .iter()
+                .filter(|img| img.display_name.contains(needle) || img.path.contains(needle))
+                .map(|img| img.id)
+                .collect()
+        };
+        let all_ids: Vec<u64> = self.doc.images.iter().map(|i| i.id).collect();
+        let col_h_ids = find_ids("format-col-h");
+        let first = find_ids("IMG_7681")
+            .first()
+            .copied()
+            .or_else(|| col_h_ids.first().copied())
+            .or_else(|| all_ids.first().copied())
+            .unwrap_or(1);
+        let second = col_h_ids
+            .iter()
+            .copied()
+            .find(|&id| id != first)
+            .or_else(|| all_ids.iter().copied().find(|&id| id != first));
+        let _ = self.execute(EngineCommand::SetPaperSizeKey("A4".into()));
+        let _ = self.execute(EngineCommand::SetMediaKey("VelvetFineArt".into()));
+        let spec = lumaprint_doc::StandardLayoutSpec {
+            orientation: Orientation::Landscape,
+            ..Default::default()
+        };
+        let _ = self.execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)));
+        let _ = self.execute(EngineCommand::PlacePoolImageOnSheet {
+            image_id: first,
+            page_index: 0,
+            slot_index: Some(0),
+        });
+        if let Some(id) = second {
+            let _ = self.execute(EngineCommand::AddPage {
+                initial_image_id: Some(id),
+            });
+        }
+        let _ = self.execute(EngineCommand::SelectPage { page_index: 0 });
+        self.doc.show_rulers = true;
+        self.doc.show_slot_guides = false;
+        Ok(())
+    }
+
     /// Loads local images from `assets/screenshot-images/` (if present) and populates 10-channel SC-P900 IPP ink levels for documentation screenshots.
     pub fn populate_demo_for_screenshots(&mut self) -> Result<(), EngineError> {
         let screenshot_dir = Path::new("assets/screenshot-images");
