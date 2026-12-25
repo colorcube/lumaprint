@@ -1912,9 +1912,12 @@ impl Session {
                                     }
                                 }
                             }
+                            // A fixed frame (sizing "Frame") stays as it is: only the image
+                            // turns inside it. As an image size, the frame turns with the image.
                             LayoutMode::Standard(std_spec)
-                                if page.slot_assignments.first().copied().flatten()
-                                    == Some(image_id) =>
+                                if std_spec.criterion != SizingCriterion::Frame
+                                    && page.slot_assignments.first().copied().flatten()
+                                        == Some(image_id) =>
                             {
                                 std::mem::swap(
                                     &mut std_spec.manual_rect_mm.width_mm,
@@ -3330,6 +3333,45 @@ mod tests {
         let draw = solved.slots[0].image_draw_rect_mm;
         assert!((draw.width_mm - 112.89).abs() < 0.05, "{draw:?}");
         assert!((draw.height_mm - 112.89).abs() < 0.05, "{draw:?}");
+    }
+
+    #[test]
+    fn rotating_turns_an_image_size_frame_but_not_a_fixed_frame() {
+        let mut session = Session::new();
+        session.execute(EngineCommand::AddDemoImages).unwrap();
+        let id = session.doc.images[0].id;
+        session
+            .execute(EngineCommand::AssignImageToSlot {
+                slot_index: 0,
+                image_id: Some(id),
+            })
+            .unwrap();
+        let rotate = |session: &mut Session, criterion: SizingCriterion| {
+            let mut spec = lumaprint_doc::StandardLayoutSpec {
+                criterion,
+                keep_aspect_ratio: false,
+                ..lumaprint_doc::StandardLayoutSpec::default()
+            };
+            spec.manual_rect_mm.width_mm = 100.0;
+            spec.manual_rect_mm.height_mm = 150.0;
+            session
+                .execute(EngineCommand::SetLayoutMode(LayoutMode::Standard(spec)))
+                .unwrap();
+            let mut crop = session.doc.images[0].crop;
+            crop.rotation_deg = (crop.rotation_deg + 90) % 360;
+            session
+                .execute(EngineCommand::SetImageCrop { image_id: id, crop })
+                .unwrap();
+            let LayoutMode::Standard(spec) = &session.doc.layout else {
+                panic!("standard layout expected");
+            };
+            (spec.manual_rect_mm.width_mm, spec.manual_rect_mm.height_mm)
+        };
+        assert_eq!(rotate(&mut session, SizingCriterion::Frame), (100.0, 150.0));
+        assert_eq!(
+            rotate(&mut session, SizingCriterion::ImageSize),
+            (150.0, 100.0)
+        );
     }
 
     #[test]
