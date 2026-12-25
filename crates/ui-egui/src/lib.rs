@@ -27,7 +27,7 @@ use lumaprint_doc::{
     TemplateLayoutSpec,
 };
 use lumaprint_engine::{
-    EngineCommand, Session, SettingsLoad, load_settings_file, save_settings_file,
+    EngineCommand, ImportPlacement, Session, SettingsLoad, load_settings_file, save_settings_file,
     scan_folder_for_images, settings_file_path,
 };
 use lumaprint_geom::{
@@ -126,6 +126,7 @@ enum NativeDialogResult {
 }
 
 pub use lumaprint_shell::drag::{FreeSlotDragKind, FreeSlotDragState};
+pub use lumaprint_shell::jobs::{JobHost, JobKind, JobStatus, Jobs};
 
 /// The drag kind of a frame handle from the kit's hit test.
 pub(crate) fn drag_kind_of_handle(handle: ResizeHandle) -> FreeSlotDragKind {
@@ -150,13 +151,12 @@ pub enum PrintFooterTab {
 }
 
 /// Visual feedback state for print and export actions in the sticky bottom footer.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum PrintJobUiState {
     #[default]
     Idle,
-    /// Two-frame progress state so `"⏳ Druckauftrag wird gesendet…"` is rendered on screen before
-    /// the synchronous 720 DPI render & CUPS spool executes.
-    Sending { frames_shown: u8 },
+    /// A print or export job runs on its own thread (progress bar with Cancel).
+    Running(JobStatus),
     /// Green confirmation banner inside the sticky footer.
     Success(String),
     /// Red error banner inside the sticky footer (e.g. unreachable printer, empty sheet, export error).
@@ -234,6 +234,14 @@ pub struct LumaPrintApp {
     pub bottom_dock_tab: DockPanel,
     pub print_footer_tab: PrintFooterTab,
     pub print_job_ui_state: PrintJobUiState,
+    /// Print, export and import jobs on their own threads (shared with the KDE shell).
+    pub jobs: Jobs,
+    /// Progress of the running import (shown over the canvas).
+    pub import_status: Option<JobStatus>,
+    /// The window was asked to close while jobs ran: the confirmation is open.
+    pub confirm_quit: bool,
+    /// Quitting with running jobs was confirmed.
+    confirm_quit_accepted: bool,
     /// Settings file, set by `enable_settings_persistence` (unset in snapshot/test mode).
     settings_path: Option<PathBuf>,
     /// Last state written to (or read from) the settings file.
@@ -311,6 +319,10 @@ impl LumaPrintApp {
             bottom_dock_tab: DockPanel::PageList,
             print_footer_tab: PrintFooterTab::Print,
             print_job_ui_state: PrintJobUiState::Idle,
+            jobs: Jobs::default(),
+            import_status: None,
+            confirm_quit: false,
+            confirm_quit_accepted: false,
             settings_path: None,
             saved_settings: None,
             pool_selected: false,
@@ -460,6 +472,11 @@ impl LumaPrintApp {
     }
 
     fn exec(&mut self, cmd: EngineCommand) {
+        let _ = self.exec_ok(cmd);
+    }
+
+    /// Like `exec`, and tells whether the command succeeded.
+    fn exec_ok(&mut self, cmd: EngineCommand) -> bool {
         match &cmd {
             EngineCommand::AssignImageToSlot {
                 image_id: Some(_), ..
@@ -469,6 +486,7 @@ impl LumaPrintApp {
             }
             | EngineCommand::PlacePoolImageOnSheet { .. }
             | EngineCommand::ImportAndPlaceOnSheet { .. }
+            | EngineCommand::AddDecodedImage { place: Some(_), .. }
             | EngineCommand::AutoDistributePoolImages { .. }
             | EngineCommand::SelectSlot { .. } => {
                 self.slot_selected = true;
@@ -480,10 +498,15 @@ impl LumaPrintApp {
             }
             _ => {}
         }
-        if let Err(e) = self.session.execute(cmd) {
-            self.notices.error(e.to_string());
-        }
+        let result = self.session.execute(cmd);
         self.dirty_preview = true;
+        match result {
+            Ok(()) => true,
+            Err(e) => {
+                self.notices.error(e.to_string());
+                false
+            }
+        }
     }
 
     fn sync_wayland_color_management(&mut self) {
@@ -511,7 +534,7 @@ impl LumaPrintApp {
         self.ensure_theme_and_fonts(ctx);
         self.handle_keyboard_shortcuts(ctx);
         self.poll_native_dialog(ctx);
-        self.process_pending_print_job(ctx);
+        self.poll_jobs(ctx);
         self.handle_os_dropped_files(ctx);
         self.sync_wayland_color_management();
         self.ensure_thumbnails(ctx);
@@ -539,6 +562,8 @@ impl LumaPrintApp {
         self.draw_drag_tooltip(ctx);
         self.draw_modals(ctx);
         self.draw_notices(ctx);
+        self.draw_import_progress(ctx);
+        self.handle_close_while_jobs_run(ctx);
     }
 
     /// Notices from the engine and the UI over the bottom centre of the canvas (not in the
@@ -564,6 +589,16 @@ impl LumaPrintApp {
     }
 }
 
+/// Jobs add their images through the app's command path; failures become notices.
+impl JobHost for LumaPrintApp {
+    fn exec_job_command(&mut self, cmd: EngineCommand) -> bool {
+        self.exec_ok(cmd)
+    }
+    fn job_error(&mut self, message: String) {
+        self.notices.error(message);
+    }
+}
+
 impl eframe::App for LumaPrintApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         // One undo step per gesture (slider drag, frame drag, run of wheel steps).
@@ -578,6 +613,9 @@ impl eframe::App for LumaPrintApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // Quit was confirmed: stop the jobs (a sheet already given to CUPS stays queued).
+        self.jobs
+            .cancel_all_and_wait(std::time::Duration::from_secs(10));
         self.autosave_settings(f64::MAX, true);
     }
 }

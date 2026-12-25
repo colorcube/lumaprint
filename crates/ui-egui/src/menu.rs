@@ -414,7 +414,7 @@ impl LumaPrintApp {
                     });
                 });
             if confirm_import {
-                self.exec(EngineCommand::ImportImageFiles { paths });
+                self.start_import(paths, None);
             }
             if close_modal {
                 self.pending_folder_import = None;

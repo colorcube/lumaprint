@@ -67,6 +67,7 @@ lumaprint ~/Fotos/FineArt_01.tif ~/Fotos/FineArt_02.tif
    - **Schwarzweiß (Advanced B&W):** Aktiviert den neutralen oder getonten Schwarzweiß-Modus (Ansicht **Erweitert**).
 2. Optional: Aktiviere oben in der Werkzeugleiste **👁 Softproof** (`Strg+Umschalt+S`) und **Papierweiß**, um den Weißpunkt und die Schwarzdichte des Papiers unter `D50 (5000K)`-Normlicht live am Monitor zu prüfen.
 3. Wähle im festen Fußbereich des rechten Docks den **Umfang** (`Alle Bögen` oder `Aktueller Bogen`), aktiviere bei Bedarf **Probestreifen (1:1 Ausschnitt drucken)** für einen papiersparenden Teststreifen und klicke auf **🖨 Drucken** (oder wechsle auf den Tab **💾 Export**, um den Bogen als 16-Bit-TIFF/PNG zu speichern).
+4. Drucken und Export laufen im Hintergrund: Ein Fortschrittsbalken zeigt Bogen und Schritt, **✕** bricht ab, und das Fenster bleibt bedienbar. Es läuft immer nur ein Druck oder Export. Ein abgebrochener Druck hält vor dem nächsten Bogen an, der an CUPS ginge; schon gesendete Bögen bleiben in der Druckerwarteschlange. Gedruckt wird der Stand beim Klick; spätere Änderungen gelten für den nächsten Druck. Auch Importe laufen im Hintergrund: Die Bilder erscheinen einzeln, der Fortschritt steht unten links über der Arbeitsfläche, und ein Import ist ein Rückgängig-Schritt. Wer das Fenster schließt, während ein Auftrag läuft, wird vorher gefragt.
 
 ---
 

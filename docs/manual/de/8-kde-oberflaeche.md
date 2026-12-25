@@ -121,13 +121,10 @@ besser passen:
   Hinweise und Fehler erscheinen. Hinweise schließen sich nach einigen Sekunden, Fehler bleiben
   stehen, bis man sie schließt.
 - **Große Ordner** (mehr als 50 Bilder) fragen vor dem Import in einem KDE-Dialog nach.
-- **Drucken, Export und Import laufen im Hintergrund:** Das Fenster bleibt bedienbar. Die Docks
-  „Drucken“ und „Exportieren“ zeigen einen Fortschrittsbalken (Bogen, Schritt) mit
-  Abbrechen-Knopf; es läuft immer nur ein Druck oder Export. Ein abgebrochener Druck hält vor dem
-  nächsten Bogen an, der an CUPS ginge; schon gesendete Bögen bleiben in der Druckerwarteschlange.
-  Ein Auftrag druckt den Stand beim Start; spätere Änderungen gelten für den nächsten Druck.
-  Importe zeigen ihren Fortschritt in der Statusleiste, die Bilder erscheinen einzeln, und ein
-  Import ist ein Rückgängig-Schritt. Beenden während eines Auftrags fragt vorher nach.
+- **Hintergrund-Aufträge:** Drucken, Export und Import laufen wie in der egui-Oberfläche im
+  Hintergrund (Kapitel 1); Fortschrittsbalken und Abbrechen sitzen in den Docks „Drucken“ und
+  „Exportieren“, der Importfortschritt in der Statusleiste, und beim Beenden fragt ein
+  KDE-Dialog nach.
 
 ## Für Entwickler
 
@@ -182,4 +179,5 @@ das ICC-Profil und den CUPS-Auftrag. Der Renderer meldet seine Schritte pro Boge
 `EngineCommand::AddDecodedImage` übernimmt es im GUI-Thread, und aufeinanderfolgende Bilder eines
 Auftrags teilen sich einen Rückgängig-Schritt. Die KDE-Oberfläche startet Aufträge mit den
 Abfragen `job.print`, `job.export` und `job.import` und fragt sie alle 100 ms ab (`job.poll`);
-kein Callback wechselt den Thread.
+kein Callback wechselt den Thread. Die egui-Oberfläche hält ein eigenes `Jobs` und fragt es in
+jedem Frame ab (`JobHost` übernimmt die Bilder über ihren Befehlsweg).

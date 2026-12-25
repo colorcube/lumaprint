@@ -336,7 +336,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                             }
                         }
                         if !file_paths.is_empty() {
-                            self.exec(EngineCommand::ImportImageFiles { paths: file_paths });
+                            self.start_import(file_paths, None);
                         }
                     }
                     NativeDialogResult::ExportPrintFile(mut path) => {
@@ -345,21 +345,7 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                         }
                         let p_str = path.to_string_lossy().into_owned();
                         self.export_path_input = p_str.clone();
-                        let exp_dpi = self.session.doc.export.dpi.max(72);
-                        match self.session.export_print_file(&path, exp_dpi) {
-                            Ok(()) => {
-                                let msg = tr!(
-                                    "Sheet ({dpi} dpi) exported to '{path}'.",
-                                    dpi = exp_dpi,
-                                    path = p_str
-                                );
-                                self.print_job_ui_state = PrintJobUiState::Success(msg);
-                            }
-                            Err(e) => {
-                                let err_msg = tr!("Export error: {error}", error = e);
-                                self.print_job_ui_state = PrintJobUiState::Error(err_msg);
-                            }
-                        }
+                        self.start_export_job(&p_str);
                     }
                     NativeDialogResult::SelectIccProfile(path) => {
                         let p_str = path.to_string_lossy().into_owned();
@@ -387,8 +373,22 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
         } else if paths.len() > 50 {
             self.pending_folder_import = Some(paths);
         } else {
-            self.exec(EngineCommand::ImportImageFiles { paths });
+            self.start_import(paths, None);
         }
+    }
+
+    /// Imports `paths` on a thread; with `place` the images go onto the sheets.
+    pub fn start_import(&mut self, paths: Vec<String>, place: Option<ImportPlacement>) {
+        let id = self.jobs.start_import(paths, place);
+        self.import_status = Some(JobStatus {
+            id,
+            kind: JobKind::Import,
+            running: true,
+            fraction: 0.0,
+            text: String::new(),
+            cancelling: false,
+            feedback: None,
+        });
     }
 
     pub(crate) fn handle_os_dropped_files(&mut self, ctx: &Context) {
@@ -479,14 +479,16 @@ if dlg.exec() == int(QDialog.DialogCode.Accepted):
                     .find(|(_, _, r)| r.contains(pos))
                     .map(|&(pi, si, _)| (pi, si))
             });
-            self.exec(EngineCommand::ImportAndPlaceOnSheet {
-                paths: collected_files,
-                target_slot,
-            });
+            let start_page = target_slot.map_or(self.session.doc.active_page_index, |(pi, _)| pi);
+            self.start_import(
+                collected_files,
+                Some(ImportPlacement {
+                    start_page,
+                    target_slot,
+                }),
+            );
         } else {
-            self.exec(EngineCommand::ImportImageFiles {
-                paths: collected_files,
-            });
+            self.start_import(collected_files, None);
         }
     }
 }

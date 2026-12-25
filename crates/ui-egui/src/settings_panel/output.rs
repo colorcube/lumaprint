@@ -128,12 +128,24 @@ pub(crate) fn draw_export_button(
     tokens: &Tokens,
     width: f32,
     format: ExportFileFormat,
+    enabled: bool,
 ) -> egui::Response {
     let size = Vec2::new(width.max(148.0), 34.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(size, sense);
+    let resp = if enabled {
+        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        resp
+    };
 
-    let bg = if resp.is_pointer_button_down_on() {
+    let bg = if !enabled {
+        tokens.accent.gamma_multiply(0.10)
+    } else if resp.is_pointer_button_down_on() {
         tokens.accent.gamma_multiply(0.38)
     } else if resp.hovered() {
         tokens.accent.gamma_multiply(0.28)
@@ -166,28 +178,72 @@ pub(crate) fn draw_export_button(
 }
 
 impl LumaPrintApp {
-    pub(crate) fn process_pending_print_job(&mut self, ctx: &Context) {
-        if let PrintJobUiState::Sending { frames_shown } = self.print_job_ui_state {
-            if frames_shown == 0 {
-                self.print_job_ui_state = PrintJobUiState::Sending { frames_shown: 1 };
-                ctx.request_repaint();
-                return;
-            }
-            match self.session.send_print_job_to_printer(720) {
-                Ok(msg) => {
-                    self.print_job_ui_state = PrintJobUiState::Success(msg);
-                }
-                Err(e) => {
-                    let err_msg = match e {
-                        lumaprint_engine::EngineError::Cups(ce) => ce.to_string(),
-                        lumaprint_engine::EngineError::InvalidParam(msg) => msg,
-                        other => tr!("Print error: {error}", error = other),
-                    };
-                    self.print_job_ui_state = PrintJobUiState::Error(err_msg);
-                }
-            }
-            ctx.request_repaint();
+    /// Polls the running jobs: progress of a print or export goes to the footer banner, an
+    /// import adds its images and shows its progress over the canvas.
+    pub(crate) fn poll_jobs(&mut self, ctx: &Context) {
+        let ids = self.jobs.ids();
+        if ids.is_empty() {
+            return;
         }
+        let mut jobs = std::mem::take(&mut self.jobs);
+        for id in ids {
+            let Some(status) = jobs.poll(id, self) else {
+                continue;
+            };
+            if status.kind == JobKind::Import {
+                if status.running {
+                    self.import_status = Some(status);
+                } else if self.import_status.as_ref().is_none_or(|s| s.id == id) {
+                    self.import_status = None;
+                }
+                continue;
+            }
+            self.print_job_ui_state = if status.running {
+                PrintJobUiState::Running(status)
+            } else {
+                match status.feedback {
+                    Some(fb) if fb.ok => PrintJobUiState::Success(fb.message),
+                    Some(fb) => PrintJobUiState::Error(fb.message),
+                    None => PrintJobUiState::Idle,
+                }
+            };
+        }
+        self.jobs = jobs;
+        if !self.jobs.ids().is_empty() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+
+    /// Starts printing the sheet(s) as they are now on a thread.
+    pub(crate) fn start_print_job(&mut self) {
+        self.print_job_ui_state = match self.jobs.start_print(&self.session) {
+            Ok(id) => PrintJobUiState::Running(JobStatus {
+                id,
+                kind: JobKind::Print,
+                running: true,
+                fraction: 0.0,
+                text: String::new(),
+                cancelling: false,
+                feedback: None,
+            }),
+            Err(fb) => PrintJobUiState::Error(fb.message),
+        };
+    }
+
+    /// Starts exporting to `path` on a thread.
+    pub(crate) fn start_export_job(&mut self, path: &str) {
+        self.print_job_ui_state = match self.jobs.start_export(&self.session, path) {
+            Ok(id) => PrintJobUiState::Running(JobStatus {
+                id,
+                kind: JobKind::Export,
+                running: true,
+                fraction: 0.0,
+                text: String::new(),
+                cancelling: false,
+                feedback: None,
+            }),
+            Err(fb) => PrintJobUiState::Error(fb.message),
+        };
     }
 
     pub(crate) fn draw_sticky_print_tab_contents(&mut self, ui: &mut Ui) {
@@ -271,14 +327,14 @@ impl LumaPrintApp {
         self.draw_print_job_feedback_banner(ui);
 
         ui.add_space(7.0);
-        let is_sending = matches!(self.print_job_ui_state, PrintJobUiState::Sending { .. });
+        let is_sending = self.jobs.output_running();
         let btn_w = ui.available_width().max(160.0);
         if draw_print_button(ui, &t, btn_w, is_sending)
             .on_hover_text(tr!("Send the job to the selected CUPS printer"))
             .clicked()
             && !is_sending
         {
-            self.print_job_ui_state = PrintJobUiState::Sending { frames_shown: 0 };
+            self.start_print_job();
             ui.ctx().request_repaint();
         }
     }
@@ -404,9 +460,11 @@ impl LumaPrintApp {
 
         ui.add_space(7.0);
         let btn_w = ui.available_width().max(160.0);
-        if draw_export_button(ui, &t, btn_w, cur_exp.format)
+        let busy = self.jobs.output_running();
+        if draw_export_button(ui, &t, btn_w, cur_exp.format, !busy)
             .on_hover_text(tr!("Export the 16-bit sheet to a file"))
             .clicked()
+            && !busy
         {
             self.open_native_export_picker();
         }
@@ -420,14 +478,12 @@ impl LumaPrintApp {
 
         ui.add_space(6.0);
         let t = self.tokens;
+        if let PrintJobUiState::Running(status) = &state {
+            self.draw_running_job(ui, status);
+            return;
+        }
         let (base, prefix, msg, can_dismiss) = match &state {
-            PrintJobUiState::Idle => return,
-            PrintJobUiState::Sending { .. } => (
-                t.accent,
-                "⏳",
-                tr!("Rendering the sheet at 720 DPI and sending it to CUPS…"),
-                false,
-            ),
+            PrintJobUiState::Idle | PrintJobUiState::Running(_) => return,
             PrintJobUiState::Success(m) => (t.success, "✓", m.as_str(), true),
             PrintJobUiState::Error(e) => (t.danger, "⚠", e.as_str(), true),
         };
@@ -469,6 +525,143 @@ impl LumaPrintApp {
             });
         if dismiss {
             self.print_job_ui_state = PrintJobUiState::Idle;
+        }
+    }
+
+    /// Progress bar of the running print or export with its Cancel button.
+    fn draw_running_job(&mut self, ui: &mut Ui, status: &JobStatus) {
+        let t = self.tokens;
+        let text = if status.cancelling {
+            tr!("Cancelling…").to_string()
+        } else if status.text.is_empty() {
+            tr!("Preparing…").to_string()
+        } else {
+            status.text.clone()
+        };
+        let mut cancel = false;
+        ui.horizontal(|ui| {
+            let bar_w = (ui.available_width() - 30.0).max(80.0);
+            ui.add(
+                egui::ProgressBar::new(status.fraction.clamp(0.0, 1.0) as f32)
+                    .desired_width(bar_w)
+                    .fill(t.accent)
+                    .text(RichText::new(text).size(11.5)),
+            );
+            if ui
+                .add_enabled(!status.cancelling, egui::Button::new("✕").small())
+                .on_hover_text(tr!("Cancel"))
+                .clicked()
+            {
+                cancel = true;
+            }
+        });
+        if cancel {
+            self.jobs.cancel(status.id);
+        }
+    }
+
+    /// Progress of a running import over the bottom left of the canvas, with Cancel.
+    pub(crate) fn draw_import_progress(&mut self, ctx: &Context) {
+        let Some(status) = self.import_status.clone() else {
+            return;
+        };
+        if self.screenshot_step.is_some() {
+            return;
+        }
+        let t = self.tokens;
+        let anchor = if self.last_canvas_rect.is_positive() {
+            self.last_canvas_rect.left_bottom() + Vec2::new(12.0, -12.0)
+        } else {
+            ctx.screen_rect().left_bottom() + Vec2::new(12.0, -12.0)
+        };
+        let mut cancel = false;
+        egui::Area::new(egui::Id::new("import_progress"))
+            .order(egui::Order::Foreground)
+            .pivot(egui::Align2::LEFT_BOTTOM)
+            .fixed_pos(anchor)
+            .show(ctx, |ui| {
+                let (bg, border, _) = t.status_box(t.accent);
+                egui::Frame::new()
+                    .fill(bg)
+                    .stroke(Stroke::new(1.0_f32, border))
+                    .corner_radius(CornerRadius::same(4))
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let text = if status.cancelling {
+                                tr!("Cancelling…").to_string()
+                            } else {
+                                tr!("Importing: {progress}", progress = status.text).to_string()
+                            };
+                            ui.add(
+                                egui::ProgressBar::new(status.fraction.clamp(0.0, 1.0) as f32)
+                                    .desired_width(220.0)
+                                    .fill(t.accent)
+                                    .text(RichText::new(text).size(11.5)),
+                            );
+                            if ui
+                                .add_enabled(!status.cancelling, egui::Button::new("✕").small())
+                                .on_hover_text(tr!(
+                                    "Cancel the import (images added so far stay in the pool)"
+                                ))
+                                .clicked()
+                            {
+                                cancel = true;
+                            }
+                        });
+                    });
+            });
+        if cancel {
+            self.jobs.cancel(status.id);
+        }
+    }
+
+    /// Closing the window while jobs run asks first; confirmed, `on_exit` cancels them.
+    pub(crate) fn handle_close_while_jobs_run(&mut self, ctx: &Context) {
+        if ctx.input(|i| i.viewport().close_requested()) && !self.jobs.ids().is_empty() {
+            if self.confirm_quit_accepted {
+                return;
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.confirm_quit = true;
+        }
+        if !self.confirm_quit {
+            return;
+        }
+        let mut quit = false;
+        let mut keep = false;
+        egui::Window::new(tr!("Quit"))
+            .id(egui::Id::new("quit_while_jobs_run"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.label(
+                    RichText::new(tr!(
+                        "A print, export or import is still running. Cancel it and quit?"
+                    ))
+                    .strong(),
+                );
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    if ui.button(tr!("Cancel and quit")).clicked() {
+                        quit = true;
+                    }
+                    if ui.button(tr!("Keep running")).clicked() {
+                        keep = true;
+                    }
+                });
+            });
+        if self.jobs.ids().is_empty() {
+            // The jobs ended while the question was open.
+            keep = true;
+        }
+        if quit {
+            self.confirm_quit = false;
+            self.confirm_quit_accepted = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        } else if keep {
+            self.confirm_quit = false;
         }
     }
 }

@@ -495,10 +495,6 @@ pub(crate) static DE: &[(&str, &str)] = &[
         "Export the 16-bit sheet to a file",
         "16-Bit Druckbogen in Datei exportieren",
     ),
-    (
-        "Rendering the sheet at 720 DPI and sending it to CUPS…",
-        "Druckbogen wird in 720 DPI gerendert und an CUPS übergeben…",
-    ),
     ("Dismiss message", "Meldung schließen"),
     ("Current settings", "Aktuelle Einstellungen"),
     ("Load preset:", "Vorlage laden:"),

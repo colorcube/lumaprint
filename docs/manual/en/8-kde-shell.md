@@ -115,12 +115,9 @@ better:
   shown; information and errors are. Information closes after a few seconds, errors stay
   until closed.
 - **Large folders** (more than 50 images) ask in a KDE message box before they are imported.
-- **Print, export and import run in the background:** the window stays usable. The Print and
-  Export docks show a progress bar (sheet, step) with a cancel button; only one print or export
-  runs at a time. A cancelled print stops before the next sheet goes to CUPS; sheets already
-  sent stay in the printer queue. A job prints the state at its start; later edits apply to the
-  next print. Imports show their progress in the status bar, the images appear one by one, and
-  one import is one undo step. Quitting while a job runs asks first.
+- **Background jobs:** print and export run in the background as in the egui shell (chapter
+  1); the progress bar and Cancel sit in the Print and Export docks, import progress in the
+  status bar, and quitting asks in a KDE message box.
 
 ## For developers
 
@@ -172,4 +169,6 @@ sheet (`RenderObserver`) and can be cancelled between them. An import decodes on
 (`decode_image_file`) and passes each image through a channel with room for one image;
 `EngineCommand::AddDecodedImage` adds it on the GUI thread, and consecutive images of one job
 share an undo step. The KDE shell starts jobs with the queries `job.print`, `job.export` and
-`job.import` and polls them every 100 ms (`job.poll`); no callback crosses threads.
+`job.import` and polls them every 100 ms (`job.poll`); no callback crosses threads. The egui
+shell keeps a `Jobs` of its own and polls it every frame (`JobHost` adds the images through
+its command path).

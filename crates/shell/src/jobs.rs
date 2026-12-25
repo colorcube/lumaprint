@@ -1,17 +1,18 @@
 //! Long jobs on their own threads: print, export and import.
 //!
-//! The controller and its session stay on the GUI thread. A print or export job gets a
+//! The session stays on the GUI thread. A print or export job gets a
 //! prepared [`OutputJob`] (a snapshot of everything it needs) and runs it on a thread; an
 //! import job decodes files on a thread and hands each image over through a channel with room
 //! for one image (so a folder of huge TIFFs never piles up in memory). The GUI polls
-//! ([`Controller::poll_job`]) a few times per second: that reports progress and adds the
-//! decoded images to the pool on the GUI thread. At most one print or export runs at a time;
-//! an import may run beside it.
+//! ([`Jobs::poll`], for the KDE shell [`Controller::poll_job`]) a few times per second: that
+//! reports progress and adds the decoded images through the shell's command path
+//! ([`JobHost`]) on the GUI thread. At most one print or export runs at a time; an import may
+//! run beside it. Both shells use [`Jobs`]: the egui shell keeps one in its app state.
 
 use crate::controller::{Controller, JobFeedback};
 use lumaprint_engine::{
     DecodedImage, EngineCommand, EngineError, ImportPlacement, OutputJob, OutputObserver,
-    OutputPhase, OutputProgress, decode_image_file,
+    OutputPhase, OutputProgress, Session, decode_image_file,
 };
 use lumaprint_i18n::tr;
 use serde::{Deserialize, Serialize};
@@ -112,10 +113,33 @@ impl Jobs {
         id
     }
 
-    fn output_running(&self) -> bool {
+    /// A print or export runs (only one at a time).
+    #[must_use]
+    pub fn output_running(&self) -> bool {
         self.jobs
             .values()
             .any(|j| matches!(j.kind, JobKind::Print | JobKind::Export))
+    }
+}
+
+impl Jobs {
+    /// Cancels every job and waits up to `timeout` for their threads (on quit). An import
+    /// thread blocked on its full channel ends once the receiver is dropped here.
+    pub fn cancel_all_and_wait(&mut self, timeout: std::time::Duration) {
+        let deadline = std::time::Instant::now() + timeout;
+        for job in std::mem::take(&mut self.jobs).into_values() {
+            job.cancel.store(true, Ordering::Relaxed);
+            let Job { handle, work, .. } = job;
+            drop(work);
+            if let Some(handle) = handle {
+                while !handle.is_finished() && std::time::Instant::now() < deadline {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+                if handle.is_finished() {
+                    let _ = handle.join();
+                }
+            }
+        }
     }
 }
 
@@ -147,15 +171,15 @@ fn print_error_text(e: EngineError) -> String {
     }
 }
 
-impl Controller {
+impl Jobs {
     /// Starts printing the current print scope at 720 dpi on a thread. Fails at once (with the
     /// reason) when another print or export runs, no image is placed or the ICC profile is
     /// missing.
-    pub fn start_print(&mut self) -> Result<u64, JobFeedback> {
-        if self.jobs.output_running() {
+    pub fn start_print(&mut self, session: &Session) -> Result<u64, JobFeedback> {
+        if self.output_running() {
             return Err(busy());
         }
-        let job = self.session.prepare_print(720).map_err(|e| JobFeedback {
+        let job = session.prepare_print(720).map_err(|e| JobFeedback {
             ok: false,
             message: print_error_text(e),
         })?;
@@ -164,13 +188,13 @@ impl Controller {
 
     /// Starts exporting the current print scope as 16-bit file(s) on a thread; adds the
     /// format's extension when `path` has none.
-    pub fn start_export(&mut self, path: &str) -> Result<u64, JobFeedback> {
-        if self.jobs.output_running() {
+    pub fn start_export(&mut self, session: &Session, path: &str) -> Result<u64, JobFeedback> {
+        if self.output_running() {
             return Err(busy());
         }
-        let path = self.export_target(path);
-        let dpi = self.session.doc.export.dpi.max(72);
-        let job = self.session.prepare_export(&path, dpi);
+        let path = export_target(session, path);
+        let dpi = session.doc.export.dpi.max(72);
+        let job = session.prepare_export(&path, dpi);
         Ok(self.spawn_output(JobKind::Export, job, Some(path), dpi))
     }
 
@@ -204,8 +228,7 @@ impl Controller {
         {
             s.result = Some(Err(EngineError::InvalidParam(reason)));
         }
-        self.touch();
-        self.jobs.add(Job {
+        self.add(Job {
             kind,
             cancel,
             handle,
@@ -240,8 +263,7 @@ impl Controller {
                 }
             })
             .ok();
-        self.touch();
-        self.jobs.add(Job {
+        self.add(Job {
             kind: JobKind::Import,
             cancel,
             handle,
@@ -259,46 +281,37 @@ impl Controller {
 
     /// Asks a job to stop. A print stops before the next sheet goes to CUPS; sheets already
     /// sent stay in the printer queue.
-    pub fn cancel_job(&mut self, id: u64) {
-        if let Some(job) = self.jobs.jobs.get(&id) {
+    pub fn cancel(&self, id: u64) {
+        if let Some(job) = self.jobs.get(&id) {
             job.cancel.store(true, Ordering::Relaxed);
         }
-        self.touch();
     }
 
     /// Ids of the jobs that have not been reported as finished yet.
     #[must_use]
-    pub fn job_ids(&self) -> Vec<u64> {
-        self.jobs.jobs.keys().copied().collect()
-    }
-
-    /// `true` while a print or export runs.
-    #[must_use]
-    pub fn output_job_running(&self) -> bool {
-        self.jobs.output_running()
+    pub fn ids(&self) -> Vec<u64> {
+        self.jobs.keys().copied().collect()
     }
 
     /// Progress of job `id`; takes over decoded images (import). A finished job is reported
     /// once with its feedback and then forgotten. `None` for an unknown id.
-    pub fn poll_job(&mut self, id: u64) -> Option<JobStatus> {
-        let kind = self.jobs.jobs.get(&id)?.kind;
+    pub fn poll(&mut self, id: u64, host: &mut dyn JobHost) -> Option<JobStatus> {
+        let kind = self.jobs.get(&id)?.kind;
         let status = match kind {
-            JobKind::Import => self.poll_import(id),
+            JobKind::Import => self.poll_import(id, host),
             JobKind::Print | JobKind::Export => self.poll_output(id),
         }?;
-        if !status.running {
-            if let Some(mut job) = self.jobs.jobs.remove(&id)
-                && let Some(handle) = job.handle.take()
-            {
-                let _ = handle.join();
-            }
-            self.touch();
+        if !status.running
+            && let Some(mut job) = self.jobs.remove(&id)
+            && let Some(handle) = job.handle.take()
+        {
+            let _ = handle.join();
         }
         Some(status)
     }
 
     fn poll_output(&mut self, id: u64) -> Option<JobStatus> {
-        let job = self.jobs.jobs.get(&id)?;
+        let job = self.jobs.get(&id)?;
         let Work::Output {
             shared,
             export_path,
@@ -379,11 +392,11 @@ impl Controller {
         })
     }
 
-    fn poll_import(&mut self, id: u64) -> Option<JobStatus> {
+    fn poll_import(&mut self, id: u64, host: &mut dyn JobHost) -> Option<JobStatus> {
         // Take over everything that is ready (at most a few images per poll).
         let mut items = Vec::new();
         {
-            let job = self.jobs.jobs.get_mut(&id)?;
+            let job = self.jobs.get_mut(&id)?;
             let Work::Import { rx, finished, .. } = &mut job.work else {
                 return None;
             };
@@ -399,7 +412,7 @@ impl Controller {
             }
         }
         for item in items {
-            let (place, first) = match self.jobs.jobs.get(&id).map(|j| &j.work) {
+            let (place, first) = match self.jobs.get(&id).map(|j| &j.work) {
                 Some(Work::Import { place, added, .. }) => (*place, *added == 0),
                 _ => (None, false),
             };
@@ -410,14 +423,14 @@ impl Controller {
                         target_slot: if first { p.target_slot } else { None },
                         ..p
                     });
-                    let ok = self.exec(EngineCommand::AddDecodedImage {
+                    let ok = host.exec_job_command(EngineCommand::AddDecodedImage {
                         job_id: id,
                         path: item.path,
                         image,
                         place,
                     });
                     if let Some(Work::Import { added, failed, .. }) =
-                        self.jobs.jobs.get_mut(&id).map(|j| &mut j.work)
+                        self.jobs.get_mut(&id).map(|j| &mut j.work)
                     {
                         if ok {
                             *added += 1;
@@ -431,7 +444,7 @@ impl Controller {
                         failed,
                         first_error,
                         ..
-                    }) = self.jobs.jobs.get_mut(&id).map(|j| &mut j.work)
+                    }) = self.jobs.get_mut(&id).map(|j| &mut j.work)
                     {
                         *failed += 1;
                         if first_error.is_none() {
@@ -442,7 +455,7 @@ impl Controller {
             }
         }
 
-        let job = self.jobs.jobs.get(&id)?;
+        let job = self.jobs.get(&id)?;
         let Work::Import {
             total,
             added,
@@ -479,7 +492,7 @@ impl Controller {
             && !fb.ok
         {
             let message = fb.message.clone();
-            self.error(message);
+            host.job_error(message);
         }
         let done = added + failed;
         Some(JobStatus {
@@ -496,13 +509,79 @@ impl Controller {
             feedback,
         })
     }
+}
 
-    fn export_target(&self, path: &str) -> String {
-        let mut p = std::path::PathBuf::from(path);
-        if p.extension().is_none() {
-            p.set_extension(self.session.doc.export.format.extension());
+fn export_target(session: &Session, path: &str) -> String {
+    let mut p = std::path::PathBuf::from(path);
+    if p.extension().is_none() {
+        p.set_extension(session.doc.export.format.extension());
+    }
+    p.to_string_lossy().into_owned()
+}
+
+/// What a shell gives the jobs when they are polled: imported images are added through its
+/// command path (so selection and preview follow), failures go to its notices.
+pub trait JobHost {
+    fn exec_job_command(&mut self, cmd: EngineCommand) -> bool;
+    fn job_error(&mut self, message: String);
+}
+
+impl JobHost for Controller {
+    fn exec_job_command(&mut self, cmd: EngineCommand) -> bool {
+        self.exec(cmd)
+    }
+    fn job_error(&mut self, message: String) {
+        self.error(message);
+    }
+}
+
+/// The job API of the KDE shell's controller (the FFI queries `job.*`).
+impl Controller {
+    /// Starts printing the state as it is now (720 dpi); refused while a print or export runs.
+    pub fn start_print(&mut self) -> Result<u64, JobFeedback> {
+        let id = self.jobs.start_print(&self.session);
+        self.touch();
+        id
+    }
+
+    /// Starts exporting to `path` (the format's extension is added when missing).
+    pub fn start_export(&mut self, path: &str) -> Result<u64, JobFeedback> {
+        let id = self.jobs.start_export(&self.session, path);
+        self.touch();
+        id
+    }
+
+    /// Starts importing `paths`; with `place` the images go onto the sheets.
+    pub fn start_import(&mut self, paths: Vec<String>, place: Option<ImportPlacement>) -> u64 {
+        let id = self.jobs.start_import(paths, place);
+        self.touch();
+        id
+    }
+
+    pub fn cancel_job(&mut self, id: u64) {
+        self.jobs.cancel(id);
+        self.touch();
+    }
+
+    #[must_use]
+    pub fn job_ids(&self) -> Vec<u64> {
+        self.jobs.ids()
+    }
+
+    #[must_use]
+    pub fn output_job_running(&self) -> bool {
+        self.jobs.output_running()
+    }
+
+    /// Progress of job `id`; the final status (with feedback) comes once, then the job is gone.
+    pub fn poll_job(&mut self, id: u64) -> Option<JobStatus> {
+        let mut jobs = std::mem::take(&mut self.jobs);
+        let status = jobs.poll(id, self);
+        self.jobs = jobs;
+        if status.as_ref().is_some_and(|s| !s.running) {
+            self.touch();
         }
-        p.to_string_lossy().into_owned()
+        status
     }
 }
 
@@ -577,6 +656,22 @@ mod tests {
         let feedback = status.feedback.expect("feedback");
         assert!(!feedback.ok);
         assert!(!dir.path().join("out_sheet2.tif").exists());
+    }
+
+    #[test]
+    fn quitting_cancels_and_joins_a_blocked_import() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths: Vec<String> = (0..4)
+            .map(|i| png(dir.path(), &format!("{i}.png")))
+            .collect();
+        let mut jobs = Jobs::default();
+        // Never polled: the decoder thread blocks on the full channel.
+        jobs.start_import(paths, None);
+        std::thread::sleep(Duration::from_millis(100));
+        let start = Instant::now();
+        jobs.cancel_all_and_wait(Duration::from_secs(10));
+        assert!(jobs.ids().is_empty());
+        assert!(start.elapsed() < Duration::from_secs(5));
     }
 
     #[test]
