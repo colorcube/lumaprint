@@ -118,7 +118,7 @@ impl LumaPrintApp {
                             } else {
                                 ui.horizontal(|ui| {
                                     ui.label(
-                                        RichText::new(tr!("⚠ No profile"))
+                                        RichText::new(tr!("No profile"))
                                             .small()
                                             .color(t.warning),
                                     )
@@ -126,7 +126,7 @@ impl LumaPrintApp {
                                         tr!("No ICC profile was found for the selected paper yet. Choose an .icc/.icm file."),
                                     );
                                     if ui
-                                        .small_button(tr!("📂 Choose ICC…"))
+                                        .small_button(tr!("Choose ICC…"))
                                         .on_hover_text(tr!("Load your own .icc / .icm profile file"))
                                         .clicked()
                                     {
@@ -139,7 +139,7 @@ impl LumaPrintApp {
                         ColorManagementMode::PrinterManagesColor { .. } => {
                             ui.label(RichText::new(tr!("Output:")).color(t.text_dim));
                             ui.label(
-                                RichText::new(tr!("✓ Adobe RGB (automatic)"))
+                                RichText::new(tr!("Adobe RGB (automatic)"))
                                     .small()
                                     .color(t.success),
                             )
@@ -186,11 +186,11 @@ impl LumaPrintApp {
                         ui.label(RichText::new(tr!("Driver status:")).color(t.text_dim));
                         let (lut_badge, lut_tip) = match space {
                             lumaprint_cms::WorkingColorSpace::Srgb => (
-                                tr!("✓ Printer LUT active (sRGB, 0x00)"),
+                                tr!("Printer LUT active (sRGB, 0x00)"),
                                 tr!("Sends the image in sRGB with EpsonColorMode=EpsonStandard (LUT 0x00) to the printer driver."),
                             ),
                             _ => (
-                                tr!("✓ Printer LUT active (Adobe RGB, 0x06)"),
+                                tr!("Printer LUT active (Adobe RGB, 0x06)"),
                                 tr!("Converts the image to Adobe RGB (1998) like Epson Print Layout ('Intent: Automatic') and enables EpsonColorMode=EpsonAdobeRGB (LUT 0x06)."),
                             ),
                         };
@@ -351,7 +351,7 @@ impl LumaPrintApp {
                     ) {
                         ui.label(RichText::new(tr!("Note:")).color(t.text_dim));
                         ui.label(
-                            RichText::new(tr!("⚠ Uncorrected raw data (test charts only)"))
+                            RichText::new(tr!("Uncorrected raw data (test charts only)"))
                                 .small()
                                 .color(t.warning),
                         )
@@ -375,7 +375,7 @@ impl LumaPrintApp {
                         ui.label(RichText::new(tr!("Driver status:")).color(t.text_dim));
                         if self.session.driver_handles_abw() {
                             ui.label(
-                                RichText::new(tr!("✓ Advanced B&W in the printer"))
+                                RichText::new(tr!("Advanced B&W in the printer"))
                                     .small()
                                     .color(t.success),
                             )

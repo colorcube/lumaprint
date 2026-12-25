@@ -163,8 +163,8 @@ pub(crate) fn draw_export_button(
     );
 
     let label = match format {
-        ExportFileFormat::Tiff16 => tr!("💾 Export 16-bit TIFF…"),
-        ExportFileFormat::Png16 => tr!("💾 Export 16-bit PNG…"),
+        ExportFileFormat::Tiff16 => tr!("Export 16-bit TIFF…"),
+        ExportFileFormat::Png16 => tr!("Export 16-bit PNG…"),
     };
     p.text(
         rect.center(),

@@ -93,13 +93,12 @@ einzelnen Rahmen ziehen.
 Die KDE-Oberfläche behält die Funktion der egui-Oberfläche, nutzt aber KDE-Lösungen, wo sie
 besser passen:
 
-- **Sprache** folgt der Systemsprache (Deutsch oder Englisch); ein Sprachmenü gibt es nicht.
-  **Schriftgröße** und **Themes** kommen von KDE (*Systemeinstellungen*, *Einstellungen →
+- **Schriftgröße** und **Themes** kommen von KDE (*Systemeinstellungen*, *Einstellungen →
   Farbschema*); die egui-Menüs für Theme und Oberflächenskalierung entfallen.
 - **Einstellungsdatei:** Beide Oberflächen teilen sich `~/.config/lumaprint/settings.json`. Die
-  KDE-Oberfläche lässt die egui-eigenen Werte (Theme, Skalierung, Sprache) unverändert.
-- **Symbole statt Emoji:** Beschriftungen verzichten auf die Emoji-Präfixe von egui; an ihre
-  Stelle treten Breeze-Symbole.
+  KDE-Oberfläche lässt die egui-eigenen Werte (Theme, Skalierung) unverändert.
+- **Breeze-Symbole:** Menüs und Knöpfe zeigen Breeze-Symbole; die Texte sind dieselben wie in
+  egui.
 - **Docks statt einer Einstellungsspalte:** Drucker, Bogen-Layout, Farbmanagement, Drucken und
   Exportieren sind eigene Docks (Reiter). Ihre Abschnitte sind immer aufgeklappt; wie in den
   KDE-Systemeinstellungen sind sie fette Überschriften mit einer Trennlinie, keine gerahmten Gruppen.

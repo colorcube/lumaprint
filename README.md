@@ -107,19 +107,19 @@ side by side.
 
 ### 3. Your First Fine-Art Print in 4 Steps
 
-*(The UI defaults to English and automatically switches to German on German systems; switchable anytime under **Settings → Language**.)*
+*(The UI follows the system language: German on German systems, English otherwise.)*
 
-1. **Add Images to the Pool:** Click **`➕ Add`** (`➕ Hinzufügen`) in the **Image Pool** dock (or drag & drop image files/folders directly from your file manager into the window).
-2. **Place Images on Sheets:** Drag an image from the Pool onto the dashed slot on **Sheet 1**, or click **`🪄 Distribute to Sheets`** (`🪄 Auf Bögen verteilen`) to automatically distribute all unplaced images across one or more print sheets.
+1. **Add Images to the Pool:** Click **`Add`** (`Hinzufügen`) in the **Image Pool** dock (or drag & drop image files/folders directly from your file manager into the window).
+2. **Place Images on Sheets:** Drag an image from the Pool onto the dashed slot on **Sheet 1**, or click **`Distribute to Sheets`** (`Auf Bögen verteilen`) to automatically distribute all unplaced images across one or more print sheets.
 3. **Select Printer, Paper & Color Mode:**
-   - In the right **Print (`🖨 Print`)** dock, choose your **CUPS printer queue**, **Media Type** (including custom media imported from [`ep-media-installer` (`epmi`)](https://github.com/colorcube/ep-media-installer)), **Paper Size**, and **Paper Feed**.
+   - In the right **Print settings** dock, choose your **CUPS printer queue**, **Media Type** (including custom media imported from [`ep-media-installer` (`epmi`)](https://github.com/colorcube/ep-media-installer)), **Paper Size**, and **Paper Feed**.
    - Under **Color Management**, stay in **`Normal`** view for automatic, foolproof operation:
      - **`Color-Managed (ICC Paper Profile)`** (`Farbverbindlich (ICC-Papierprofil)`): LumaPrint transforms the 16-bit image using the paper's ICC profile (*Relative Colorimetric + Black Point Compensation*) and instructs the CUPS driver to disable internal color adjustment (`NoColorAdjustment`).
      - **`Printer Auto`** (`Drucker-Automatik`): Sends the image in *Adobe RGB (1998)* and lets the printer driver perform color conversion (automatically switches to ICC mode if you select third-party custom media or enable Softproof).
    - Switch to **`Advanced`** (`Erweitert`) if you need **Advanced B&W Photo (`ABW`)**, manual ICC profile selection, custom rendering intents, or raw **Calibration (`No Color Management`)** targets.
 4. **Softproof, Print, or Export:**
-   - Toggle **`👁 Softproof`** (with optional **Paper White simulation**, viewing light `D50` / `D65` / `3200K`, and **`⚠ Gamut Warning`**) in the top toolbar to preview how the print will look on your specific paper.
-   - In the sticky footer at the bottom right, choose **`[ 🖨 Print ]`** to verify printer reachability and spool at native 720 DPI to CUPS, or switch to **`[ 💾 Export ]`** to export 16-bit TIFF/PNG sheets (`300` / `360` / `720` / `1440 dpi`).
+   - Toggle **`Softproof`** (with optional **Paper White simulation**, viewing light `D50` / `D65` / `3200K`, and **`Gamut Warning`**) in the top toolbar to preview how the print will look on your specific paper.
+   - In the sticky footer at the bottom right, choose **`[ Print ]`** to verify printer reachability and spool at native 720 DPI to CUPS, or switch to **`[ Export ]`** to export 16-bit TIFF/PNG sheets (`300` / `360` / `720` / `1440 dpi`).
 
 ### 4. Headless CLI Quickstart (`lumaprint-cli`)
 
@@ -175,14 +175,14 @@ While **LumaPrint** works with any CUPS printer (Gutenprint, TurboPrint, vendor 
 
 ### Multi-Page Image Pool & Sheet Workflow
 - **Non-Destructive Image Pool:** Load individual 8-bit/16-bit TIFF, PNG, JPEG, or PPM files or entire directories into the Pool without cluttering your active sheet. Usage badges (`○ Unplaced`, `● Placed (S1)`, `● 2× (S1, S3)`) track where each image is placed.
-- **Multi-Sheet Navigator & Light-Table (`⊞ All Sheets`):** Work on a single sheet in detail (`▢ Single Sheet`) or switch to the multi-sheet light-table overview (`Ctrl+2`) to drag & drop images across slots and sheets.
+- **Multi-Sheet Navigator & Light-Table (`All Sheets`):** Work on a single sheet in detail (`Single Sheet`) or switch to the multi-sheet light-table overview (`Ctrl+2`) to drag & drop images across slots and sheets.
 - **Freely Configurable Docks:** Drag & drop the **Image Pool** and **Sheet List** docks by their tab headers to dock them on the left, right (tabbed), bottom inside the canvas, or full-width across the bottom; collapse any edge with `F8` / `F9` / `F10`.
 
 ### 5 Studio Layout Modes & 2-Stage Template Studio
 - **Standard (`Single Image`):** Size by **Margins** or exact **Image Size** with proportional aspect-ratio locking, one-click centering, custom frame borders (`mm` + custom color palette), and borderless printing (*Auto-Expand Min/Mid/Max* vs. *Retain Size*).
 - **Collection Sheet (`Free Composer`):** Place up to 25 images of arbitrary physical sizes (`9×13`, `10×15`, `13×18`, or custom `mm`) on a sheet with automatic 2D bin-packing and multi-sheet overflow balancing.
 - **Template & 2-Stage Template Studio:**
-  - **Stage 1 (Grid & Bento Wizard):** Configure an $N \times M$ grid with exact outer margins and gutters, then select adjacent cells on the canvas to merge (`🔗 Merge`) or split (`✂ Split`) into custom Bento layouts.
+  - **Stage 1 (Grid & Bento Wizard):** Configure an $N \times M$ grid with exact outer margins and gutters, then select adjacent cells on the canvas to merge (`Merge`) or split (`✂ Split`) into custom Bento layouts.
   - **Stage 2 (Free Slot Editor):** Unlock free positioning and 8-handle resizing with magnetic alignment snapping and exact millimeter input (`X`, `Y`, `Width`, `Height`).
   - Supports **corner crop marks** and **automatic slot captions** (`#01`, filename, dimensions).
 - **Gallery Wrap:** Calculates required paper dimensions, frame depth, back-wrap margin, corner cut marks, and 6 edge-wrap modes (*None, Solid Color, Mirror, Mirror with Soft Shadow/Blur, Extend Image, Extend Image with Soft Shadow/Blur*).

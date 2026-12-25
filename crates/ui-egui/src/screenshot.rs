@@ -11,7 +11,7 @@ const SCREENSHOT_SETTLE_S: f64 = 0.4;
 impl LumaPrintApp {
     /// Starts the automated documentation screenshot sequence (`--generate-screenshots`).
     pub fn enable_screenshot_mode(&mut self) {
-        self.set_ui_language(Some(lumaprint_i18n::Language::English));
+        self.set_screenshot_language(lumaprint_i18n::Language::English);
         self.screenshot_step = Some(0);
     }
 
@@ -32,7 +32,7 @@ impl LumaPrintApp {
         };
 
         if scene == 0 {
-            self.set_ui_language(Some(lang));
+            self.set_screenshot_language(lang);
             self.session = Session::new();
             let _ = self.session.populate_demo_for_screenshots();
             let all_ids: Vec<u64> = self.session.doc.images.iter().map(|i| i.id).collect();

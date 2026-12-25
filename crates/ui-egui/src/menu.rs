@@ -15,26 +15,70 @@ impl LumaPrintApp {
                     .stroke(Stroke::new(1.0_f32, t.separator)),
             )
             .show(ctx, |ui| {
-                // A: Main Menu Bar: Datei | Ansicht | Bearbeiten | Einstellungen | Hilfe
+                // A: Menu bar, same structure as the KDE shell:
+                // File | Edit | View | Sheet | Image | Settings | Help
                 egui::menu::bar(ui, |ui| {
                     ui.menu_button(tr!("File"), |ui| {
                         menu_style(ui);
-                        if menu_entry(ui, "➕", tr!("Add images / folders…"), "") {
+                        if menu_entry(ui, "", tr!("Add images or folders…"), "Ctrl+O") {
                             self.open_native_add_picker();
                         }
-                        if menu_entry(ui, "💾", tr!("Export 16-bit sheet…"), "") {
+                        ui.separator();
+                        let busy = self.jobs.output_running();
+                        if ui
+                            .add_enabled(!busy, MenuItem::new(tr!("Print")).shortcut("Ctrl+P"))
+                            .clicked()
+                        {
+                            self.start_print_job();
+                            ui.close_menu();
+                        }
+                        if ui
+                            .add_enabled(
+                                !busy,
+                                MenuItem::new(tr!("Export 16-bit sheet…")).shortcut("Ctrl+E"),
+                            )
+                            .clicked()
+                        {
                             self.open_native_export_picker();
+                            ui.close_menu();
                         }
                         ui.separator();
-                        if menu_entry(ui, "⏻", tr!("Quit"), "Ctrl+Q") {
+                        if menu_entry(ui, "", tr!("Quit"), "Ctrl+Q") {
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                    });
+
+                    ui.menu_button(tr!("Edit"), |ui| {
+                        menu_style(ui);
+                        if ui
+                            .add_enabled(
+                                self.session.can_undo(),
+                                MenuItem::new(tr!("Undo")).shortcut("Ctrl+Z"),
+                            )
+                            .clicked()
+                        {
+                            self.exec(EngineCommand::Undo);
+                            ui.close_menu();
+                        }
+                        if ui
+                            .add_enabled(
+                                self.session.can_redo(),
+                                MenuItem::new(tr!("Redo")).shortcut("Ctrl+Y"),
+                            )
+                            .clicked()
+                        {
+                            self.exec(EngineCommand::Redo);
+                            ui.close_menu();
+                        }
+                        ui.separator();
+                        if menu_entry(ui, "", tr!("Delete selection"), "Del") {
+                            self.delete_selected_image();
                         }
                     });
 
                     ui.menu_button(tr!("View"), |ui| {
                         menu_style(ui);
                         let view_mode = self.session.doc.canvas_view_mode;
-                        let page_cnt = self.session.doc.page_count();
                         if menu_radio(
                             ui,
                             view_mode == CanvasViewMode::SinglePage,
@@ -46,18 +90,17 @@ impl LumaPrintApp {
                         if menu_radio(
                             ui,
                             view_mode == CanvasViewMode::AllPagesOverview,
-                            &tr!("All sheets ({count})", count = page_cnt),
+                            tr!("All sheets"),
                             "Ctrl+2",
                         ) {
                             self.exec(EngineCommand::SetCanvasViewMode(
                                 CanvasViewMode::AllPagesOverview,
                             ));
                         }
-
-                        ui.separator();
-                        self.with_dock_layout(|l| {
-                            l.view_menu_entries(ui, tr!("Print settings"));
-                        });
+                        if self.session.doc.canvas_view_mode == CanvasViewMode::SinglePage {
+                            ui.separator();
+                            zoom_menu_entries(ui, &mut self.view);
+                        }
 
                         ui.separator();
                         menu_check(
@@ -75,57 +118,81 @@ impl LumaPrintApp {
 
                         ui.separator();
                         let mut sp = self.session.doc.color.softproof;
-                        let sp_changed = softproof_menu_entries(ui, &mut sp);
-                        if sp_changed {
+                        if softproof_menu_entries(ui, &mut sp) {
                             self.exec(EngineCommand::SetSoftproof(sp));
                         }
 
-                        if self.session.doc.canvas_view_mode == CanvasViewMode::SinglePage {
-                            ui.separator();
-                            zoom_menu_entries(ui, &mut self.view);
-                        }
+                        ui.separator();
+                        menu_sub(ui, "", tr!("Unit of measurement"), |ui| {
+                            for unit in [DisplayUnit::Mm, DisplayUnit::Inch] {
+                                let lbl = match unit {
+                                    DisplayUnit::Mm => tr!("Millimeters (mm)"),
+                                    DisplayUnit::Inch => tr!("Inches (inch)"),
+                                };
+                                if menu_radio(ui, self.session.doc.display_unit == unit, lbl, "") {
+                                    self.session.doc.display_unit = unit;
+                                }
+                            }
+                        });
+                        menu_sub(ui, "", tr!("Workspace background"), |ui| {
+                            for tone in CanvasBackdropTone::ALL {
+                                let lbl = match tone {
+                                    CanvasBackdropTone::DarkGray => tr!("Dark gray (default)"),
+                                    CanvasBackdropTone::MediumGray => tr!("Medium gray"),
+                                    CanvasBackdropTone::LightGray => tr!("Light gray"),
+                                    CanvasBackdropTone::White => tr!("White"),
+                                };
+                                if menu_radio(ui, self.session.doc.canvas_backdrop == tone, lbl, "")
+                                {
+                                    self.session.doc.canvas_backdrop = tone;
+                                }
+                            }
+                        });
+                        // Panels: show/hide (F8–F10) and where they sit.
+                        menu_sub(ui, "", tr!("Panels"), |ui| {
+                            self.with_dock_layout(|l| {
+                                l.view_menu_entries(ui, tr!("Print settings"));
+                                ui.separator();
+                                l.placement_menu(ui);
+                            });
+                        });
                     });
 
-                    ui.menu_button(tr!("Edit"), |ui| {
+                    ui.menu_button(tr!("Sheet"), |ui| {
                         menu_style(ui);
-                        if ui
-                            .add_enabled(
-                                self.session.can_undo(),
-                                MenuItem::new(tr!("Undo")).icon("⟲").shortcut("Ctrl+Z"),
-                            )
-                            .clicked()
-                        {
-                            self.exec(EngineCommand::Undo);
-                        }
-                        if ui
-                            .add_enabled(
-                                self.session.can_redo(),
-                                MenuItem::new(tr!("Redo")).icon("⟳").shortcut("Ctrl+Y"),
-                            )
-                            .clicked()
-                        {
-                            self.exec(EngineCommand::Redo);
-                        }
-                        ui.separator();
-                        if menu_entry(ui, "", tr!("New sheet"), "") {
+                        let pi = self.session.doc.active_page_index;
+                        if menu_entry(ui, "", tr!("New sheet"), "Ctrl+N") {
                             self.exec(EngineCommand::AddPage {
                                 initial_image_id: None,
                             });
                         }
                         if menu_entry(ui, "", tr!("Duplicate sheet"), "") {
-                            let pi = self.session.doc.active_page_index;
                             self.exec(EngineCommand::DuplicatePage { page_index: pi });
                         }
                         if menu_entry(ui, "", tr!("Clear sheet"), "") {
-                            let pi = self.session.doc.active_page_index;
                             self.exec(EngineCommand::ClearPageSlots { page_index: pi });
                         }
+                        if ui
+                            .add_enabled(
+                                self.session.doc.page_count() > 1,
+                                MenuItem::new(tr!("Remove sheet (images stay in the pool)")),
+                            )
+                            .clicked()
+                        {
+                            self.exec(EngineCommand::RemovePage { page_index: pi });
+                            ui.close_menu();
+                        }
                         ui.separator();
-                        if menu_entry(ui, "🪄", tr!("Distribute pool onto sheets"), "") {
+                        if menu_entry(ui, "", tr!("Distribute pool onto sheets"), "") {
                             self.exec(EngineCommand::AutoDistributePoolImages {
                                 only_unassigned: true,
                             });
                         }
+                    });
+
+                    ui.menu_button(tr!("Image"), |ui| {
+                        menu_style(ui);
+                        self.image_menu_entries(ui);
                     });
 
                     ui.menu_button(tr!("Settings"), |ui| {
@@ -157,62 +224,20 @@ impl LumaPrintApp {
                                 }
                             }
                         });
-                        menu_sub(ui, "", tr!("Language"), |ui| {
-                            let current = lumaprint_i18n::language();
-                            if menu_radio(ui, self.language.is_none(), tr!("System default"), "") {
-                                self.set_ui_language(None);
-                            }
-                            for lang in lumaprint_i18n::Language::ALL {
-                                if menu_radio(
-                                    ui,
-                                    self.language.is_some() && current == lang,
-                                    lang.label(),
-                                    "",
-                                ) {
-                                    self.set_ui_language(Some(lang));
+                        menu_sub(
+                            ui,
+                            "",
+                            tr!("Monitor color management (Wayland / KWin)"),
+                            |ui| {
+                                let cur_disp = self.session.doc.color.display_color_space;
+                                for dm in DisplayColorSpaceMode::ALL {
+                                    if menu_radio(ui, cur_disp == dm, dm.label(), "") {
+                                        self.exec(EngineCommand::SetDisplayColorSpace(dm));
+                                        self.sync_wayland_color_management();
+                                    }
                                 }
-                            }
-                        });
-                        if menu_entry(ui, "📏", tr!("Calibrate screen…"), "") {
-                            self.show_screen_calibration = true;
-                        }
-                        ui.separator();
-                        menu_sub(ui, "◫", tr!("Arrange docks"), |ui| {
-                            self.with_dock_layout(|l| l.placement_menu(ui));
-                        });
-                        ui.separator();
-                        menu_heading(ui, tr!("Unit of measurement"));
-                        for unit in [DisplayUnit::Mm, DisplayUnit::Inch] {
-                            let lbl = match unit {
-                                DisplayUnit::Mm => tr!("Millimeters (mm)"),
-                                DisplayUnit::Inch => tr!("Inches (inch)"),
-                            };
-                            if menu_radio(ui, self.session.doc.display_unit == unit, lbl, "") {
-                                self.session.doc.display_unit = unit;
-                            }
-                        }
-                        ui.separator();
-                        menu_heading(ui, tr!("Workspace background"));
-                        for tone in CanvasBackdropTone::ALL {
-                            let lbl = match tone {
-                                CanvasBackdropTone::DarkGray => tr!("Dark gray (default)"),
-                                CanvasBackdropTone::MediumGray => tr!("Medium gray"),
-                                CanvasBackdropTone::LightGray => tr!("Light gray"),
-                                CanvasBackdropTone::White => tr!("White"),
-                            };
-                            if menu_radio(ui, self.session.doc.canvas_backdrop == tone, lbl, "") {
-                                self.session.doc.canvas_backdrop = tone;
-                            }
-                        }
-                        ui.separator();
-                        menu_heading(ui, tr!("Monitor color management (Wayland / KWin)"));
-                        let cur_disp = self.session.doc.color.display_color_space;
-                        for dm in DisplayColorSpaceMode::ALL {
-                            if menu_radio(ui, cur_disp == dm, dm.label(), "") {
-                                self.exec(EngineCommand::SetDisplayColorSpace(dm));
-                                self.sync_wayland_color_management();
-                            }
-                        }
+                            },
+                        );
                         #[cfg(target_os = "linux")]
                         {
                             let wl_status = wayland_color_management_status();
@@ -236,11 +261,14 @@ impl LumaPrintApp {
                                 };
                                 let active_str =
                                     self.session.doc.color.resolved_display_space.name();
-                                (format!("✓ {mon_str}{icc_str} → {active_str}"), t.success)
+                                (format!("{mon_str}{icc_str} → {active_str}"), t.success)
                             } else {
                                 (String::from(tr!("sRGB (standard surface)")), t.text_dim)
                             };
                             menu_note(ui, RichText::new(badge_text).small().color(badge_col));
+                        }
+                        if menu_entry(ui, "", tr!("Calibrate screen…"), "") {
+                            self.show_screen_calibration = true;
                         }
                         ui.separator();
                         if menu_entry(ui, "", tr!("Reset all settings"), "") {
@@ -250,11 +278,11 @@ impl LumaPrintApp {
 
                     ui.menu_button(tr!("Help"), |ui| {
                         menu_style(ui);
-                        if menu_entry(ui, "📖", tr!("User guide"), "F1") {
+                        if menu_entry(ui, "", tr!("User guide"), "F1") {
                             self.open_user_guide();
                         }
                         ui.separator();
-                        if menu_entry(ui, "ℹ", tr!("About LumaPrint…"), "") {
+                        if menu_entry(ui, "", tr!("About LumaPrint…"), "") {
                             self.show_about_modal = true;
                         }
                     });
@@ -287,7 +315,7 @@ impl LumaPrintApp {
                     if ui
                         .selectable_label(
                             view_mode == CanvasViewMode::SinglePage,
-                            tr!("▢ Single sheet"),
+                            tr!("Single sheet"),
                         )
                         .on_hover_text(tr!("Detail view of the active sheet (Ctrl+1)"))
                         .clicked()
@@ -297,7 +325,7 @@ impl LumaPrintApp {
                     if ui
                         .selectable_label(
                             view_mode == CanvasViewMode::AllPagesOverview,
-                            tr!("⊞ All sheets ({count})", count = page_cnt),
+                            tr!("All sheets ({count})", count = page_cnt),
                         )
                         .on_hover_text(tr!(
                             "Light-table overview of all sheets side by side (Ctrl+2)"
@@ -340,6 +368,87 @@ impl LumaPrintApp {
             });
     }
 
+    /// The Image menu: actions on the image of the selected frame (like the KDE shell);
+    /// disabled while no frame with an image is selected.
+    fn image_menu_entries(&mut self, ui: &mut Ui) {
+        let doc = &self.session.doc;
+        let target = if self.slot_selected {
+            doc.slot_assignments
+                .get(doc.active_slot_index)
+                .copied()
+                .flatten()
+                .map(|id| (doc.active_page_index, doc.active_slot_index, id))
+        } else {
+            None
+        };
+        let crop =
+            target.and_then(|(_, _, id)| doc.images.iter().find(|i| i.id == id).map(|i| i.crop));
+        let on = target.is_some();
+        let item = |ui: &mut Ui, label: &str| ui.add_enabled(on, MenuItem::new(label)).clicked();
+        let Some((page_index, slot_index, img_id)) = target else {
+            for label in [
+                tr!("Fit image"),
+                tr!("Fill area"),
+                tr!("Crop image…"),
+                tr!("Rotate 90° left"),
+                tr!("Rotate 90° right"),
+                tr!("Flip horizontally"),
+                tr!("Flip vertically"),
+                tr!("Remove image from this slot"),
+            ] {
+                let _ = item(ui, label);
+            }
+            return;
+        };
+        let fill = crop.is_some_and(|c| c.fill_slot);
+        if menu_radio(ui, !fill, tr!("Fit image"), "") {
+            self.set_image_fit_mode(img_id, false);
+        }
+        if menu_radio(ui, fill, tr!("Fill area"), "") {
+            self.set_image_fit_mode(img_id, true);
+        }
+        if let Some(crop) = crop {
+            let mut align = crop.align;
+            let t = self.tokens;
+            if frame_align_menu(ui, &t, &mut align, !crop.fill_slot) {
+                self.set_image_align(img_id, align);
+            }
+        }
+        ui.separator();
+        if item(ui, tr!("Crop image…")) {
+            if let Some(idx) = self.session.doc.images.iter().position(|i| i.id == img_id) {
+                self.exec(EngineCommand::SelectActiveImage { index: idx });
+                self.show_crop_modal = true;
+            }
+            ui.close_menu();
+        }
+        if item(ui, tr!("Rotate 90° left")) {
+            self.rotate_image_by(img_id, -90);
+            ui.close_menu();
+        }
+        if item(ui, tr!("Rotate 90° right")) {
+            self.rotate_image_by(img_id, 90);
+            ui.close_menu();
+        }
+        if item(ui, tr!("Flip horizontally")) {
+            self.toggle_flip_horizontal(img_id);
+            ui.close_menu();
+        }
+        if item(ui, tr!("Flip vertically")) {
+            self.toggle_flip_vertical(img_id);
+            ui.close_menu();
+        }
+        ui.separator();
+        if item(ui, tr!("Remove image from this slot")) {
+            self.exec(EngineCommand::AssignImageToPageSlot {
+                page_index,
+                slot_index,
+                image_id: None,
+            });
+            ui.close_menu();
+        }
+    }
+
     pub(crate) fn draw_modals(&mut self, ctx: &Context) {
         if self.show_screen_calibration {
             let t = self.tokens;
@@ -350,7 +459,7 @@ impl LumaPrintApp {
         if self.show_crop_modal {
             let mut open = self.show_crop_modal;
             let t = self.tokens;
-            egui::Window::new(tr!("✂ Crop image"))
+            egui::Window::new(tr!("Crop image"))
                 .id(egui::Id::new("crop_modal"))
                 .open(&mut open)
                 .resizable(false)
@@ -383,7 +492,7 @@ impl LumaPrintApp {
         if let Some(paths) = self.pending_folder_import.clone() {
             let mut close_modal = false;
             let mut confirm_import = false;
-            egui::Window::new(tr!("📁 Import a large folder into the image pool?"))
+            egui::Window::new(tr!("Import a large folder into the image pool?"))
                 .id(egui::Id::new("folder_import_modal"))
                 .collapsible(false)
                 .resizable(false)
@@ -400,7 +509,7 @@ impl LumaPrintApp {
                     ui.horizontal(|ui| {
                         if ui
                             .button(
-                                RichText::new(tr!("✓ Yes, import {count} images", count = paths.len()))
+                                RichText::new(tr!("Yes, import {count} images", count = paths.len()))
                                     .strong(),
                             )
                             .clicked()
@@ -477,8 +586,8 @@ impl LumaPrintApp {
                     ui.separator();
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(tr!("📖 Documentation:")).strong());
-                        if ui.button(tr!("📖 Open user guide  (F1)")).clicked() {
+                        ui.label(RichText::new(tr!("Documentation:")).strong());
+                        if ui.button(tr!("Open user guide")).clicked() {
                             self.open_user_guide();
                         }
                     });

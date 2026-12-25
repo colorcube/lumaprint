@@ -49,7 +49,7 @@ impl LumaPrintApp {
                     // Fallback when multi-viewport is unavailable (e.g. headless unit tests):
                     // Render inside a movable, freely resizable egui::Window
                     let mut open = self.show_template_builder_modal;
-                    egui::Window::new(tr!("📐 Template studio – bento wizard & free slot editor"))
+                    egui::Window::new(tr!("Template studio – bento wizard & free slot editor"))
                         .id(egui::Id::new("template_studio_window"))
                         .order(egui::Order::Foreground)
                         .open(&mut open)
@@ -173,11 +173,11 @@ impl LumaPrintApp {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let badge = if !self.template_studio.is_free_mode {
-                            RichText::new(tr!("● Step 1: grid & bento wizard"))
+                            RichText::new(tr!("Step 1: grid & bento wizard"))
                                 .color(t.accent)
                                 .strong()
                         } else {
-                            RichText::new(tr!("● Step 2: free slot editor (one-way)"))
+                            RichText::new(tr!("Step 2: free slot editor (one-way)"))
                                 .color(Color32::from_rgb(245, 175, 60))
                                 .strong()
                         };
@@ -216,7 +216,7 @@ impl LumaPrintApp {
                             .add_enabled(
                                 can_save,
                                 egui::Button::new(
-                                    RichText::new(tr!("✓ Save template & apply to sheet"))
+                                    RichText::new(tr!("Save template & apply to sheet"))
                                         .strong()
                                         .color(Color32::WHITE),
                                 )
@@ -263,7 +263,7 @@ impl LumaPrintApp {
                         card_frame(&t).show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
                             ui.label(
-                                RichText::new(tr!("✂ Cut marks & caption"))
+                                RichText::new(tr!("Cut marks & caption"))
                                     .strong()
                                     .color(t.accent),
                             );
@@ -347,7 +347,7 @@ impl LumaPrintApp {
                     ui.label(RichText::new(tr!("Outer margins:")).color(t.text_dim));
                     ui.checkbox(
                         &mut self.template_studio.uniform_margins,
-                        tr!("🔗 Link all 4 sides"),
+                        tr!("Link all 4 sides"),
                     );
                     ui.end_row();
 
@@ -459,7 +459,7 @@ impl LumaPrintApp {
 
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .add_enabled(can_merge, egui::Button::new(tr!("⊞ Merge cells")))
+                    .add_enabled(can_merge, egui::Button::new(tr!("Merge cells")))
                     .clicked()
                 {
                     self.template_studio.merge_selected_cells();
@@ -471,10 +471,7 @@ impl LumaPrintApp {
                     self.template_studio.unmerge_selected_cells();
                 }
                 if ui
-                    .add_enabled(
-                        has_selection,
-                        egui::Button::new(tr!("⬜ Cell empty / active")),
-                    )
+                    .add_enabled(has_selection, egui::Button::new(tr!("Cell empty / active")))
                     .clicked()
                 {
                     self.template_studio.toggle_selected_cells_disabled();
@@ -536,7 +533,7 @@ impl LumaPrintApp {
             ui.add_space(4.0);
             if ui
                 .button(
-                    RichText::new(tr!("🔓 Switch to free mode (no way back)"))
+                    RichText::new(tr!("Switch to free mode (no way back)"))
                         .strong()
                         .color(Color32::from_rgb(255, 195, 85)),
                 )
@@ -561,7 +558,7 @@ impl LumaPrintApp {
             ui.add_space(4.0);
             ui.checkbox(
                 &mut self.template_studio.snap_enabled,
-                tr!("🧲 Magnetic snapping (edges, center & slots)"),
+                tr!("Magnetic snapping (edges, center & slots)"),
             );
             ui.add_space(4.0);
             ui.label(
@@ -662,15 +659,15 @@ impl LumaPrintApp {
 
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.small_button(tr!("🔄 Swap W ↔ H")).clicked() {
+                    if ui.small_button(tr!("Swap W ↔ H")).clicked() {
                         let s = &mut self.template_studio.free_slots_mm[sel_idx];
                         std::mem::swap(&mut s.width_mm, &mut s.height_mm);
                     }
-                    if ui.small_button(tr!("↔ Center horiz.")).clicked() {
+                    if ui.small_button(tr!("Center horiz.")).clicked() {
                         let s = &mut self.template_studio.free_slots_mm[sel_idx];
                         s.x_mm = ((paper_size_mm.width_mm - s.width_mm) * 0.5).max(0.0);
                     }
-                    if ui.small_button(tr!("↕ Center vert.")).clicked() {
+                    if ui.small_button(tr!("Center vert.")).clicked() {
                         let s = &mut self.template_studio.free_slots_mm[sel_idx];
                         s.y_mm = ((paper_size_mm.height_mm - s.height_mm) * 0.5).max(0.0);
                     }
@@ -689,7 +686,7 @@ impl LumaPrintApp {
                     if ui
                         .add_enabled(
                             self.template_studio.free_slots_mm.len() > 1,
-                            egui::Button::new(tr!("🗑 Delete")).small(),
+                            egui::Button::new(tr!("Delete")).small(),
                         )
                         .clicked()
                     {

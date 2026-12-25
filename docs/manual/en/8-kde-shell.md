@@ -89,13 +89,11 @@ frame.
 The KDE shell keeps the function of the egui shell, but uses KDE solutions where they fit
 better:
 
-- **Language** follows the system locale (German or English); there is no language menu.
-  **Font size** and **themes** come from KDE (*System Settings*, *Settings → Color Scheme*);
+- **Font size** and **themes** come from KDE (*System Settings*, *Settings → Color Scheme*);
   the egui theme and UI scale menus do not exist here.
 - **Settings file:** both shells share `~/.config/lumaprint/settings.json`. The KDE shell keeps
-  the egui-only values (theme, UI scale, language) unchanged.
-- **Icons instead of emoji:** labels drop the emoji prefixes of egui; Breeze icons take their
-  place.
+  the egui-only values (theme, UI scale) unchanged.
+- **Breeze icons:** menus and buttons show Breeze icons; the texts are the same as in egui.
 - **Docks instead of one settings column:** printer, sheet layout, colour management, print and
   export are separate docks (tabs). Their sections are always open; as in KDE's System Settings
   they are bold headings divided by a line, not framed group boxes.

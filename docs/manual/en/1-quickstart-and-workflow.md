@@ -39,8 +39,8 @@ lumaprint ~/Photos/FineArt_01.tif ~/Photos/FineArt_02.tif
 
 ### Step 1: Import Images into the Image Pool (Left Dock)
 
-1. Click **+ Add** in the **🖼 Image pool** dock on the left (or press `Ctrl+O`), or simply drag and drop `.tif`, `.png`, `.jpg`, or `.webp` files from your file manager into the window.
-2. To place an image onto the current sheet, **double-click** its card in the Image Pool, **drag** it onto a slot on the sheet, or click **🪄 Distribute onto sheets** to automatically populate sheets with all unplaced images.
+1. Click **+ Add** in the **Image pool** dock on the left (or press `Ctrl+O`), or simply drag and drop `.tif`, `.png`, `.jpg`, or `.webp` files from your file manager into the window.
+2. To place an image onto the current sheet, **double-click** its card in the Image Pool, **drag** it onto a slot on the sheet, or click **Distribute onto sheets** to automatically populate sheets with all unplaced images.
 
 ### Step 2: Select Printer, Media Type & Paper Size (Right Dock → `1. Printer settings`)
 
@@ -65,8 +65,8 @@ lumaprint ~/Photos/FineArt_01.tif ~/Photos/FineArt_02.tif
    - **Color-managed (ICC paper profile):** LumaPrint applies the paper's `.icc` profile (with Relative Colorimetric intent + Black Point Compensation by default) and disables the printer driver's internal color correction (`NoColorAdjustment`).
    - **Printer automatic:** Sends the image in `Adobe RGB (1998)` (`LUT 0x06`, matching *Epson Print Layout*) to the printer driver.
    - **Black & white (Advanced B&W):** Enables neutral or toned monochrome printing (**Advanced** view).
-2. Optional: Click **👁 Soft proof** (`Ctrl+Shift+S`) in the top toolbar and enable **Paper white** to preview how the paper's white point and black density will look under `D50 (5000K)` viewing light.
-3. In the sticky bottom footer of the Right Dock, choose the **Range** (`All sheets` or `Current sheet`), optionally enable **Test strip (Print a 1:1 section)** to print a narrow test band first, and click **🖨 Print** (or switch to the **💾 Export** tab to save a 16-bit TIFF/PNG sheet).
+2. Optional: Click **Soft proof** (`Ctrl+Shift+S`) in the top toolbar and enable **Paper white** to preview how the paper's white point and black density will look under `D50 (5000K)` viewing light.
+3. In the sticky bottom footer of the Right Dock, choose the **Range** (`All sheets` or `Current sheet`), optionally enable **Test strip (Print a 1:1 section)** to print a narrow test band first, and click **Print** (or switch to the **Export** tab to save a 16-bit TIFF/PNG sheet).
 4. Print and export run in the background: a progress bar shows the sheet and step, **✕** cancels, and the window stays usable. Only one print or export runs at a time. A cancelled print stops before the next sheet goes to CUPS; sheets already sent stay in the printer queue. The job prints the state at the click; later edits apply to the next print. Imports run in the background too: the images appear one by one, the progress shows at the bottom left of the canvas, and one import is one undo step. Closing the window while a job runs asks first.
 
 ---

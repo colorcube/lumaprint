@@ -54,7 +54,7 @@ Rahmen anklicken und in der Symbolleiste über dem Bogen auf **Bildbeschnitt** (
 
 ![LumaPrint – Popup Position im Rahmen, Foto oben links ausgerichtet](images/ui_align_popup.png)
 
-Ein **eingepasstes** Foto, das den Rahmen nicht ganz füllt, sitzt normalerweise mittig. Über das Symbol **Position im Rahmen** (Rahmen mit Bild in der Ecke, rechts neben *Ausfüllen*) oder im Kontextmenü des Bildes (*⊞ Position im Rahmen*) lässt es sich an eine Kante oder Ecke legen – z. B. oben, damit es an der oberen Rahmenkante anliegt, statt zu schweben.
+Ein **eingepasstes** Foto, das den Rahmen nicht ganz füllt, sitzt normalerweise mittig. Über das Symbol **Position im Rahmen** (Rahmen mit Bild in der Ecke, rechts neben *Ausfüllen*) oder im Kontextmenü des Bildes (*Position im Rahmen*) lässt es sich an eine Kante oder Ecke legen – z. B. oben, damit es an der oberen Rahmenkante anliegt, statt zu schweben.
 
 - Ein Klick auf eines der 3 × 3 Felder wählt die Position; das gewählte Feld ist blau.
 - Die Position wirkt nur in die Richtung, in der zwischen Bild und Rahmen Platz bleibt (im Bild oben: links/rechts).

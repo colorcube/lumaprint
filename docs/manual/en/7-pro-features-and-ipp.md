@@ -5,7 +5,7 @@ Beyond the feature set of Epson Print Layout, **LumaPrint** provides five specia
 ## 1. Gang Sheet Layout & Auto Nesting (Paper-Saving Mode)
 
 In the **Gang sheet (auto nesting)** layout mode, any number of images with different exact target dimensions (e.g., one `20 × 30 cm` portrait and two `10 × 15 cm` prints) can be placed together on the same sheet or roll section.
-- **Auto nesting (`📦 Pack all`):** Automatically packs all images onto the sheet with minimal paper waste and a configurable cutting `Gap` (e.g., `5 mm`) — optionally including automatic `90°` rotation of individual images (`Allow 90° rotation`) whenever that fits more photos onto the sheet.
+- **Auto nesting (`Pack all`):** Automatically packs all images onto the sheet with minimal paper waste and a configurable cutting `Gap` (e.g., `5 mm`) — optionally including automatic `90°` rotation of individual images (`Allow 90° rotation`) whenever that fits more photos onto the sheet.
 
 ## 2. Test Strip Mode ("1:1 Test Strip")
 
@@ -26,5 +26,5 @@ Optionally, LumaPrint prints a subtle **signature / edition caption line** below
 
 ## 5. Live 10-Channel Ink Level Display & Preset Backup
 
-- Queries the fill levels of all **10 UltraChrome PRO10 cartridges** (`MK, PK, GY, LGY, C, VM, LC, VLM, Y, V`) as well as the **Maintenance Box** live from the SC-P900 via IPP (`🔄 Refresh IPP`).
+- Queries the fill levels of all **10 UltraChrome PRO10 cartridges** (`MK, PK, GY, LGY, C, VM, LC, VLM, Y, V`) as well as the **Maintenance Box** live from the SC-P900 via IPP (`Refresh IPP`).
 - All presets, custom media entries, custom paper sizes, templates, and ABW toning recipes can be exported and imported as `.json` backups (cf. EPL User Guide pp. 46–47).

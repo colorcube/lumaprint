@@ -183,8 +183,6 @@ pub struct LumaPrintApp {
     pub tokens: Tokens,
     pub kde_typography: KdeTypography,
     pub ui_scale: f32,
-    /// UI language chosen in the settings menu; `None` follows the system locale.
-    pub language: Option<lumaprint_i18n::Language>,
     fonts_installed: bool,
     page_texture: Option<TextureHandle>,
     page_thumb_textures: HashMap<usize, TextureHandle>,
@@ -276,7 +274,6 @@ impl LumaPrintApp {
             tokens: Tokens::for_kind(theme_kind),
             kde_typography: KdeTypography::default(),
             ui_scale: 1.0,
-            language: None,
             fonts_installed: false,
             page_texture: None,
             page_thumb_textures: HashMap::new(),
@@ -371,14 +368,6 @@ impl LumaPrintApp {
                     self.ui_scale = scale.clamp(0.5, 3.0);
                 }
                 self.screen.calibration = settings.screen_pixels_per_mm;
-                self.language = settings
-                    .language
-                    .as_deref()
-                    .and_then(lumaprint_i18n::Language::from_code);
-                lumaprint_i18n::set_language(
-                    self.language
-                        .unwrap_or_else(lumaprint_i18n::Language::from_env),
-                );
                 self.dirty_preview = true;
             }
             SettingsLoad::Missing => {}
@@ -406,29 +395,21 @@ impl LumaPrintApp {
         settings.ui_theme = Some(self.theme_kind.settings_key());
         settings.ui_scale = Some(self.ui_scale);
         settings.screen_pixels_per_mm = self.screen.calibration;
-        settings.language = self.language.map(|l| l.code().to_string());
+        // The language follows the system; an older saved choice is dropped.
+        settings.language = None;
         settings
     }
 
-    /// Sets the UI language from the saved settings, or from the system locale when none is
-    /// saved. Call before the app (and its session) is created, so texts the engine builds at
-    /// startup are already in the right language.
+    /// Sets the UI language from the system locale (as the KDE shell does; there is no
+    /// language menu). Call before the app (and its session) is created, so texts the engine
+    /// builds at startup are already in the right language.
     pub fn init_language() {
-        let saved = settings_file_path()
-            .and_then(|path| match load_settings_file(&path) {
-                SettingsLoad::Loaded(settings) => settings.language,
-                _ => None,
-            })
-            .and_then(|code| lumaprint_i18n::Language::from_code(&code));
-        lumaprint_i18n::set_language(saved.unwrap_or_else(lumaprint_i18n::Language::from_env));
+        lumaprint_i18n::set_language(lumaprint_i18n::Language::from_env());
     }
 
-    /// Switches the UI language (`None` = follow the system locale). Texts the UI builds every
-    /// frame switch at once; texts that were created earlier (status line, preset names) keep
-    /// their language.
-    fn set_ui_language(&mut self, language: Option<lumaprint_i18n::Language>) {
-        self.language = language;
-        lumaprint_i18n::set_language(language.unwrap_or_else(lumaprint_i18n::Language::from_env));
+    /// Switches the UI language for the manual screenshots (English and German pictures).
+    fn set_screenshot_language(&mut self, language: lumaprint_i18n::Language) {
+        lumaprint_i18n::set_language(language);
         // Layout warnings are created by the layout solver; recompute them in the new language.
         self.dirty_preview = true;
     }

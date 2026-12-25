@@ -738,7 +738,7 @@ impl LumaPrintApp {
             ui.add_space(4.0);
             if ui
                 .button(tr!(
-                    "🔁 Apply this sheet's layout to all {count} sheets",
+                    "Apply this sheet's layout to all {count} sheets",
                     count = self.session.doc.page_count()
                 ))
                 .on_hover_text(tr!(
@@ -1487,7 +1487,7 @@ impl LumaPrintApp {
 
                         ui.label(RichText::new(tr!("Cut marks:")).color(t.text_dim));
                         if ui
-                            .checkbox(&mut tpl_spec.cut_marks, tr!("✂ Corner cut marks at slots"))
+                            .checkbox(&mut tpl_spec.cut_marks, tr!("Corner cut marks at slots"))
                             .changed()
                         {
                             changed = true;
@@ -1534,7 +1534,7 @@ impl LumaPrintApp {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui
-                        .button(RichText::new(tr!("📐 Template studio (new…)")).strong())
+                        .button(RichText::new(tr!("Template studio (new…)")).strong())
                         .on_hover_text(
                             tr!("Opens the two-step template studio (1. grid & bento wizard -> 2. free slot editor with millimeter input)"),
                         )
@@ -1548,7 +1548,7 @@ impl LumaPrintApp {
                     }
 
                     if ui
-                        .button(tr!("✎ Edit current…"))
+                        .button(tr!("Edit current…"))
                         .on_hover_text(
                             tr!("Loads the selected template directly into the free millimeter slot editor of the template studio"),
                         )
@@ -1729,7 +1729,7 @@ impl LumaPrintApp {
 
                         ui.label(RichText::new(tr!("Cut marks:")).color(t.text_dim));
                         if ui
-                            .checkbox(&mut comp.cut_marks, tr!("✂ Corner cut marks at images"))
+                            .checkbox(&mut comp.cut_marks, tr!("Corner cut marks at images"))
                             .changed()
                         {
                             changed = true;
@@ -1876,7 +1876,7 @@ impl LumaPrintApp {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     if ui
-                        .button(tr!("📏 Apply size to all images"))
+                        .button(tr!("Apply size to all images"))
                         .on_hover_text(
                             tr!("Applies the chosen image size to all placed images on the gang sheet"),
                         )
@@ -1891,7 +1891,7 @@ impl LumaPrintApp {
                     }
                     if self.session.doc.images.len() > 1
                         && ui
-                            .button(tr!("📦 Pack all"))
+                            .button(tr!("Pack all"))
                             .on_hover_text(
                                 tr!("Packs all images from the image pool onto the gang sheet to save space"),
                             )

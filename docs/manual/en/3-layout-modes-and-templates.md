@@ -54,7 +54,7 @@ Click the frame, then click **Crop** (`✂`) in the toolbar above the sheet. A p
 
 ![LumaPrint – Position in the frame popup, photo aligned top left](images/ui_align_popup.png)
 
-A **fitted** photo that does not fill its frame sits in the middle by default. The **Position in the frame** icon (frame with the image in a corner, right of *Fill*) or the image's context menu (*⊞ Position in the frame*) moves it to an edge or corner – e.g. to the top, so it lines up with the top edge of the frame instead of floating.
+A **fitted** photo that does not fill its frame sits in the middle by default. The **Position in the frame** icon (frame with the image in a corner, right of *Fill*) or the image's context menu (*Position in the frame*) moves it to an edge or corner – e.g. to the top, so it lines up with the top edge of the frame instead of floating.
 
 - Click one of the 3 × 3 cells to choose the position; the chosen cell is blue.
 - The position only acts in the direction in which space is left between image and frame (in the picture above: left/right).
@@ -92,10 +92,10 @@ Designed for printing on canvas media that will subsequently be stretched onto a
 ![LumaPrint – Template Multi-Image Layout](images/ui_layout_template.png)
 
 - Includes all original layout templates from Epson Print Layout (`AirAssetsTempleteJson`) as well as multi-image grids.
-- **📐 Template studio (new…):** Two-step template editor:
-  1. *Step 1: grid & bento wizard:* Creates custom grid layouts with **1 to 5 rows** and **1 to 5 columns**, adjustable outer margins and gutters (`Gutter H / V`), cell merging (*⊞ Merge cells*) for Bento layouts, and quick presets.
+- **Template studio (new…):** Two-step template editor:
+  1. *Step 1: grid & bento wizard:* Creates custom grid layouts with **1 to 5 rows** and **1 to 5 columns**, adjustable outer margins and gutters (`Gutter H / V`), cell merging (*Merge cells*) for Bento layouts, and quick presets.
   2. *Step 2: free slot editor (one-way):* Free mouse placement, exact millimeter dimensions, magnetic snapping, corner cut marks (`✂ Corner cut marks at slots`), captions, and fit mode (*Show entire images* vs. *Fill area*).
-- Templates can be saved, edited (`✎ Edit current…`), and exported/imported as `.json` files.
+- Templates can be saved, edited (`Edit current…`), and exported/imported as `.json` files.
 
 ## 5. Gang Sheet (Auto Nesting / Collection Sheet)
 
