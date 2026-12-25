@@ -73,43 +73,43 @@ add_custom_target(lumaprint_rust_ffi ALL DEPENDS "${LUMAPRINT_FFI_LIB}")
 
 # --- Qt / KF6 shell ------------------------------------------------------------------------
 add_executable(lumaprint-kde
-    kde-shell/src/main.cpp
-    kde-shell/src/Bridge.h
-    kde-shell/src/Bridge.cpp
-    kde-shell/src/Widgets.h
-    kde-shell/src/Widgets.cpp
-    kde-shell/src/MainWindow.h
-    kde-shell/src/MainWindow.cpp
-    kde-shell/src/CanvasWindow.h
-    kde-shell/src/CanvasWindow.cpp
-    kde-shell/src/PoolDock.h
-    kde-shell/src/PoolDock.cpp
-    kde-shell/src/SheetsDock.h
-    kde-shell/src/SheetsDock.cpp
-    kde-shell/src/FrameSizeDialog.h
-    kde-shell/src/FrameSizeDialog.cpp
-    kde-shell/src/PrinterPanel.h
-    kde-shell/src/PrinterPanel.cpp
-    kde-shell/src/LayoutIcons.h
-    kde-shell/src/LayoutIcons.cpp
-    kde-shell/src/ImageIcons.h
-    kde-shell/src/ImageIcons.cpp
-    kde-shell/src/LayoutPanel.h
-    kde-shell/src/LayoutPanel.cpp
-    kde-shell/src/ColorPanel.h
-    kde-shell/src/ColorPanel.cpp
-    kde-shell/src/OutputPanel.h
-    kde-shell/src/OutputPanel.cpp
-    kde-shell/src/CropDialog.h
-    kde-shell/src/CropDialog.cpp
-    kde-shell/src/TemplateStudioDialog.h
-    kde-shell/src/TemplateStudioDialog.cpp
-    kde-shell/resources/lumaprint-kde.qrc
+    apps/lumaprint-kde/src/main.cpp
+    apps/lumaprint-kde/src/Bridge.h
+    apps/lumaprint-kde/src/Bridge.cpp
+    apps/lumaprint-kde/src/Widgets.h
+    apps/lumaprint-kde/src/Widgets.cpp
+    apps/lumaprint-kde/src/MainWindow.h
+    apps/lumaprint-kde/src/MainWindow.cpp
+    apps/lumaprint-kde/src/CanvasWindow.h
+    apps/lumaprint-kde/src/CanvasWindow.cpp
+    apps/lumaprint-kde/src/PoolDock.h
+    apps/lumaprint-kde/src/PoolDock.cpp
+    apps/lumaprint-kde/src/SheetsDock.h
+    apps/lumaprint-kde/src/SheetsDock.cpp
+    apps/lumaprint-kde/src/FrameSizeDialog.h
+    apps/lumaprint-kde/src/FrameSizeDialog.cpp
+    apps/lumaprint-kde/src/PrinterPanel.h
+    apps/lumaprint-kde/src/PrinterPanel.cpp
+    apps/lumaprint-kde/src/LayoutIcons.h
+    apps/lumaprint-kde/src/LayoutIcons.cpp
+    apps/lumaprint-kde/src/ImageIcons.h
+    apps/lumaprint-kde/src/ImageIcons.cpp
+    apps/lumaprint-kde/src/LayoutPanel.h
+    apps/lumaprint-kde/src/LayoutPanel.cpp
+    apps/lumaprint-kde/src/ColorPanel.h
+    apps/lumaprint-kde/src/ColorPanel.cpp
+    apps/lumaprint-kde/src/OutputPanel.h
+    apps/lumaprint-kde/src/OutputPanel.cpp
+    apps/lumaprint-kde/src/CropDialog.h
+    apps/lumaprint-kde/src/CropDialog.cpp
+    apps/lumaprint-kde/src/TemplateStudioDialog.h
+    apps/lumaprint-kde/src/TemplateStudioDialog.cpp
+    apps/lumaprint-kde/resources/lumaprint-kde.qrc
 )
 add_dependencies(lumaprint-kde lumaprint_rust_ffi)
 target_include_directories(lumaprint-kde PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/crates/ffi/include"
-    "${CMAKE_CURRENT_SOURCE_DIR}/kde-shell/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/apps/lumaprint-kde/src"
 )
 target_compile_definitions(lumaprint-kde PRIVATE
     LUMAPRINT_VERSION="${PROJECT_VERSION}"
@@ -123,7 +123,7 @@ target_link_libraries(lumaprint-kde PRIVATE
 )
 
 install(TARGETS lumaprint-kde RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(FILES kde-shell/resources/de.colorcube.lumaprint-kde.desktop
+install(FILES apps/lumaprint-kde/resources/de.colorcube.lumaprint-kde.desktop
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES share/icons/hicolor/scalable/apps/de.colorcube.lumaprint.svg
         DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps")

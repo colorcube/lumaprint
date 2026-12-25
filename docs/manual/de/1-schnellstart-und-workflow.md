@@ -11,10 +11,10 @@ Dieses Kapitel zeigt die Installation von **LumaPrint**, den Start der Desktop-A
 ```bash
 cargo build --release --workspace
 sudo install -m 0755 target/release/lumaprint target/release/lumaprint-cli /usr/local/bin/
-./bin/install-desktop
+./scripts/install-desktop
 ```
 
-Der Aufruf `./bin/install-desktop` installiert den Desktop-Starter (`de.colorcube.lumaprint.desktop`), die AppStream-Metadaten sowie die Anwendungs-Icons in `~/.local/share`, sodass **LumaPrint** direkt im Anwendungsmenü (KDE Plasma, GNOME, Xfce) erscheint.
+Der Aufruf `./scripts/install-desktop` installiert den Desktop-Starter (`de.colorcube.lumaprint.desktop`), die AppStream-Metadaten sowie die Anwendungs-Icons in `~/.local/share`, sodass **LumaPrint** direkt im Anwendungsmenü (KDE Plasma, GNOME, Xfce) erscheint.
 
 ### LumaPrint starten
 

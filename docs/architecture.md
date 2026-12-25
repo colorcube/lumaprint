@@ -18,7 +18,7 @@
 | **L5** | `lumaprint-engine` | `Session` with undo/redo stack, command registry (`every action is a command`), and constraint engine |
 | **L6** | `lumaprint-shell` | Toolkit-independent shell logic shared by the GUI shells: selection rules, canvas pointer interaction (hit tests, frame drag, shift crop, drop rules), template studio state, photo size presets, user guide lookup, JSON view models of the settings panels |
 | **L6** | `lumaprint-ui-egui` | Dark fine-art desktop interface (`egui`/`eframe`) + offscreen snapshot renderer for visual tests |
-| **L6** | `lumaprint-ffi` + `kde-shell/` | Native KDE Plasma shell `lumaprint-kde`: a C ABI (JSON commands/queries, 16-bit sheet previews) around `lumaprint-shell`, linked as a static library into a Qt 6 / KDE Frameworks 6 Widgets application built by the root `CMakeLists.txt` (see [manual chapter 8](manual/en/8-kde-shell.md)) |
+| **L6** | `lumaprint-ffi` + `apps/lumaprint-kde/` | Native KDE Plasma shell `lumaprint-kde`: a C ABI (JSON commands/queries, 16-bit sheet previews) around `lumaprint-shell`, linked as a static library into a Qt 6 / KDE Frameworks 6 Widgets application built by the root `CMakeLists.txt` (see [manual chapter 8](manual/en/8-kde-shell.md)) |
 
 ## 2. Separation of Concerns: Layout/Color Management vs. Printer Driver (`L4`)
 

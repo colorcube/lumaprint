@@ -11,10 +11,10 @@ This chapter shows how to install **LumaPrint**, launch the desktop studio, and 
 ```bash
 cargo build --release --workspace
 sudo install -m 0755 target/release/lumaprint target/release/lumaprint-cli /usr/local/bin/
-./bin/install-desktop
+./scripts/install-desktop
 ```
 
-Running `./bin/install-desktop` installs the desktop entry (`de.colorcube.lumaprint.desktop`), AppStream metadata, and icons into `~/.local/share` so **LumaPrint** appears in your application launcher.
+Running `./scripts/install-desktop` installs the desktop entry (`de.colorcube.lumaprint.desktop`), AppStream metadata, and icons into `~/.local/share` so **LumaPrint** appears in your application launcher.
 
 ### Launching LumaPrint
 

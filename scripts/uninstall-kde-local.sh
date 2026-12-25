@@ -4,7 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-BUILD_DIR="${BUILD_DIR:-${ROOT}/build-kde-release}"
+BUILD_DIR="${BUILD_DIR:-${ROOT}/target/kde-release}"
 PREFIX="${PREFIX:-${HOME}/.local}"
 MANIFEST="${BUILD_DIR}/install_manifest.txt"
 

@@ -1,4 +1,4 @@
-//! German translations of texts that only the printer panel of the KDE shell (`kde-shell/`,
+//! German translations of texts that only the printer panel of the KDE shell (`apps/lumaprint-kde/`,
 //! `lumaprint-kde`) uses. Texts the egui shell already has are translated in the other tables and
 //! reused.
 

@@ -432,10 +432,10 @@ mod tests {
         assert!(cpp_t_literals("QStringLiteral(\"x\"); FT(\"y\")").is_empty());
     }
 
-    /// Every `T("…")` text of the KDE shell (`kde-shell/src`) needs a German translation.
+    /// Every `T("…")` text of the KDE shell (`apps/lumaprint-kde/src`) needs a German translation.
     #[test]
     fn all_kde_shell_texts_are_translated() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../kde-shell/src");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/lumaprint-kde/src");
         let Ok(entries) = std::fs::read_dir(&dir) else {
             return;
         };

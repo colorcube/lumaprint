@@ -68,8 +68,8 @@ cargo run --release -p lumaprint             # build and start
 cargo run --release -p lumaprint -- a.tif    # start with images in the pool
 
 # Install into ~/.local/{bin,share} for the current user (desktop entry, icons):
-./bin/install-desktop
-./bin/install-desktop --uninstall
+./scripts/install-desktop
+./scripts/install-desktop --uninstall
 ```
 
 `lumaprint-kde` is built with CMake, which builds the Rust core (`lumaprint-ffi`) through cargo
@@ -93,9 +93,9 @@ sudo pacman -S cmake ninja qt6-base kxmlgui kconfigwidgets kcolorscheme kcoreadd
 ```
 
 ```bash
-cmake -S . -B build-kde -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
-cmake --build build-kde                      # binary: build-kde/lumaprint-kde
-./build-kde/lumaprint-kde                    # start (image files or folders as arguments)
+cmake -S . -B target/kde -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+cmake --build target/kde                     # binary: target/kde/lumaprint-kde
+./target/kde/lumaprint-kde                   # start (image files or folders as arguments)
 
 # Release build and install into ~/.local (binary, desktop entry, icon):
 scripts/install-kde-local.sh                 # PREFIX=/opt/lumaprint scripts/install-kde-local.sh
@@ -229,7 +229,7 @@ LumaPrint enforces a strict, dependency-acyclic layered architecture where the c
 | **L5** | [`crates/engine`](crates/engine) | Stateful `Session`, undo/redo history, command execution (`EngineCommand`), and media constraint solver |
 | **L6** | [`crates/shell`](crates/shell) | Toolkit-independent shell logic shared by the egui and KDE interfaces (selection, canvas interaction, drop rules, panel view models) |
 | **L6** | [`crates/ui-egui`](crates/ui-egui) | Hardware-accelerated `egui`/`eframe` desktop studio with Wayland color management (`wp_color_manager_v1`) |
-| **L6** | [`crates/ffi`](crates/ffi) + [`kde-shell`](kde-shell) | C ABI of the core and the native KDE Plasma / Qt 6 interface `lumaprint-kde` (built with CMake) |
+| **L6** | [`crates/ffi`](crates/ffi) + [`apps/lumaprint-kde`](apps/lumaprint-kde) | C ABI of the core and the native KDE Plasma / Qt 6 interface `lumaprint-kde` (built with CMake) |
 | **App** | [`apps/lumaprint`](apps/lumaprint) | Desktop GUI binary |
 | **App** | [`apps/lumaprint-cli`](apps/lumaprint-cli) | Headless CLI binary for batch rendering, scripting, and CI testing |
 

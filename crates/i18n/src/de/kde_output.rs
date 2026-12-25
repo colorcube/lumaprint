@@ -1,4 +1,4 @@
-//! German translations of texts that only the KDE shell (`kde-shell/`, `lumaprint-kde`) uses.
+//! German translations of texts that only the KDE shell (`apps/lumaprint-kde/`, `lumaprint-kde`) uses.
 //! Texts the egui shell already has are translated in the other tables and reused.
 
 pub(crate) static DE: &[(&str, &str)] = &[

@@ -1,6 +1,6 @@
-//! German translations of texts that only the KDE shell (`kde-shell/`, `lumaprint-kde`) uses.
+//! German translations of texts that only the KDE shell (`apps/lumaprint-kde/`, `lumaprint-kde`) uses.
 //! Texts the egui shell already has are translated in the other tables and reused.
-//! This table: the color panel (`kde-shell/src/ColorPanel.cpp`, `crates/shell/src/vm/color.rs`).
+//! This table: the color panel (`apps/lumaprint-kde/src/ColorPanel.cpp`, `crates/shell/src/vm/color.rs`).
 
 pub(crate) static DE: &[(&str, &str)] = &[
     ("Color management", "Farbmanagement"),

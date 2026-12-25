@@ -3,9 +3,9 @@
 #   cargo build --release --workspace --locked
 #   zensical build --clean
 #   zensical build --clean -f zensical.de.toml
-# Package:
-#   VERSION=0.1.0 nfpm package --packager deb --target dist/
-#   VERSION=0.1.0 nfpm package --packager rpm --target dist/
+# Package (from the repository root; the paths below are relative to it):
+#   VERSION=0.2.0 nfpm package --config packaging/nfpm.yaml --packager deb --target dist/
+#   VERSION=0.2.0 nfpm package --config packaging/nfpm.yaml --packager rpm --target dist/
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 name: "lumaprint"

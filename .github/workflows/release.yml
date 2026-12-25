@@ -61,8 +61,8 @@ jobs:
         run: |
           chmod +x packaging/postinstall.sh
           mkdir -p dist
-          nfpm package --config nfpm.yaml --packager deb --target "dist/lumaprint_${VERSION}_amd64.deb"
-          nfpm package --config nfpm.yaml --packager rpm --target "dist/lumaprint-${VERSION}-1.x86_64.rpm"
+          nfpm package --config packaging/nfpm.yaml --packager deb --target "dist/lumaprint_${VERSION}_amd64.deb"
+          nfpm package --config packaging/nfpm.yaml --packager rpm --target "dist/lumaprint-${VERSION}-1.x86_64.rpm"
           STAGE="lumaprint-${VERSION}-linux-x86_64"
           mkdir -p "dist/${STAGE}/bin" "dist/${STAGE}/share/doc/lumaprint"
           cp target/release/lumaprint target/release/lumaprint-cli "dist/${STAGE}/bin/"

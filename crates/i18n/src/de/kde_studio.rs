@@ -1,6 +1,6 @@
-//! German translations of texts that only the KDE shell (`kde-shell/`, `lumaprint-kde`) uses.
+//! German translations of texts that only the KDE shell (`apps/lumaprint-kde/`, `lumaprint-kde`) uses.
 //! Texts the egui shell already has are translated in the other tables and reused.
-//! This table: the template studio dialog (`kde-shell/src/TemplateStudioDialog.cpp`).
+//! This table: the template studio dialog (`apps/lumaprint-kde/src/TemplateStudioDialog.cpp`).
 
 pub(crate) static DE: &[(&str, &str)] = &[
     (

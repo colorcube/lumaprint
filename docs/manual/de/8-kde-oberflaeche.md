@@ -137,7 +137,7 @@ Die KDE-Oberfläche besteht aus drei Teilen:
 - `crates/ffi` (**lumaprint-ffi**): eine kleine C-Schnittstelle (`include/lumaprint_ffi.h`) um
   einen `Controller`. Befehle, Oberflächenaktionen und Abfragen laufen als JSON; Bogenvorschauen
   kommen als 16-Bit-RGBA zurück. Neben `lumaprint-cms` ist das die einzige Crate mit `unsafe`.
-- `kde-shell/` (C++ / Qt 6 / KF6): die Widgets. `CMakeLists.txt` im Wurzelverzeichnis baut den
+- `apps/lumaprint-kde/` (C++ / Qt 6 / KF6): die Widgets. `CMakeLists.txt` im Wurzelverzeichnis baut den
   Rust-Kern mit Cargo als statische Bibliothek und linkt ihn.
 
 Übersetzungen: Der C++-Code nutzt `T("…")` / `Tf("…", {{"name", wert}})`, die den Text in

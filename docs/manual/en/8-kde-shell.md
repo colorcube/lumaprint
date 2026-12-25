@@ -130,7 +130,7 @@ The KDE shell consists of three parts:
 - `crates/ffi` (**lumaprint-ffi**): a small C ABI (`include/lumaprint_ffi.h`) around a
   `Controller`. Commands, shell actions and queries travel as JSON; sheet previews come back as
   16-bit RGBA. This crate and `lumaprint-cms` are the only ones allowed to use `unsafe`.
-- `kde-shell/` (C++ / Qt 6 / KF6): the widgets. `CMakeLists.txt` in the repository root builds
+- `apps/lumaprint-kde/` (C++ / Qt 6 / KF6): the widgets. `CMakeLists.txt` in the repository root builds
   the Rust core with Cargo as a static library and links it.
 
 Translations: C++ code uses `T("…")` / `Tf("…", {{"name", value}})`, which look the text up in

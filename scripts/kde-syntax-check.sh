@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Compiles single C++ files of the KDE shell with -fsyntax-only, using the flags CMake wrote
-# into build-kde/compile_commands.json (run `cmake -S . -B build-kde -G Ninja` once).
+# into target/kde/compile_commands.json (run `cmake -S . -B target/kde -G Ninja` once).
 # Safe to run in parallel with other checks: nothing is written to the build directory.
-#   scripts/kde-syntax-check.sh kde-shell/src/LayoutPanel.cpp [more.cpp …]
+#   scripts/kde-syntax-check.sh apps/lumaprint-kde/src/LayoutPanel.cpp [more.cpp …]
 set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-DB="${ROOT}/build-kde/compile_commands.json"
-[[ -f "$DB" ]] || { echo "missing $DB (configure build-kde first)" >&2; exit 2; }
+DB="${ROOT}/target/kde/compile_commands.json"
+[[ -f "$DB" ]] || { echo "missing $DB (configure target/kde first)" >&2; exit 2; }
 status=0
 for f in "$@"; do
   abs="$(readlink -f "$f")"
