@@ -3762,6 +3762,11 @@ mod tests {
             })
             .unwrap();
 
+        // Printer-managed colour needs no ICC paper profile (none is installed on CI), so the
+        // job gets as far as the reachability check in its thread.
+        session.doc.color.mode = ColorManagementMode::PrinterManagesColor {
+            space: WorkingColorSpace::Srgb,
+        };
         let unreachable_err = session
             .send_print_job_to_printer(72)
             .expect_err("non-existent queue must fail pre-flight reachability check");
