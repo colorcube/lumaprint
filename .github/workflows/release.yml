@@ -1,4 +1,5 @@
-# Builds release binaries, offline HTML manuals (EN/DE), .deb, .rpm, and portable .tar.gz archives on v* tags (or manual dispatch).
+# Builds release binaries, offline HTML manuals (EN/DE), .deb, .rpm, and portable .tar.gz archives on v* tags (or manual dispatch),
+# plus the lumaprint-kde .rpm for Fedora (built in a Fedora container, where the KF6 packages are).
 name: Release & Packages
 
 on:
@@ -72,23 +73,92 @@ jobs:
           cp README.md CHANGELOG.md LICENSE "dist/${STAGE}/"
           tar -C dist -czf "dist/${STAGE}.tar.gz" "${STAGE}"
           rm -rf "dist/${STAGE}"
-          (cd dist && sha256sum *.deb *.rpm *.tar.gz > SHA256SUMS)
           ls -lh dist/
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v6
         with:
-          name: lumaprint-${{ steps.version.outputs.version }}-packages
+          name: packages-egui
           path: |
             dist/*.deb
             dist/*.rpm
             dist/*.tar.gz
-            dist/SHA256SUMS
+
+  kde-rpm:
+    name: Build lumaprint-kde .rpm (Fedora 45)
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    steps:
+      - name: Install build dependencies
+        run: |
+          dnf install -y git gcc-c++ cmake ninja-build pkgconf-pkg-config rust cargo \
+            lcms2-devel wayland-devel qt6-qtbase-devel kf6-kxmlgui-devel \
+            kf6-kconfigwidgets-devel kf6-kcolorscheme-devel kf6-kcoreaddons-devel \
+            kf6-ki18n-devel kf6-kwidgetsaddons-devel
+
+      - uses: actions/checkout@v5
+
+      - name: Determine version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          else
+            VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)"
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build and stage lumaprint-kde
+        run: |
+          cmake -S . -B target/kde-rpm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build target/kde-rpm
+          DESTDIR="$PWD/target/kde-stage" cmake --install target/kde-rpm
+
+      - name: Install nFPM
+        run: |
+          curl -fsSL https://github.com/goreleaser/nfpm/releases/download/v2.41.1/nfpm_2.41.1_Linux_x86_64.tar.gz -o /tmp/nfpm.tar.gz
+          tar -xzf /tmp/nfpm.tar.gz -C /usr/local/bin nfpm
+
+      - name: Build .rpm
+        run: |
+          chmod +x packaging/postinstall.sh
+          mkdir -p dist
+          nfpm package --config packaging/nfpm-kde.yaml --packager rpm --target "dist/lumaprint-kde-${VERSION}-1.fc45.x86_64.rpm"
+          ls -lh dist/
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: packages-kde
+          path: dist/*.rpm
+
+  publish:
+    name: Checksums & GitHub Release
+    runs-on: ubuntu-24.04
+    needs: [package, kde-rpm]
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: packages-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum *.deb *.rpm *.tar.gz > SHA256SUMS
+          ls -lh
+
+      - name: Upload all packages as one artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: lumaprint-packages
+          path: dist/*
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" dist/*.deb dist/*.rpm dist/*.tar.gz dist/SHA256SUMS --clobber

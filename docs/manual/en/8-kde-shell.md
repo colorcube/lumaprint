@@ -6,9 +6,11 @@ proof, rendering, printing and export behave identically, because every action g
 the same engine commands. Only the window around it differs. Menus, toolbars, dialogs,
 shortcuts and colour schemes follow the KDE conventions.
 
+![The KDE shell lumaprint-kde](images/ui_overview_kde.png)
+
 !!! note "Status"
-    The KDE shell is new. It is built and installed locally with a script; there is no
-    distribution package for it yet.
+    The KDE shell is new. Fedora gets an `.rpm` (`lumaprint-kde`) with each release; on other
+    distributions it is built and installed locally with a script (see below).
 
 ## Installation (local)
 

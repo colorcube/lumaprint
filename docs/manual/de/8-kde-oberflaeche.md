@@ -6,9 +6,12 @@ Rendering, Druck und Export arbeiten identisch, weil jede Aktion über dieselben
 Engine-Befehle läuft. Nur das Fenster drumherum ist anders – Menüs, Werkzeugleisten, Dialoge,
 Tastenkürzel und Farbschemata folgen den KDE-Konventionen.
 
+![Die KDE-Oberfläche lumaprint-kde](images/ui_overview_kde.png)
+
 !!! note "Stand"
-    Die KDE-Oberfläche ist neu. Sie wird per Skript lokal gebaut und installiert; ein
-    Distributionspaket gibt es dafür noch nicht.
+    Die KDE-Oberfläche ist neu. Für Fedora gibt es mit jedem Release ein `.rpm`
+    (`lumaprint-kde`); auf anderen Distributionen wird sie per Skript lokal gebaut und
+    installiert (siehe unten).
 
 ## Installation (lokal)
 

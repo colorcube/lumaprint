@@ -9,7 +9,11 @@
 
 LumaPrint is **printer-independent** and works out of the box with any printer installed in CUPS (such as the custom Epson SureColor SC-P900 `epson-p900-escpr-cups` driver, Gutenprint, vendor PPDs, or IPP Everywhere queues), while automatically preventing double color management between the application and the printer driver.
 
-![LumaPrint – Fine-Art Print Layout & 16-Bit Color Studio](docs/manual/en/images/ui_overview_standard.png)
+LumaPrint comes with **two user interfaces on the same core**: the cross-desktop egui application `lumaprint` and the native **KDE Plasma** application `lumaprint-kde` (Qt 6 / KDE Frameworks 6: KDE menus, docks, shortcuts and colour schemes). Layout, colour management, soft proof, printing and export behave the same in both, and they share their settings.
+
+![LumaPrint (egui) – Fine-Art Print Layout & 16-Bit Color Studio](docs/manual/en/images/ui_overview_standard.png)
+
+![LumaPrint for KDE Plasma (lumaprint-kde)](docs/manual/en/images/ui_overview_kde.png)
 
 ## Documentation
 
@@ -49,6 +53,9 @@ sudo dnf install ./lumaprint-*.x86_64.rpm
 
 # Debian / Ubuntu (.deb):
 sudo apt install ./lumaprint_*_amd64.deb
+
+# KDE Plasma interface on Fedora 45 (.rpm):
+sudo dnf install ./lumaprint-kde-*.fc45.x86_64.rpm
 ```
 
 Or build from a source checkout, as described in the next section.

@@ -4,9 +4,14 @@
 # shell: Cargo compiles the Rust core as the static library lumaprint-ffi, CMake links it with
 # Qt and KF6. Local install: scripts/install-kde-local.sh
 cmake_minimum_required(VERSION 3.22)
-project(lumaprint-kde VERSION 0.1.6
+# One version for all programs: the workspace version in Cargo.toml.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" LUMAPRINT_CARGO_VERSION
+     REGEX "^version = \"[0-9]+\\.[0-9]+\\.[0-9]+\"" LIMIT_COUNT 1)
+string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" LUMAPRINT_CARGO_VERSION "${LUMAPRINT_CARGO_VERSION}")
+project(lumaprint-kde VERSION ${LUMAPRINT_CARGO_VERSION}
         DESCRIPTION "LumaPrint fine-art print studio, native KDE Plasma shell"
         LANGUAGES CXX)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
